@@ -6,6 +6,7 @@
 2. Ad and tracker blocking with `WKContentRuleList`, active before the first load.
 
 3. EasyList and EasyPrivacy, converted by Vein, with a per-site off switch.
+4. App icon and `.app` bundle.
 
 ## Next
 
@@ -13,4 +14,4 @@
 - Convert more: `domain=` filters that also cover frames are skipped today.
 - Element hiding.
 - Address bar, back and forward, Edit menu shortcuts.
-- `.app` bundle.
+- Developer ID signing and notarization for the `.app`.

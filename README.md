@@ -14,6 +14,7 @@ system `WKWebView`. It ships no browser engine of its own.
 - Blocking can be switched off for one site, and Vein remembers it.
 - If the block rules cannot be loaded, Vein loads nothing and says why.
 - Certificate checks are WebKit's defaults. Vein has no code that can override them.
+- Plain `http://` pages load. The app bundle allows that for web views only, in `Info.plist`.
 
 ## Requirements
 
@@ -33,6 +34,18 @@ blood build vein.main -o vein      # or build a binary, then run ./vein
 ```
 
 Quit with Cmd-Q or the window's close button.
+
+### The app bundle
+
+```sh
+scripts/build-app.sh               # builds build/Vein.app
+open build/Vein.app
+```
+
+The script renders the icon from [assets/icon/](assets/icon/), adds
+[Info.plist](packaging/Info.plist) and the licenses, and signs the app ad hoc. An ad-hoc signature
+is fine on the Mac that built it; other Macs will refuse it until the app is signed with a
+Developer ID and notarized.
 
 The first launch takes a couple of seconds while WebKit compiles the rules. Later launches reuse
 the compiled list.
@@ -96,6 +109,8 @@ before it exists. WebKit enforces them.
 | `cocoa.blood` | Objective-C and C bindings |
 | `strings.blood` | String conversions |
 | `shim/rules.m` | The one piece of Objective-C, and why it is needed |
+| `assets/icon/` | App icon; the small drawing is used at 64 px and below |
+| `packaging/`, `scripts/build-app.sh` | The app bundle |
 | `tests/` | End-to-end test |
 
 ## License

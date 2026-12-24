@@ -30,6 +30,7 @@ A web browser for macOS, written in the Blood language.
 ## Build and run
 - `blood` is in `~/.blood/bin`; do not edit the shell profile to add it.
 - `blood check`, `blood lint`, `blood test`, `blood run`.
+- `scripts/build-app.sh` builds `build/Vein.app`.
 - `blood run vein.main -- --smoke` loads the home page, prints URL and title, and exits (1 if nothing loaded).
 - `tests/blocking_test.sh` proves blocking against a local server (needs a macOS login session).
 
