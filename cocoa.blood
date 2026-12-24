@@ -1,0 +1,82 @@
+/// Raw AppKit, WebKit and Objective-C runtime bindings. No logic lives here.
+///
+/// These handles are never released. Vein creates each long-lived object once and keeps it until
+/// the process exits; short-lived ones are autoreleased and freed by `Pool`.
+namespace vein;
+
+/// Any Objective-C object.
+@derive(Copy)
+@repr(transparent) priv struct Obj { priv raw: u64 }
+@derive(Copy)
+@repr(transparent) priv struct Class { priv raw: u64 }
+@derive(Copy)
+@repr(transparent) priv struct Sel { priv raw: u64 }
+@derive(Copy)
+@repr(transparent) priv struct PoolToken { priv raw: u64 }
+
+/// `NSRect` (same layout as `CGRect`): four `CGFloat`s, passed by value.
+@derive(Copy)
+@repr(C)
+priv struct Rect { x: f64, y: f64, width: f64, height: f64 }
+
+priv extern service Runtime {
+    fn pool_push() -> PoolToken = "objc_autoreleasePoolPush";
+    fn pool_pop(token: PoolToken) = "objc_autoreleasePoolPop";
+    fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName";
+}
+
+priv extern service Cocoa {
+    @objc_class("NSApplication") fn application_class() -> Class
+    @objc_class("NSWindow") fn window_class() -> Class
+    @objc_class("NSMenu") fn menu_class() -> Class
+    @objc_class("NSMenuItem") fn menu_item_class() -> Class
+    @objc_class("NSString") fn string_class() -> Class
+    @objc_class("NSURL") fn url_class() -> Class
+    @objc_class("NSURLRequest") fn request_class() -> Class
+    @objc_class("NSRunLoop") fn run_loop_class() -> Class
+    @objc_class("NSDate") fn date_class() -> Class
+    @objc_class("WKWebView") fn web_view_class() -> Class
+    @objc_class("WKWebViewConfiguration") fn web_config_class() -> Class
+
+    @objc("alloc") fn alloc(cls: Class) -> Obj
+    @objc("new") fn new(cls: Class) -> Obj
+
+    @objc("sharedApplication") fn shared_application(cls: Class) -> Obj
+    @objc("setActivationPolicy:") fn set_activation_policy(app: Obj, policy: i64) -> bool
+    @objc("setMainMenu:") fn set_main_menu(app: Obj, menu: Obj)
+    @objc("activate") fn activate(app: Obj)
+    @objc("run") fn run(app: Obj)
+
+    @objc("addItem:") fn add_item(menu: Obj, item: Obj)
+    @objc("setSubmenu:") fn set_submenu(item: Obj, menu: Obj)
+    @objc("initWithTitle:action:keyEquivalent:")
+    fn init_menu_item(item: Obj, title: Obj, action: Sel, key: Obj) -> Obj
+
+    @objc("initWithContentRect:styleMask:backing:defer:")
+    fn init_window(window: Obj, move rect: Rect, style: u64, backing: u64, deferred: bool) -> Obj
+    @objc("setTitle:") fn set_title(window: Obj, title: Obj)
+    @objc("setContentView:") fn set_content_view(window: Obj, view: Obj)
+    @objc("center") fn center(window: Obj)
+    @objc("makeKeyAndOrderFront:") fn make_key_and_order_front(window: Obj, sender: Option<Obj>)
+    @objc("standardWindowButton:") fn window_button(window: Obj, kind: u64) -> Obj
+    @objc("windowNumber") fn window_number(window: Obj) -> i64
+    @objc("setTarget:") fn set_target(control: Obj, target: Obj)
+    @objc("setAction:") fn set_action(control: Obj, action: Sel)
+
+    @objc("initWithFrame:configuration:")
+    fn init_web_view(view: Obj, move frame: Rect, config: Obj) -> Obj
+    @objc("loadRequest:") fn load_request(view: Obj, request: Obj) -> Option<Obj>
+    @objc("isLoading") fn is_loading(view: Obj) -> bool
+    @objc("title") fn page_title(view: Obj) -> Option<Obj>
+    @objc("URL") fn page_url(view: Obj) -> Option<Obj>
+
+    @objc("stringWithUTF8String:") fn string(cls: Class, utf8: std.ffi.CStr) -> Obj
+    @objc("UTF8String") fn utf8(string: Obj) -> Option<str>
+    @objc("URLWithString:") fn url(cls: Class, string: Obj) -> Option<Obj>
+    @objc("absoluteString") fn absolute_string(url: Obj) -> Obj
+    @objc("requestWithURL:") fn request(cls: Class, url: Obj) -> Obj
+
+    @objc("currentRunLoop") fn current_run_loop(cls: Class) -> Obj
+    @objc("dateWithTimeIntervalSinceNow:") fn date_in(cls: Class, seconds: f64) -> Obj
+    @objc("runUntilDate:") fn run_until(run_loop: Obj, date: Obj)
+}

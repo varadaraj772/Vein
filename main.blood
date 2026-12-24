@@ -1,0 +1,130 @@
+/// Vein opens one window showing the home page.
+///
+/// Certificate checks are WebKit's defaults: there is no navigation delegate, so nothing can
+/// override an authentication challenge.
+namespace vein;
+
+priv const HOME_URL: str = "https://example.com"
+priv const WIDTH: f64 = 1100.0
+priv const HEIGHT: f64 = 760.0
+
+/// Titled, closable, miniaturizable and resizable (`NSWindowStyleMask`).
+priv const WINDOW_STYLE: u64 = 15
+priv const BACKING_BUFFERED: u64 = 2
+priv const CLOSE_BUTTON: u64 = 0
+priv const REGULAR_APP: i64 = 0
+
+/// How long `--smoke` waits for the page: 200 ticks of 0.1 s.
+priv const SMOKE_TICKS: u64 = 200
+
+priv fn ns_string(s: str) -> Obj needs { Cocoa, std.mem.Arena } fails { std.Malformed } {
+    Cocoa.string(Cocoa.string_class(), std.ffi.CStr.from_str(s)?)
+}
+
+priv fn read_string(s: Obj) -> str needs { Cocoa } {
+    Cocoa.utf8(s) ?? ""
+}
+
+/// A menu bar with one item, Quit (Cmd-Q).
+priv fn install_menu(app: Obj) needs { Cocoa, Runtime, std.mem.Arena } fails { std.Malformed } {
+    let bar = Cocoa.new(Cocoa.menu_class())
+    let app_item = Cocoa.new(Cocoa.menu_item_class())
+    let app_menu = Cocoa.new(Cocoa.menu_class())
+    let quit = Cocoa.init_menu_item(
+        Cocoa.alloc(Cocoa.menu_item_class()),
+        ns_string("Quit Vein")?,
+        Runtime.sel(c"terminate:"),
+        ns_string("q")?,
+    )
+    Cocoa.add_item(app_menu, quit)
+    Cocoa.set_submenu(app_item, app_menu)
+    Cocoa.add_item(bar, app_item)
+    Cocoa.set_main_menu(app, bar)
+}
+
+/// A centered window whose close button quits the app.
+priv fn open_window(app: Obj, content: Obj) -> Obj needs { Cocoa, Runtime, std.mem.Arena } fails { std.Malformed } {
+    let window = Cocoa.init_window(
+        Cocoa.alloc(Cocoa.window_class()),
+        Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT },
+        WINDOW_STYLE,
+        BACKING_BUFFERED,
+        false,
+    )
+    Cocoa.set_title(window, ns_string("Vein")?)
+    Cocoa.set_content_view(window, content)
+
+    let close = Cocoa.window_button(window, CLOSE_BUTTON)
+    Cocoa.set_target(close, app)
+    Cocoa.set_action(close, Runtime.sel(c"terminate:"))
+
+    Cocoa.center(window)
+    Cocoa.make_key_and_order_front(window, .None)
+    window
+}
+
+priv fn open_web_view(address: str) -> Obj needs { Cocoa, std.mem.Arena } fails { std.Malformed } {
+    let view = Cocoa.init_web_view(
+        Cocoa.alloc(Cocoa.web_view_class()),
+        Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT },
+        Cocoa.new(Cocoa.web_config_class()),
+    )
+    let .Some(url) = Cocoa.url(Cocoa.url_class(), ns_string(address)?) else { fail std.Malformed { at: 0 } }
+    let _ = Cocoa.load_request(view, Cocoa.request(Cocoa.request_class(), url))
+    view
+}
+
+/// Runs the run loop until the page has a title or time runs out, then prints what loaded.
+priv fn smoke(view: Obj, window: Obj) -> u8 needs { Cocoa, std.sys.Stdio } fails { std.sys.IoError } {
+    let run_loop = Cocoa.current_run_loop(Cocoa.run_loop_class())
+    for _ in 0..SMOKE_TICKS {
+        Cocoa.run_until(run_loop, Cocoa.date_in(Cocoa.date_class(), 0.1))
+        if !Cocoa.is_loading(view) && title_of(view) != "" { break }
+    }
+    let title = title_of(view)
+    let address = match Cocoa.page_url(view) {
+        .Some(url) => read_string(Cocoa.absolute_string(url))
+        .None => ""
+    }
+    let loading = Cocoa.is_loading(view)
+    std.sys.Stdio.write_out("window: ${Cocoa.window_number(window)}\nloading: ${loading}\nurl: ${address}\ntitle: ${title}\n")?
+    if loading || title == "" { 1 } else { 0 }
+}
+
+priv fn title_of(view: Obj) -> str needs { Cocoa } {
+    match Cocoa.page_title(view) {
+        .Some(s) => read_string(s)
+        .None => ""
+    }
+}
+
+/// `blood run` opens the browser. `blood run vein.main -- --smoke` loads the page, reports it
+/// and exits, with status 1 if nothing loaded.
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let args = std.os.args()
+    let smoke_run = args.len() > 0 && args[0] == "--smoke"
+
+    provide { Runtime, Cocoa, std.mem.Arena } {
+        let pool = Runtime.pool_push()
+        defer Runtime.pool_pop(pool)
+
+        let app = Cocoa.shared_application(Cocoa.application_class())
+        let _ = Cocoa.set_activation_policy(app, REGULAR_APP)
+        install_menu(app)?
+
+        let view = open_web_view(HOME_URL)?
+        let window = open_window(app, view)?
+        Cocoa.activate(app)
+
+        if smoke_run {
+            smoke(view, window)?
+        } else {
+            Cocoa.run(app)
+            0
+        }
+    }
+}
+
+test "the home page is loaded over https" {
+    assert HOME_URL.starts_with("https://")
+}

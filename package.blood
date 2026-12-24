@@ -1,0 +1,25 @@
+/// Vein: a small macOS web browser on the system WKWebView.
+Package {
+    name: "vein"
+    version: "0.1.0"
+    entry: "vein.main"
+    toolchain: "0.0.22"
+    ffi: Ffi {
+        // Every Objective-C class, selector and C function the bindings in cocoa.blood may use.
+        symbols: [
+            "objc_autoreleasePoolPush", "objc_autoreleasePoolPop", "sel_registerName",
+            "NSApplication", "NSWindow", "NSMenu", "NSMenuItem", "NSString", "NSURL",
+            "NSURLRequest", "NSRunLoop", "NSDate", "WKWebView", "WKWebViewConfiguration",
+            "alloc", "init", "new", "sharedApplication", "setActivationPolicy:", "activate", "run",
+            "initWithContentRect:styleMask:backing:defer:", "setTitle:", "setContentView:",
+            "center", "makeKeyAndOrderFront:", "standardWindowButton:", "setTarget:", "setAction:",
+            "addItem:", "setSubmenu:", "setMainMenu:", "initWithTitle:action:keyEquivalent:",
+            "initWithFrame:configuration:", "stringWithUTF8String:", "UTF8String", "URLWithString:",
+            "requestWithURL:", "loadRequest:", "isLoading", "title", "URL", "absoluteString",
+            "windowNumber", "currentRunLoop", "dateWithTimeIntervalSinceNow:", "runUntilDate:",
+        ]
+        macos: Link {
+            frameworks: ["AppKit", "WebKit"]
+        }
+    }
+}
