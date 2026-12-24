@@ -1,0 +1,31 @@
+/// Loading the block list into WebKit. If it cannot be loaded, Vein does not browse.
+namespace vein;
+
+priv const RULES_ID: str = "vein-block-list"
+priv const RULES_TIMEOUT_SECONDS: f64 = 30.0
+
+/// Compiles the block list. On failure returns WebKit's reason.
+priv fn compile_rules(json: str) -> Result<Obj, str> needs { Shim, std.mem.Arena } fails { std.Malformed } {
+    let error = Vec.filled<u8>(512, 0)
+    let list = Shim.compile_rules(
+        std.ffi.CStr.from_str(RULES_ID)?,
+        std.ffi.CStr.from_str(json)?,
+        RULES_TIMEOUT_SECONDS,
+        mut error,
+    )
+    match list {
+        .Some(compiled) => .Ok(compiled)
+        .None => .Err(c_text(error)?)
+    }
+}
+
+/// Vein never browses unblocked: say why, and let the caller exit.
+priv fn refuse_to_browse(app: Obj, reason: str, show_alert: bool) needs { Cocoa, std.mem.Arena, std.sys.Stdio } fails { std.Malformed } {
+    std.sys.Stdio.eprintln("vein: ad blocking could not start, so no page was loaded: ${reason}")
+    if !show_alert { return }
+    let alert = Cocoa.new(Cocoa.alert_class())
+    Cocoa.set_message(alert, ns_string("Ad blocking could not start")?)
+    Cocoa.set_detail(alert, ns_string("Vein did not load any page, and will now quit.\n\n$reason")?)
+    Cocoa.activate(app)
+    let _ = Cocoa.run_modal(alert)
+}

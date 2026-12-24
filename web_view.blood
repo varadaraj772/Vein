@@ -1,0 +1,20 @@
+/// The web view. It can only be created with a compiled block list.
+namespace vein;
+
+/// The rules are attached to the configuration before the view exists, so they cover its
+/// first load.
+priv fn open_web_view(address: str, rules: Obj, private_data: bool) -> Obj needs { Cocoa, std.mem.Arena } fails { std.Malformed } {
+    let config = Cocoa.new(Cocoa.web_config_class())
+    Cocoa.add_rule_list(Cocoa.user_content_controller(config), rules)
+    if private_data {
+        Cocoa.set_data_store(config, Cocoa.non_persistent_data_store(Cocoa.data_store_class()))
+    }
+    let view = Cocoa.init_web_view(
+        Cocoa.alloc(Cocoa.web_view_class()),
+        Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT },
+        config,
+    )
+    let .Some(url) = Cocoa.url(Cocoa.url_class(), ns_string(address)?) else { fail std.Malformed { at: 0 } }
+    let _ = Cocoa.load_request(view, Cocoa.request(Cocoa.request_class(), url))
+    view
+}

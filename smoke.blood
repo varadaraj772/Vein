@@ -1,0 +1,34 @@
+/// `--smoke`: load a page, report what happened and exit.
+namespace vein;
+
+/// How long `--smoke` waits for the page: 200 ticks of 0.1 s.
+priv const SMOKE_TICKS: u64 = 200
+/// Ticks `--smoke` keeps running after the page is ready, so late requests are sent.
+priv const SETTLE_TICKS: u64 = 10
+
+/// Runs the run loop until the page has a title or time runs out, then prints what loaded.
+priv fn smoke(view: Obj, window: Obj) -> u8 needs { Cocoa, std.sys.Stdio } fails { std.sys.IoError } {
+    let run_loop = Cocoa.current_run_loop(Cocoa.run_loop_class())
+    for _ in 0..SMOKE_TICKS {
+        Cocoa.run_until(run_loop, Cocoa.date_in(Cocoa.date_class(), 0.1))
+        if !Cocoa.is_loading(view) && title_of(view) != "" { break }
+    }
+    for _ in 0..SETTLE_TICKS {
+        Cocoa.run_until(run_loop, Cocoa.date_in(Cocoa.date_class(), 0.1))
+    }
+    let title = title_of(view)
+    let address = match Cocoa.page_url(view) {
+        .Some(url) => read_string(Cocoa.absolute_string(url))
+        .None => ""
+    }
+    let loading = Cocoa.is_loading(view)
+    std.sys.Stdio.write_out("window: ${Cocoa.window_number(window)}\nloading: ${loading}\nurl: ${address}\ntitle: ${title}\n")?
+    if loading || title == "" { 1 } else { 0 }
+}
+
+priv fn title_of(view: Obj) -> str needs { Cocoa } {
+    match Cocoa.page_title(view) {
+        .Some(s) => read_string(s)
+        .None => ""
+    }
+}

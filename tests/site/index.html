@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<p>Vein blocking test page.</p>
+<script>
+// Loaded from one host; "blocked" requests go to localhost on the same port. The server's log,
+// not this page, decides whether a request arrived.
+const run = new URLSearchParams(location.search).get("run");
+const kinds = ["img", "script", "iframe", "stylesheet", "fetch", "beacon", "websocket"];
+const settled = [];
+const pending = new Set();
+
+function request(kind, url, done) {
+  if (kind === "fetch") return void fetch(url, { mode: "no-cors" }).then(done, done);
+  if (kind === "beacon") { navigator.sendBeacon(url, "x"); return done(); }
+  if (kind === "websocket") {
+    const socket = new WebSocket(url.replace(/^http/, "ws"));
+    socket.onerror = socket.onopen = done;
+    return;
+  }
+  const tag = { img: "img", script: "script", iframe: "iframe", stylesheet: "link" }[kind];
+  const element = document.createElement(tag);
+  element.onload = element.onerror = done;
+  if (kind === "stylesheet") { element.rel = "stylesheet"; element.href = url; }
+  else element.src = url;
+  document.body.appendChild(element);
+}
+
+for (const kind of kinds) {
+  for (const [group, origin] of [["allowed", location.origin], ["blocked", `http://localhost:${location.port}`]]) {
+    let called = false;
+    pending.add(`${group}-${kind}`);
+    request(kind, `${origin}/${group}/${kind}?run=${run}`, () => {
+      if (called) return;
+      called = true;
+      settled.push(kind);
+      pending.delete(`${group}-${kind}`);
+      if (settled.length === kinds.length * 2) document.title = "done";
+    });
+  }
+}
+
+// A blocked element may fire no event at all, so do not wait for it forever.
+setTimeout(() => {
+  if (document.title !== "done") document.title = `done, no event from: ${[...pending].join(" ")}`;
+}, 3000);
+</script>

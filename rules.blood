@@ -1,0 +1,81 @@
+/// Vein's block list, turned into WebKit content-rule JSON.
+namespace vein;
+
+/// Well-known ad and tracking hosts. Each also covers its subdomains, and is blocked only when
+/// another site loads it, so visiting one of them directly still works.
+priv fn blocked_domains() -> Vec<str> {
+    [
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "google-analytics.com",
+        "googletagmanager.com",
+        "adnxs.com",
+        "adsrvr.org",
+        "amazon-adsystem.com",
+        "criteo.com",
+        "criteo.net",
+        "taboola.com",
+        "outbrain.com",
+        "scorecardresearch.com",
+        "quantserve.com",
+        "hotjar.com",
+        "connect.facebook.net",
+    ]
+}
+
+@derive(std.Json)
+priv struct Trigger {
+    @std.Json(rename: "url-filter") url_filter: str,
+    @std.Json(rename: "load-type") load_type: Vec<str>,
+}
+
+@derive(std.Json)
+priv struct Action {
+    @std.Json(rename: "type") kind: str,
+}
+
+@derive(std.Json)
+priv struct Rule {
+    trigger: Trigger,
+    action: Action,
+}
+
+/// Lowercase letters, digits, `-` and `.`: nothing else may reach the URL pattern.
+priv fn is_domain(s: str) -> bool {
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        let ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.'
+        if !ok { return false }
+    }
+    !s.is_empty() && !s.starts_with(".") && !s.ends_with(".")
+}
+
+/// Matches any scheme, the domain or a subdomain of it, then the port or path.
+priv fn url_filter(domain: str) -> str {
+    let escaped = domain.replace(".", r"\.")
+    let filter: str = r"^[^:]+://+([^:/]+\.)?"
+    filter.push(escaped)
+    filter.push("[:/]")
+    filter
+}
+
+priv fn block_rule(domain: str) -> Rule {
+    Rule {
+        trigger: Trigger { url_filter: url_filter(domain), load_type: ["third-party"] },
+        action: Action { kind: "block" },
+    }
+}
+
+/// The content-rule JSON for the built-in list plus `extra` domains.
+priv fn rules_json(extra: Vec<str>) -> str fails { std.Malformed } {
+    let rules: Vec<Rule> = []
+    for domain in blocked_domains() {
+        rules.push(block_rule(domain))
+    }
+    for domain in extra {
+        if !is_domain(domain) { fail std.Malformed { at: 0 } }
+        rules.push(block_rule(domain))
+    }
+    std.json.encode(rules)
+}

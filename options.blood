@@ -1,0 +1,41 @@
+/// Command-line options.
+namespace vein;
+
+priv const HOME_URL: str = "https://example.com"
+
+priv struct Options {
+    /// Load the page, report it and exit.
+    smoke: bool,
+    url: str,
+    /// Domains to block in addition to the built-in list.
+    also_block: Vec<str>,
+    /// Feed WebKit an invalid rule list, to exercise the failure path.
+    bad_rules: bool,
+}
+
+/// `[--smoke] [--url URL] [--also-block DOMAIN]... [--bad-rules]`
+priv fn parse_options(args: Vec<str>) -> Options fails { std.Malformed } {
+    let options = Options { smoke: false, url: HOME_URL, also_block: [], bad_rules: false }
+    loop (i: u64 = 0) {
+        if i >= args.len() { break }
+        let arg = args[i]
+        if arg == "--smoke" {
+            options.smoke = true
+            continue(i + 1)
+        }
+        if arg == "--bad-rules" {
+            options.bad_rules = true
+            continue(i + 1)
+        }
+        if i + 1 >= args.len() { fail std.Malformed { at: i } }
+        if arg == "--url" {
+            options.url = args[i + 1].clone()
+        } else if arg == "--also-block" {
+            options.also_block.push(args[i + 1].clone())
+        } else {
+            fail std.Malformed { at: i }
+        }
+        continue(i + 2)
+    }
+    options
+}

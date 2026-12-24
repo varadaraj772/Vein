@@ -1,0 +1,20 @@
+/// Conversions between Blood strings and C or Objective-C text.
+namespace vein;
+
+priv fn ns_string(s: str) -> Obj needs { Cocoa, std.mem.Arena } fails { std.Malformed } {
+    Cocoa.string(Cocoa.string_class(), std.ffi.CStr.from_str(s)?)
+}
+
+priv fn read_string(s: Obj) -> str needs { Cocoa } {
+    Cocoa.utf8(s) ?? ""
+}
+
+/// The text before the first NUL.
+priv fn c_text(buffer: Vec<u8>) -> str fails { std.Malformed } {
+    let end: u64 = 0
+    loop {
+        if end >= buffer.len() || buffer[end] == 0 { break }
+        end += 1
+    }
+    std.text.from_utf8(buffer.slice(0, end))?
+}

@@ -1,0 +1,45 @@
+/// The menu bar and the browser window.
+namespace vein;
+
+/// Titled, closable, miniaturizable and resizable (`NSWindowStyleMask`).
+priv const WINDOW_STYLE: u64 = 15
+priv const BACKING_BUFFERED: u64 = 2
+priv const CLOSE_BUTTON: u64 = 0
+
+/// A menu bar with one item, Quit (Cmd-Q).
+priv fn install_menu(app: Obj) needs { Cocoa, Runtime, std.mem.Arena } fails { std.Malformed } {
+    let bar = Cocoa.new(Cocoa.menu_class())
+    let app_item = Cocoa.new(Cocoa.menu_item_class())
+    let app_menu = Cocoa.new(Cocoa.menu_class())
+    let quit = Cocoa.init_menu_item(
+        Cocoa.alloc(Cocoa.menu_item_class()),
+        ns_string("Quit Vein")?,
+        Runtime.sel(c"terminate:"),
+        ns_string("q")?,
+    )
+    Cocoa.add_item(app_menu, quit)
+    Cocoa.set_submenu(app_item, app_menu)
+    Cocoa.add_item(bar, app_item)
+    Cocoa.set_main_menu(app, bar)
+}
+
+/// A centered window whose close button quits the app.
+priv fn open_window(app: Obj, content: Obj) -> Obj needs { Cocoa, Runtime, std.mem.Arena } fails { std.Malformed } {
+    let window = Cocoa.init_window(
+        Cocoa.alloc(Cocoa.window_class()),
+        Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT },
+        WINDOW_STYLE,
+        BACKING_BUFFERED,
+        false,
+    )
+    Cocoa.set_title(window, ns_string("Vein")?)
+    Cocoa.set_content_view(window, content)
+
+    let close = Cocoa.window_button(window, CLOSE_BUTTON)
+    Cocoa.set_target(close, app)
+    Cocoa.set_action(close, Runtime.sel(c"terminate:"))
+
+    Cocoa.center(window)
+    Cocoa.make_key_and_order_front(window, .None)
+    window
+}

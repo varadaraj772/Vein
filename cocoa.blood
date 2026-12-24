@@ -1,7 +1,7 @@
 /// Raw AppKit, WebKit and Objective-C runtime bindings. No logic lives here.
 ///
 /// These handles are never released. Vein creates each long-lived object once and keeps it until
-/// the process exits; short-lived ones are autoreleased and freed by `Pool`.
+/// the process exits; short-lived ones are autoreleased into the pool `main` pushes.
 namespace vein;
 
 /// Any Objective-C object.
@@ -25,6 +25,11 @@ priv extern service Runtime {
     fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName";
 }
 
+/// `shim/rules.m`.
+priv extern service Shim {
+    fn compile_rules(identifier: std.ffi.CStr, json: std.ffi.CStr, timeout_seconds: f64, mut error: [u8]) -> Option<Obj> = "vein_compile_rules";
+}
+
 priv extern service Cocoa {
     @objc_class("NSApplication") fn application_class() -> Class
     @objc_class("NSWindow") fn window_class() -> Class
@@ -37,6 +42,8 @@ priv extern service Cocoa {
     @objc_class("NSDate") fn date_class() -> Class
     @objc_class("WKWebView") fn web_view_class() -> Class
     @objc_class("WKWebViewConfiguration") fn web_config_class() -> Class
+    @objc_class("WKWebsiteDataStore") fn data_store_class() -> Class
+    @objc_class("NSAlert") fn alert_class() -> Class
 
     @objc("alloc") fn alloc(cls: Class) -> Obj
     @objc("new") fn new(cls: Class) -> Obj
@@ -65,6 +72,15 @@ priv extern service Cocoa {
 
     @objc("initWithFrame:configuration:")
     fn init_web_view(view: Obj, move frame: Rect, config: Obj) -> Obj
+    @objc("userContentController") fn user_content_controller(config: Obj) -> Obj
+    @objc("addContentRuleList:") fn add_rule_list(controller: Obj, list: Obj)
+    @objc("nonPersistentDataStore") fn non_persistent_data_store(cls: Class) -> Obj
+    @objc("setWebsiteDataStore:") fn set_data_store(config: Obj, store: Obj)
+
+    @objc("setMessageText:") fn set_message(alert: Obj, text: Obj)
+    @objc("setInformativeText:") fn set_detail(alert: Obj, text: Obj)
+    @objc("runModal") fn run_modal(alert: Obj) -> i64
+
     @objc("loadRequest:") fn load_request(view: Obj, request: Obj) -> Option<Obj>
     @objc("isLoading") fn is_loading(view: Obj) -> bool
     @objc("title") fn page_title(view: Obj) -> Option<Obj>
