@@ -1,5 +1,8 @@
 # Contributing
 
+Contributions are accepted under the [Apache License, Version 2.0](LICENSE), as its section 5
+describes.
+
 ## Ground rules
 
 - Vein stays small and fast, blocks ads by default, targets macOS only and uses the system

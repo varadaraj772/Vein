@@ -81,4 +81,5 @@ them.
 
 ## License
 
-No license has been chosen yet, so no permission to use, copy or change this code is granted.
+Copyright 2026 Varadaraj Acharya. Licensed under the [Apache License, Version 2.0](LICENSE); see also
+[NOTICE](NOTICE).
