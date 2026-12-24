@@ -6,7 +6,9 @@ priv const WINDOW_STYLE: u64 = 15
 priv const BACKING_BUFFERED: u64 = 2
 priv const CLOSE_BUTTON: u64 = 0
 
-/// A menu bar with one item, Quit (Cmd-Q).
+/// A menu bar with Quit (Cmd-Q) and the per-site off switch (Cmd-Shift-B).
+///
+/// The switch stops the run loop. Nothing else does, so when `run` returns, it was pressed.
 priv fn install_menu(app: Obj) needs { Cocoa, Runtime, std.mem.Arena } fails { std.Malformed } {
     let bar = Cocoa.new(Cocoa.menu_class())
     let app_item = Cocoa.new(Cocoa.menu_item_class())
@@ -17,6 +19,14 @@ priv fn install_menu(app: Obj) needs { Cocoa, Runtime, std.mem.Arena } fails { s
         Runtime.sel(c"terminate:"),
         ns_string("q")?,
     )
+    let toggle = Cocoa.init_menu_item(
+        Cocoa.alloc(Cocoa.menu_item_class()),
+        ns_string("Turn Blocking On or Off for This Site")?,
+        Runtime.sel(c"stop:"),
+        ns_string("B")?,
+    )
+    Cocoa.set_target(toggle, app)
+    Cocoa.add_item(app_menu, toggle)
     Cocoa.add_item(app_menu, quit)
     Cocoa.set_submenu(app_item, app_menu)
     Cocoa.add_item(bar, app_item)
@@ -42,4 +52,12 @@ priv fn open_window(app: Obj, content: Obj) -> Obj needs { Cocoa, Runtime, std.m
     Cocoa.center(window)
     Cocoa.make_key_and_order_front(window, .None)
     window
+}
+
+priv fn show_message(app: Obj, title: str, detail: str) needs { Cocoa, std.mem.Arena } fails { std.Malformed } {
+    let alert = Cocoa.new(Cocoa.alert_class())
+    Cocoa.set_message(alert, ns_string(title)?)
+    Cocoa.set_detail(alert, ns_string(detail)?)
+    Cocoa.activate(app)
+    let _ = Cocoa.run_modal(alert)
 }

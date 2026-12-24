@@ -1,0 +1,105 @@
+/// Adblock URL patterns as WebKit regular expressions.
+///
+/// WebKit has no alternation, so "a separator or the end of the URL" needs two expressions.
+namespace vein;
+
+/// Lowercase letters, digits, `-` and `.`: a host name as a content rule can name it.
+pub fn is_domain(s: str) -> bool {
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        let ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.'
+        if !ok { return false }
+    }
+    !s.is_empty() && !s.starts_with(".") && !s.ends_with(".")
+}
+
+/// Any scheme, then the start of the host or of one of its labels.
+priv const DOMAIN_ANCHOR: str = r"^[^:]+://+([^:/]+\.)?"
+/// Adblock's `^`: anything but a letter, a digit, `_`, `-`, `.` or `%`.
+priv const SEPARATOR: str = r"[^a-zA-Z0-9_.%-]"
+
+/// Matches URLs on `domain` or one of its subdomains.
+pub fn domain_filter(domain: str) -> str {
+    let filter: str = DOMAIN_ANCHOR
+    filter.push(domain.replace(".", r"\."))
+    filter.push("[:/]")
+    filter
+}
+
+/// Printable ASCII without spaces.
+priv fn is_plain_text(s: str) -> bool {
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c <= ' ' || c > '~' { return false }
+    }
+    true
+}
+
+priv fn translate(body: str) -> str {
+    let out: str = ""
+    for i in 0..body.len() {
+        let c = body[i..i + 1]
+        if c == "*" {
+            out.push(".*")
+        } else if c == "^" {
+            out.push(SEPARATOR)
+        } else {
+            if r".+?${}()[]|\".contains(c) { out.push(r"\") }
+            out.push(c)
+        }
+    }
+    out
+}
+
+/// The expressions that together match exactly what `pattern` does, or why there are none.
+pub fn url_filters(pattern: str) -> Result<Vec<str>, str> {
+    if !is_plain_text(pattern) { return .Err("non-ASCII or space in pattern") }
+    if pattern.len() > 1 && pattern.starts_with("/") && pattern.ends_with("/") {
+        return .Err("regular expression")
+    }
+
+    let start: u64 = 0
+    let end: u64 = pattern.len()
+    let on_domain = pattern.starts_with("||")
+    let at_start = !on_domain && pattern.starts_with("|")
+    if on_domain { start = 2 }
+    if at_start { start = 1 }
+    let at_end = end > start && pattern[end - 1..end] == "|"
+    if at_end { end -= 1 }
+
+    loop {
+        if start >= end || pattern[start..start + 1] != "*" { break }
+        if on_domain { return .Err("wildcard right after ||") }
+        at_start = false
+        start += 1
+    }
+    loop {
+        if end <= start || pattern[end - 1..end] != "*" { break }
+        at_end = false
+        end -= 1
+    }
+    let separated = end > start && pattern[end - 1..end] == "^"
+    if separated { end -= 1 }
+    let body: str = pattern[start..end].clone()
+    if on_domain && (body.is_empty() || body.starts_with("^") || body.starts_with("|")) {
+        return .Err("nothing to anchor after ||")
+    }
+
+    let filter: str = ""
+    if on_domain { filter.push(DOMAIN_ANCHOR) }
+    if at_start { filter.push("^") }
+    filter.push(translate(body))
+
+    if separated {
+        let with_separator = filter.clone()
+        with_separator.push(SEPARATOR)
+        // A URL always has a `/` after its host, so a bare host cannot end the URL.
+        if on_domain && is_domain(body) { return .Ok([with_separator]) }
+        if at_end { with_separator.push("$$") }
+        filter.push("$$")
+        return .Ok([with_separator, filter])
+    }
+    if at_end { filter.push("$$") }
+    if filter.is_empty() { filter.push(".*") }
+    .Ok([filter])
+}

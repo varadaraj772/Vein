@@ -1,0 +1,14 @@
+namespace vein;
+
+test "switching a site off and on again" {
+    let off = toggled([], "www.news.test")
+    assert off.len() == 1 && off[0] == "news.test"
+    assert is_off(off, "news.test") && is_off(off, "www.news.test") && is_off(off, "a.news.test")
+    assert !is_off(off, "othernews.test")
+    assert toggled(off, "a.news.test").is_empty()
+}
+
+test "only domains are read from the saved file" {
+    let sites = parse_sites("a.test\n\n  b.test  \nnot a domain\n.*\n")
+    assert sites.len() == 2 && sites[0] == "a.test" && sites[1] == "b.test"
+}

@@ -1,0 +1,74 @@
+namespace vein;
+
+/// The one rule a filter converts to, as JSON.
+fn only_rule(filter: str) -> str fails { std.NotFound } {
+    let list = build_rule_list(filter)
+    // The list always ends with the top-page exemption here, which follows the filter's rule.
+    assert list.rules == 2
+    let end = list.json.find(",{\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"top-document\"]}")?
+    list.json[1..end].clone()
+}
+
+fn skipped(filter: str) -> str {
+    match convert_filter(filter) {
+        .Skipped(reason) => reason.clone()
+        _ => ""
+    }
+}
+
+test "a host filter" {
+    assert only_rule("||ads.test^")? == "{\"trigger\":{\"url-filter\":\"^[^:]+://+([^:/]+\\\\.)?ads\\\\.test[^a-zA-Z0-9_.%-]\"},\"action\":{\"type\":\"block\"}}"
+}
+
+test "options become trigger conditions" {
+    let rule = only_rule("||ads.test^$$script,third-party,match-case")?
+    assert rule.contains("\"load-type\":[\"third-party\"]") && rule.contains("\"resource-type\":[\"script\"]")
+    assert rule.contains("\"url-filter-is-case-sensitive\":true")
+    assert only_rule("/x.js$$~third-party")?.contains("\"load-type\":[\"first-party\"]")
+    assert only_rule("/x$$image,domain=a.test|b.test")?.contains("\"if-frame-url\":[")
+    assert only_rule("/x$$xmlhttprequest,domain=~a.test")?.contains("\"unless-frame-url\":[")
+}
+
+test "an excluded type leaves the others" {
+    let rule = only_rule("||ads.test^$$~script")?
+    assert !rule.contains("\"script\"") && rule.contains("\"image\"") && rule.contains("\"child-document\"")
+    assert !rule.contains("\"top-document\"")
+}
+
+test "exceptions cancel earlier rules, so they follow the blocks" {
+    let list = build_rule_list("@@||ads.test/ok\n||ads.test^")
+    assert list.blocks == 1 && list.exceptions == 1 && list.rules == 3
+    assert list.json.find("\"block\"")? < list.json.find("ads\\\\.test/ok")?
+}
+
+test "important blocks follow exceptions, document exceptions come last" {
+    let list = build_rule_list("@@||a.test^$$document\n/imp$$important\n@@/imp\n||doc.test^$$document")
+    let important = list.json.find("\"/imp")?
+    let top = list.json.find("\"top-document\"")?
+    let page = list.json.find("doc\\\\.test")?
+    let allowed_page = list.json.find("\"if-top-url\"")?
+    assert important < top && top < page && page < allowed_page
+}
+
+test "badfilter switches a filter off" {
+    let list = build_rule_list("||ads.test^$$script\n||ads.test^$$script,badfilter")
+    assert list.blocks == 0 && list.rules == 1
+}
+
+test "a filter that cannot be exact is skipped with its reason" {
+    assert skipped("example.com##.ad") == "element hiding"
+    assert skipped("/ad[0-9]+/") == "regular expression"
+    assert skipped("||a.test^$$domain=b.test") == "domain= on a filter that covers frames"
+    assert skipped("/x$$subdocument,domain=b.test") == "domain= on a filter that covers frames"
+    assert skipped("/x$$image,domain=b.test|~c.b.test") == "domain= both includes and excludes"
+    assert skipped("/x$$image,domain=b.*") == "domain= with a wildcard suffix"
+    assert skipped("||a.test^$$popup") == "popup only (Vein opens no popups)"
+    assert skipped("||a.test^$$redirect=noop.js") == "unsupported option redirect"
+    assert skipped("@@||a.test^$$generichide") == "element-hiding exception"
+    assert skipped("*") == "would block everything"
+}
+
+test "switching a site off adds a last exception for its pages" {
+    let json = without_sites(build_rule_list("||ads.test^").json, ["news.test"])
+    assert json.ends_with("\"if-domain\":[\"*news.test\"]},\"action\":{\"type\":\"ignore-previous-rules\"}}]")
+}

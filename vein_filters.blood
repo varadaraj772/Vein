@@ -1,0 +1,29 @@
+/// Vein's own filters, in Adblock syntax. They are broader than EasyList for these hosts, which
+/// are blocked whole when another site loads them.
+namespace vein;
+
+pub fn own_filters() -> str {
+    let hosts = [
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "google-analytics.com",
+        "googletagmanager.com",
+        "adnxs.com",
+        "adsrvr.org",
+        "amazon-adsystem.com",
+        "criteo.com",
+        "criteo.net",
+        "taboola.com",
+        "outbrain.com",
+        "scorecardresearch.com",
+        "quantserve.com",
+        "hotjar.com",
+        "connect.facebook.net",
+    ]
+    let out: str = ""
+    for host in hosts {
+        out.push("||${host}^$$third-party\n")
+    }
+    out
+}

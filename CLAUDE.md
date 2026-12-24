@@ -35,6 +35,8 @@ A web browser for macOS, written in the Blood language.
 
 ## Notes
 - Fail closed: if the rule list does not compile, load nothing, say why, exit 2.
-- `shim/rules.m` compiles the rule list, because WebKit needs a completion-handler block. Everything
+- Filter lists and converted rules live in `filterlists/` (CC BY-SA). Regenerate with
+  `blood run vein.tools.main -- filterlists`. Skip any filter that cannot be converted exactly.
+- `shim/rules.m` talks to WebKit's rule store (completion-handler blocks) and embeds the rules. Everything
   else is Blood, including all `@objc` bindings (`cocoa.blood`).
 - No `pkg/objc` dependency: it fails `blood check` and `blood lint` from an outside project.

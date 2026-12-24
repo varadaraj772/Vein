@@ -1,11 +1,17 @@
-/// The web view. It can only be created with a compiled block list.
+/// The web view. It can only be created with the block rules.
 namespace vein;
+
+priv fn attach(controller: Obj, blocking: Blocking) needs { Cocoa } {
+    for list in blocking.lists {
+        Cocoa.add_rule_list(controller, list)
+    }
+}
 
 /// The rules are attached to the configuration before the view exists, so they cover its
 /// first load.
-priv fn open_web_view(address: str, rules: Obj, private_data: bool) -> Obj needs { Cocoa, std.mem.Arena } fails { std.Malformed } {
+priv fn open_web_view(address: str, blocking: Blocking, private_data: bool) -> Obj needs { Cocoa, std.mem.Arena } fails { std.Malformed } {
     let config = Cocoa.new(Cocoa.web_config_class())
-    Cocoa.add_rule_list(Cocoa.user_content_controller(config), rules)
+    attach(Cocoa.user_content_controller(config), blocking)
     if private_data {
         Cocoa.set_data_store(config, Cocoa.non_persistent_data_store(Cocoa.data_store_class()))
     }
@@ -17,4 +23,20 @@ priv fn open_web_view(address: str, rules: Obj, private_data: bool) -> Obj needs
     let .Some(url) = Cocoa.url(Cocoa.url_class(), ns_string(address)?) else { fail std.Malformed { at: 0 } }
     let _ = Cocoa.load_request(view, Cocoa.request(Cocoa.request_class(), url))
     view
+}
+
+/// Replaces the view's rules and loads the page again.
+priv fn replace_rules(view: Obj, blocking: Blocking) needs { Cocoa } {
+    let controller = Cocoa.user_content_controller(Cocoa.configuration(view))
+    Cocoa.remove_all_rule_lists(controller)
+    attach(controller, blocking)
+    let _ = Cocoa.reload(view)
+}
+
+/// The host of the page being shown, if it is one a rule can name.
+priv fn current_host(view: Obj) -> Option<str> needs { Cocoa } {
+    let .Some(url) = Cocoa.page_url(view) else { return .None }
+    let .Some(host) = Cocoa.host(url) else { return .None }
+    let name = read_string(host)
+    if is_domain(name) { .Some(name) } else { .None }
 }

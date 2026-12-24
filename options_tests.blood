@@ -2,17 +2,19 @@ namespace vein;
 
 test "no arguments opens the home page over https" {
     let options = parse_options([])?
-    assert !options.smoke && !options.bad_rules && options.also_block.is_empty()
+    assert !options.smoke && !options.bad_rules && !options.press_toggle
+    assert options.filters == "" && options.data_dir == "" && options.sites_off.is_empty()
     assert options.url == HOME_URL && HOME_URL.starts_with("https://")
 }
 
 test "flags are read in any order" {
-    let options = parse_options(["--also-block", "a.test", "--smoke", "--url", "http://x/"])?
-    assert options.smoke && options.url == "http://x/"
-    assert options.also_block.len() == 1 && options.also_block[0] == "a.test"
+    let options = parse_options(["--site-off", "a.test", "--smoke", "--url", "http://x/", "--filters", "f"])?
+    assert options.smoke && options.url == "http://x/" && options.filters == "f"
+    assert options.sites_off.len() == 1 && options.sites_off[0] == "a.test"
 }
 
-test "unknown or incomplete arguments are refused" {
+test "unknown, incomplete or invalid arguments are refused" {
     assert (try parse_options(["--nope", "1"])).is_err()
     assert (try parse_options(["--url"])).is_err()
+    assert (try parse_options(["--site-off", "not a domain"])).is_err()
 }

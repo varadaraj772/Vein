@@ -1,31 +1,131 @@
-/// Loading the block list into WebKit. If it cannot be loaded, Vein does not browse.
+/// Getting the block rules into WebKit, compiling only when they change. If they cannot be
+/// loaded, Vein does not browse.
 namespace vein;
 
-priv const RULES_ID: str = "vein-block-list"
-priv const RULES_TIMEOUT_SECONDS: f64 = 30.0
+/// The compiled lists to attach to a web view.
+priv struct Blocking {
+    lists: Vec<Obj>,
+}
 
-/// Compiles the block list. On failure returns WebKit's reason.
-priv fn compile_rules(json: str) -> Result<Obj, str> needs { Shim, std.mem.Arena } fails { std.Malformed } {
+priv fn hex(bytes: [u8]) -> str {
+    let digits: str = "0123456789abcdef"
+    let out: str = ""
+    for b in bytes {
+        let high: u64 = (b >> 4).to_u64()
+        let low: u64 = (b & 15).to_u64()
+        out.push(digits[high..high + 1])
+        out.push(digits[low..low + 1])
+    }
+    out
+}
+
+/// A name that changes whenever the rules or the switched-off sites do.
+priv fn list_name(prefix: str, source: [u8], sites: Vec<str>) -> str {
+    let input: Vec<u8> = []
+    for b in source {
+        input.push(b)
+    }
+    for site in sites {
+        input.push(0)
+        for b in std.bytes.of_str(site) {
+            input.push(b)
+        }
+    }
+    let digest = std.hash.blake3(input)
+    let name: str = prefix.clone()
+    name.push(hex(digest[0..16]))
+    name
+}
+
+priv fn bundled_rules() -> Vec<u8> needs { Shim } {
+    let empty: Vec<u8> = []
+    let size = Shim.bundled_rules(mut empty)
+    let packed = Vec.filled<u8>(size.to_u64(), 0)
+    let _ = Shim.bundled_rules(mut packed)
+    packed
+}
+
+priv fn unpack(packed: Vec<u8>) -> str fails { std.Malformed } {
+    let out: Vec<u8> = []
+    try {
+        let decoder = std.compress.gzip.Decoder.new()
+        let _ = decoder.push_bounded(packed, 0, mut out)?
+        let _ = decoder.finish(mut out)?
+    } catch {
+        std.compress.gzip.Error.BadMagic => fail std.Malformed { at: 0 },
+        std.compress.gzip.Error.Corrupt => fail std.Malformed { at: 0 },
+        std.compress.gzip.Error.Truncated => fail std.Malformed { at: 0 },
+        std.compress.gzip.Error.ChecksumMismatch => fail std.Malformed { at: 0 },
+        std.compress.gzip.Error.OutputTooLarge => fail std.Malformed { at: 0 },
+    }
+    std.text.from_utf8(out)?
+}
+
+priv fn c_name(s: str) -> std.ffi.CStr needs { std.mem.Arena } fails { std.Malformed } {
+    std.ffi.CStr.from_str(s)?
+}
+
+priv fn lookup(directory: str, name: str) -> Option<Obj> needs { Shim, std.mem.Arena } fails { std.Malformed } {
+    Shim.lookup_rules(c_name(directory)?, c_name(name)?)
+}
+
+/// On failure returns WebKit's reason.
+priv fn compile(directory: str, name: str, json: str) -> Result<Obj, str> needs { Shim, std.mem.Arena } fails { std.Malformed } {
     let error = Vec.filled<u8>(512, 0)
-    let list = Shim.compile_rules(
-        std.ffi.CStr.from_str(RULES_ID)?,
-        std.ffi.CStr.from_str(json)?,
-        RULES_TIMEOUT_SECONDS,
-        mut error,
-    )
+    let list = Shim.compile_rules(c_name(directory)?, c_name(name)?, std.bytes.of_str(json), mut error)
     match list {
         .Some(compiled) => .Ok(compiled)
         .None => .Err(c_text(error)?)
     }
 }
 
+/// The bundled lists. `base` is their name with every site on, which is kept so that switching a
+/// site back on needs no compile.
+priv fn load_bundled(directory: str, sites: Vec<str>) -> Result<Obj, str> needs { Shim, std.mem.Arena } fails { std.Malformed } {
+    let packed = bundled_rules()
+    let name = list_name("bundled-", packed, sites)
+    if lookup(directory, name)? is .Some(list) { return .Ok(list) }
+
+    let json = without_sites(unpack(packed)?, sites)
+    let built = compile(directory, name, json)?
+    if built is .Ok(_) {
+        let base = list_name("bundled-", packed, [])
+        Shim.prune_rules(c_name(directory)?, c"bundled-", c_name(name)?, c_name(base)?)
+    }
+    built
+}
+
+/// Extra filters from `--filters`.
+priv fn load_custom(directory: str, filters: str, sites: Vec<str>) -> Result<Obj, str> needs { Shim, std.mem.Arena } fails { std.Malformed } {
+    let converted = build_rule_list(filters)
+    let json = without_sites(converted.json, sites)
+    let name = list_name("custom-", std.bytes.of_str(json), [])
+    if lookup(directory, name)? is .Some(list) { return .Ok(list) }
+    let built = compile(directory, name, json)?
+    if built is .Ok(_) {
+        Shim.prune_rules(c_name(directory)?, c"custom-", c_name(name)?, c_name(name)?)
+    }
+    built
+}
+
+priv fn load_blocking(directory: str, custom: Option<str>, sites: Vec<str>) -> Result<Blocking, str> needs { Shim, std.mem.Arena } fails { std.Malformed } {
+    let lists: Vec<Obj> = []
+    match load_bundled(directory, sites)? {
+        .Ok(list) => lists.push(list)
+        .Err(reason) => { return .Err(reason.clone()) }
+    }
+    if custom is .Some(filters) {
+        match load_custom(directory, filters, sites)? {
+            .Ok(list) => lists.push(list)
+            .Err(reason) => { return .Err(reason.clone()) }
+        }
+    }
+    .Ok(Blocking { lists })
+}
+
 /// Vein never browses unblocked: say why, and let the caller exit.
 priv fn refuse_to_browse(app: Obj, reason: str, show_alert: bool) needs { Cocoa, std.mem.Arena, std.sys.Stdio } fails { std.Malformed } {
     std.sys.Stdio.eprintln("vein: ad blocking could not start, so no page was loaded: ${reason}")
     if !show_alert { return }
-    let alert = Cocoa.new(Cocoa.alert_class())
-    Cocoa.set_message(alert, ns_string("Ad blocking could not start")?)
-    Cocoa.set_detail(alert, ns_string("Vein did not load any page, and will now quit.\n\n$reason")?)
-    Cocoa.activate(app)
-    let _ = Cocoa.run_modal(alert)
+    show_message(app, "Ad blocking could not start", "Vein did not load any page, and will now quit.\n\n$reason")?
 }

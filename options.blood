@@ -7,15 +7,30 @@ priv struct Options {
     /// Load the page, report it and exit.
     smoke: bool,
     url: str,
-    /// Domains to block in addition to the built-in list.
-    also_block: Vec<str>,
+    /// Where compiled rules and settings are kept; empty means the user's Library folder.
+    data_dir: str,
+    /// A file of extra Adblock filters; empty means none.
+    filters: str,
+    /// Sites to switch blocking off for, this run only.
+    sites_off: Vec<str>,
     /// Feed WebKit an invalid rule list, to exercise the failure path.
     bad_rules: bool,
+    /// With `--smoke`: press the off switch's shortcut and load the page again.
+    press_toggle: bool,
 }
 
-/// `[--smoke] [--url URL] [--also-block DOMAIN]... [--bad-rules]`
+/// `[--smoke] [--url URL] [--data-dir DIR] [--filters FILE] [--site-off DOMAIN]...
+/// [--bad-rules] [--press-toggle]`
 priv fn parse_options(args: Vec<str>) -> Options fails { std.Malformed } {
-    let options = Options { smoke: false, url: HOME_URL, also_block: [], bad_rules: false }
+    let options = Options {
+        smoke: false,
+        url: HOME_URL,
+        data_dir: "",
+        filters: "",
+        sites_off: [],
+        bad_rules: false,
+        press_toggle: false,
+    }
     loop (i: u64 = 0) {
         if i >= args.len() { break }
         let arg = args[i]
@@ -27,11 +42,20 @@ priv fn parse_options(args: Vec<str>) -> Options fails { std.Malformed } {
             options.bad_rules = true
             continue(i + 1)
         }
+        if arg == "--press-toggle" {
+            options.press_toggle = true
+            continue(i + 1)
+        }
         if i + 1 >= args.len() { fail std.Malformed { at: i } }
+        let value = args[i + 1]
         if arg == "--url" {
-            options.url = args[i + 1].clone()
-        } else if arg == "--also-block" {
-            options.also_block.push(args[i + 1].clone())
+            options.url = value.clone()
+        } else if arg == "--data-dir" {
+            options.data_dir = value.clone()
+        } else if arg == "--filters" {
+            options.filters = value.clone()
+        } else if arg == "--site-off" && is_domain(value) {
+            options.sites_off.push(value.clone())
         } else {
             fail std.Malformed { at: i }
         }

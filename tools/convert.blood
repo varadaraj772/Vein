@@ -1,0 +1,24 @@
+/// Converts the bundled filter lists: `blood run vein.tools.main -- filterlists`.
+///
+/// Reads `easylist.txt` and `easyprivacy.txt` from the folder and writes `rules.json.gz` and
+/// `REPORT.txt` beside them.
+namespace vein.tools;
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let args = std.os.args()
+    let folder: str = if args.len() > 0 { args[0].clone() } else { "filterlists" }
+
+    let text = std.sys.Fs.read_text("${folder}/easylist.txt")?
+    text.push("\n")
+    text.push(std.sys.Fs.read_text("${folder}/easyprivacy.txt")?)
+
+    text.push("\n")
+    text.push(vein.own_filters())
+
+    let list = vein.build_rule_list(text)
+    let packed = std.compress.gzip.compress(std.bytes.of_str(list.json))
+    std.sys.Fs.write("${folder}/rules.json.gz", packed)?
+    let summary = vein.report(list)
+    std.sys.write_text("${folder}/REPORT.txt", summary)?
+    std.sys.Stdio.write_out(summary)?
+}

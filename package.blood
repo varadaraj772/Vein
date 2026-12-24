@@ -8,19 +8,21 @@ Package {
         // Every Objective-C class, selector and C function the bindings in cocoa.blood may use.
         // A new binding must be added here too.
         symbols: [
-            "vein_compile_rules",
+            "vein_bundled_rules", "vein_lookup_rules", "vein_compile_rules", "vein_prune_rules",
             "objc_autoreleasePoolPush", "objc_autoreleasePoolPop", "sel_registerName",
-            "NSApplication", "NSWindow", "NSMenu", "NSMenuItem", "NSString", "NSURL",
-            "NSURLRequest", "NSRunLoop", "NSDate", "WKWebView", "WKWebViewConfiguration",
-            "alloc", "init", "new", "sharedApplication", "setActivationPolicy:", "activate", "run",
-            "initWithContentRect:styleMask:backing:defer:", "setTitle:", "setContentView:",
-            "center", "makeKeyAndOrderFront:", "standardWindowButton:", "setTarget:", "setAction:",
-            "addItem:", "setSubmenu:", "setMainMenu:", "initWithTitle:action:keyEquivalent:",
-            "initWithFrame:configuration:", "stringWithUTF8String:", "UTF8String", "URLWithString:",
-            "requestWithURL:", "loadRequest:", "isLoading", "title", "URL", "absoluteString",
-            "windowNumber", "WKWebsiteDataStore", "nonPersistentDataStore", "setWebsiteDataStore:",
-            "userContentController", "addContentRuleList:", "NSAlert", "setMessageText:",
-            "setInformativeText:", "runModal", "currentRunLoop", "dateWithTimeIntervalSinceNow:", "runUntilDate:",
+            "NSApplication", "NSWindow", "NSMenu", "NSMenuItem", "NSString", "NSURL", "NSURLRequest",
+            "NSRunLoop", "NSDate", "WKWebView", "WKWebViewConfiguration", "WKWebsiteDataStore", "NSAlert",
+            "NSEvent", "alloc", "new", "sharedApplication", "setActivationPolicy:", "setMainMenu:",
+            "activate", "run", "addItem:", "setSubmenu:", "initWithTitle:action:keyEquivalent:",
+            "initWithContentRect:styleMask:backing:defer:", "setTitle:", "setContentView:", "center",
+            "makeKeyAndOrderFront:", "standardWindowButton:", "windowNumber", "setTarget:", "setAction:",
+            "initWithFrame:configuration:", "userContentController", "addContentRuleList:",
+            "nonPersistentDataStore", "setWebsiteDataStore:", "setMessageText:", "setInformativeText:",
+            "runModal", "removeAllContentRuleLists", "configuration", "reload", "host",
+            "keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:",
+            "postEvent:atStart:", "performSelector:withObject:afterDelay:", "loadRequest:", "isLoading",
+            "title", "URL", "stringWithUTF8String:", "UTF8String", "URLWithString:", "absoluteString",
+            "requestWithURL:", "currentRunLoop", "dateWithTimeIntervalSinceNow:", "runUntilDate:",
         ]
         macos: Link {
             c_sources: ["shim/rules.m"]

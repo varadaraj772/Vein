@@ -1,0 +1,252 @@
+/// One Adblock filter line as WebKit content rules.
+///
+/// A filter is converted only if the rules mean exactly what it means in Vein. Otherwise it is
+/// skipped with a reason.
+namespace vein;
+
+/// Where a rule goes. A WebKit exception cancels only the rules before it, so order is meaning.
+@derive(Eq, Show, Copy)
+pub enum Stage {
+    Block,
+    Exception,
+    /// `$important` blocks, which exceptions do not cancel.
+    Important,
+    DocumentBlock,
+    /// `@@...$document`: nothing is blocked on the matching page.
+    DocumentException,
+}
+
+pub enum Converted {
+    /// A comment or an empty line.
+    Ignored,
+    Skipped(str),
+    Rules(Stage, Vec<Rule>),
+}
+
+/// What a filter's `$` options ask for.
+pub struct FilterOptions {
+    pub included: Vec<str>,
+    pub excluded: Vec<str>,
+    pub domains: Vec<str>,
+    pub excluded_domains: Vec<str>,
+    pub load_type: Vec<str>,
+    pub match_case: bool,
+    pub important: bool,
+    pub document: bool,
+    pub popup: bool,
+    pub cosmetic: bool,
+}
+
+/// Every resource type a filter without `$document` or `$popup` can apply to.
+priv fn all_types() -> Vec<str> {
+    ["image", "svg-document", "style-sheet", "script", "font", "fetch", "websocket", "other", "media", "ping", "child-document"]
+}
+
+/// WebKit's names for an Adblock resource type; empty if there is no exact equivalent.
+priv fn webkit_types(name: str) -> Vec<str> {
+    if name == "script" { return ["script"] }
+    if name == "image" { return ["image", "svg-document"] }
+    if name == "stylesheet" { return ["style-sheet"] }
+    if name == "font" { return ["font"] }
+    if name == "media" { return ["media"] }
+    if name == "ping" { return ["ping"] }
+    if name == "websocket" { return ["websocket"] }
+    if name == "xmlhttprequest" { return ["fetch"] }
+    if name == "subdocument" { return ["child-document"] }
+    []
+}
+
+priv fn is_cosmetic(line: str) -> bool {
+    line.contains("##") || line.contains("#@#") || line.contains("#?#") || line.contains("#$#")
+}
+
+priv fn is_option_name(s: str) -> bool {
+    let name: str = if s.starts_with("~") { s[1..s.len()].clone() } else { s.clone() }
+    for i in 0..name.len() {
+        let c = name.byte(i)
+        if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_') { return false }
+    }
+    !name.is_empty()
+}
+
+/// Where the options start: the last `$` followed by an option name and then `=`, `,` or the end.
+priv fn options_at(body: str) -> Option<u64> {
+    let at = body.len()
+    loop {
+        if at == 0 { return .None }
+        at -= 1
+        if body.byte(at) != '$' { continue }
+        let rest = body[at + 1..body.len()]
+        let end: u64 = 0
+        loop {
+            if end >= rest.len() || rest.byte(end) == '=' || rest.byte(end) == ',' { break }
+            end += 1
+        }
+        if is_option_name(rest[0..end].clone()) { return .Some(at) }
+    }
+}
+
+priv fn add_domains(mut options: FilterOptions, list: str) -> Result<(), str> {
+    for entry in list.split("|") {
+        let excluded = entry.starts_with("~")
+        let domain: str = if excluded { entry[1..entry.len()].clone() } else { entry.clone() }
+        if domain.ends_with(".*") { return .Err("domain= with a wildcard suffix") }
+        if !is_domain(domain) { return .Err("domain= entry that is not a plain domain") }
+        if excluded { options.excluded_domains.push(domain) } else { options.domains.push(domain) }
+    }
+    .Ok(())
+}
+
+priv fn parse_filter_options(list: str) -> Result<FilterOptions, str> {
+    let options = FilterOptions {
+        included: [],
+        excluded: [],
+        domains: [],
+        excluded_domains: [],
+        load_type: [],
+        match_case: false,
+        important: false,
+        document: false,
+        popup: false,
+        cosmetic: false,
+    }
+    for option in list.split(",") {
+        if option.starts_with("domain=") {
+            add_domains(mut options, option[7..option.len()].clone())?
+            continue
+        }
+        let negated = option.starts_with("~")
+        let name: str = if negated { option[1..option.len()].clone() } else { option.clone() }
+        if name == "third-party" {
+            options.load_type = if negated { ["first-party"] } else { ["third-party"] }
+        } else if name == "match-case" && !negated {
+            options.match_case = true
+        } else if name == "important" && !negated {
+            options.important = true
+        } else if name == "document" {
+            // A filter never applies to the top-level page unless it asks to, so `~document` is a no-op.
+            if !negated { options.document = true }
+        } else if name == "popup" {
+            if !negated { options.popup = true }
+        } else if name == "generichide" || name == "elemhide" || name == "specifichide" {
+            options.cosmetic = true
+        } else {
+            let types = webkit_types(name)
+            if types.is_empty() {
+                let key: str = match name.split("=")[0] { k => k.clone() }
+                return .Err("unsupported option ${key}")
+            }
+            for t in types {
+                if negated { options.excluded.push(t.clone()) } else { options.included.push(t.clone()) }
+            }
+        }
+    }
+    .Ok(options)
+}
+
+priv fn domain_filters(domains: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    for domain in domains {
+        out.push(domain_filter(domain))
+    }
+    out
+}
+
+/// The resource types the rules name; empty means all of them.
+priv fn resource_types(options: FilterOptions) -> Vec<str> {
+    if options.included.is_empty() && options.excluded.is_empty() { return [] }
+    let source = if options.included.is_empty() { all_types() } else { options.included.clone() }
+    let out: Vec<str> = []
+    for t in source {
+        if !options.excluded.contains(t) { out.push(t.clone()) }
+    }
+    out
+}
+
+/// `$document` filters, which act on whole pages.
+priv fn document_rules(filters: Vec<str>, options: FilterOptions, exception: bool) -> Converted {
+    if !options.domains.is_empty() || !options.excluded_domains.is_empty() { return .Skipped("domain= on a $$document filter") }
+    if !options.load_type.is_empty() { return .Skipped("third-party on a $$document filter") }
+    if !options.excluded.is_empty() { return .Skipped("$$document mixed with excluded types") }
+    let frames_too = options.included.len() == 1 && options.included[0] == "child-document"
+    if !options.included.is_empty() && !frames_too { return .Skipped("$$document mixed with other types") }
+
+    if exception {
+        if frames_too { return .Skipped("$$document mixed with other types") }
+        let trigger = Trigger.matching(".*")
+        trigger.if_top_url = filters.clone()
+        return .Rules(Stage.DocumentException, [Rule.allow(move trigger)])
+    }
+    let rules: Vec<Rule> = []
+    for filter in filters {
+        let trigger = Trigger.matching(filter)
+        trigger.resource_type = if frames_too { ["top-document", "child-document"] } else { ["top-document"] }
+        rules.push(Rule.block(move trigger))
+    }
+    .Rules(Stage.DocumentBlock, move rules)
+}
+
+pub fn convert_filter(line: str) -> Converted {
+    let text: str = line.trim().clone()
+    if text.is_empty() || text.starts_with("!") || text.starts_with("[") { return .Ignored }
+    if is_cosmetic(text) { return .Skipped("element hiding") }
+
+    let exception = text.starts_with("@@")
+    let body: str = if exception { text[2..text.len()].clone() } else { text.clone() }
+    let pattern: str = body.clone()
+    let option_list: str = ""
+    if options_at(body) is .Some(at) {
+        pattern = body[0..at].clone()
+        option_list = body[at + 1..body.len()].clone()
+    }
+
+    let options = match if option_list.is_empty() { parse_filter_options("~popup") } else { parse_filter_options(option_list) } {
+        .Ok(parsed) => parsed
+        .Err(reason) => { return .Skipped(reason.clone()) }
+    }
+    if options.cosmetic { return .Skipped("element-hiding exception") }
+    if options.popup && !options.document && options.included.is_empty() {
+        return .Skipped("popup only (Vein opens no popups)")
+    }
+
+    let filters = match url_filters(pattern) {
+        .Ok(found) => found
+        .Err(reason) => { return .Skipped(reason.clone()) }
+    }
+    if options.document { return document_rules(filters, options, exception) }
+
+    let types = resource_types(options)
+    if types.is_empty() && !(options.included.is_empty() && options.excluded.is_empty()) {
+        return .Skipped("no resource type left")
+    }
+    if !options.domains.is_empty() && !options.excluded_domains.is_empty() {
+        return .Skipped("domain= both includes and excludes")
+    }
+    let has_domain = !options.domains.is_empty() || !options.excluded_domains.is_empty()
+    // WebKit cannot tell which page is loading a frame, so `domain=` cannot cover frame loads.
+    if has_domain && (types.is_empty() || types.contains("child-document")) {
+        return .Skipped("domain= on a filter that covers frames")
+    }
+    if !exception && !has_domain && types.is_empty() && options.load_type.is_empty() && filters[0] == ".*" {
+        return .Skipped("would block everything")
+    }
+
+    let rules: Vec<Rule> = []
+    for filter in filters {
+        let trigger = Trigger.matching(filter)
+        if options.match_case { trigger.case_sensitive = .Some(true) }
+        trigger.load_type = options.load_type.clone()
+        trigger.resource_type = types.clone()
+        trigger.if_frame_url = domain_filters(options.domains)
+        trigger.unless_frame_url = domain_filters(options.excluded_domains)
+        rules.push(if exception { Rule.allow(move trigger) } else { Rule.block(move trigger) })
+    }
+    let stage = if exception {
+        Stage.Exception
+    } else if options.important {
+        Stage.Important
+    } else {
+        Stage.Block
+    }
+    .Rules(stage, move rules)
+}

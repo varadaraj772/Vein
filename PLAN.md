@@ -5,10 +5,12 @@
 1. One window loading a page in `WKWebView`.
 2. Ad and tracker blocking with `WKContentRuleList`, active before the first load.
 
+3. EasyList and EasyPrivacy, converted by Vein, with a per-site off switch.
+
 ## Next
 
-- EasyList and EasyPrivacy (proposed, not yet approved), taken under CC BY-SA 3.0 or later and
-  credited to "The EasyList authors (https://easylist.to/)", converted by a Blood converter.
+- Update the bundled lists regularly; they ask to be refreshed every 4 days.
+- Convert more: `domain=` filters that also cover frames are skipped today.
+- Element hiding.
 - Address bar, back and forward, Edit menu shortcuts.
 - `.app` bundle.
-- Measure startup time, memory and size.

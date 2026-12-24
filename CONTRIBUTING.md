@@ -22,6 +22,9 @@ tests/blocking_test.sh
 
 - Put unit tests in a `*_tests.blood` file beside the code.
 - A change to blocking needs the end-to-end test.
+- After changing the converter or `vein_filters.blood`, regenerate the rules
+  ([how](filterlists/README.md#updating)) and commit the result.
+- A converted filter must mean exactly what it meant; otherwise skip it with a reason.
 - A new Objective-C class, selector or C function must be listed in `package.blood` under
   `ffi.symbols`.
 - Say what you ran and what you did not.

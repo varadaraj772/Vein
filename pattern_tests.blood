@@ -1,0 +1,40 @@
+namespace vein;
+
+priv const HOST: str = r"^[^:]+://+([^:/]+\.)?"
+priv const SEP: str = r"[^a-zA-Z0-9_.%-]"
+
+fn filters(pattern: str) -> str {
+    match url_filters(pattern) {
+        .Ok(found) => std.text.join(found, " AND ")
+        .Err(reason) => "skipped: ${reason}"
+    }
+}
+
+test "plain text is escaped" {
+    assert filters("/a.js?x=1") == r"/a\.js\?x=1"
+    assert filters("a*b") == "a.*b"
+    assert filters("*ads*") == "ads"
+}
+
+test "anchors" {
+    assert filters("|http://a") == "^http://a"
+    assert filters(".swf|") == r"\.swf$"
+    assert filters("||a.test/p") == "${HOST}a\\.test/p"
+}
+
+test "a separator may also be the end of the URL" {
+    assert filters("/ad^") == "/ad${SEP} AND /ad$$"
+    assert filters("||a.test^") == "${HOST}a\\.test${SEP}"
+    assert filters("a^b") == "a${SEP}b"
+}
+
+test "patterns with no exact expression" {
+    assert filters("/a|b/") == "skipped: regular expression"
+    assert filters("||*x") == "skipped: wildcard right after ||"
+    assert filters("caf\u{e9}").starts_with("skipped:")
+}
+
+test "domains" {
+    assert is_domain("localhost") && is_domain("a-1.test")
+    assert !is_domain("") && !is_domain(".com") && !is_domain("a.com.") && !is_domain("A.com") && !is_domain("a.*")
+}

@@ -9,8 +9,10 @@ system `WKWebView`. It ships no browser engine of its own.
 ## What works
 
 - One window showing `https://example.com`, or the page given with `--url`.
-- Ads and trackers from a small built-in list are blocked before the first page loads.
-- If the block list cannot be compiled, Vein loads nothing and says why.
+- Ads and trackers are blocked before the first page loads, using
+  [EasyList and EasyPrivacy](filterlists/README.md) by The EasyList authors.
+- Blocking can be switched off for one site, and Vein remembers it.
+- If the block rules cannot be loaded, Vein loads nothing and says why.
 - Certificate checks are WebKit's defaults. Vein has no code that can override them.
 
 ## Requirements
@@ -32,6 +34,15 @@ blood build vein.main -o vein      # or build a binary, then run ./vein
 
 Quit with Cmd-Q or the window's close button.
 
+The first launch takes a couple of seconds while WebKit compiles the rules. Later launches reuse
+the compiled list.
+
+### Turning blocking off for a site
+
+If a page is broken, press **Cmd-Shift-B** (or use the application menu). Blocking is switched off
+for that site and its subdomains, and the page reloads. Press it again to switch blocking back on.
+Each change recompiles the rules, which pauses Vein for a couple of seconds.
+
 ### Options
 
 Pass them after `--`, as in `blood run vein.main -- --url https://www.wikipedia.org`.
@@ -39,9 +50,12 @@ Pass them after `--`, as in `blood run vein.main -- --url https://www.wikipedia.
 | Option | Effect |
 |---|---|
 | `--url URL` | Open this page instead of the home page |
-| `--also-block DOMAIN` | Also block this domain when another site loads it; repeatable |
+| `--filters FILE` | Also apply the Adblock filters in this file |
+| `--site-off DOMAIN` | Switch blocking off for this site, this run only; repeatable |
+| `--data-dir DIR` | Keep compiled rules and settings here instead of `~/Library/Application Support/Vein` |
 | `--smoke` | Load the page, print what happened and exit (status 1 if nothing loaded) |
 | `--bad-rules` | For testing: compile an invalid block list, to see the failure path (status 2) |
+| `--press-toggle` | For testing, with `--smoke`: press Cmd-Shift-B and load the page again |
 
 ## Test
 
@@ -53,16 +67,16 @@ tests/blocking_test.sh      # end to end; needs a logged-in macOS session
 ```
 
 The end-to-end test builds Vein, serves a page from a local server and reads the server's log to see
-which requests arrived. It first shows that all of them arrive without a block rule, then that the
-blocked ones do not arrive with it. It blocks `localhost` through the same rule generator as the
-built-in list; it does not contact the listed domains.
+which requests arrived. It checks that the committed rules match the lists, that requests arrive
+when blocking is off and not when it is on, exceptions, `$` options, the off switch, caching and the
+failure path. `tests/measure.py` reports launch time and memory for a built binary.
 
 ## How blocking works
 
-`rules.blood` holds the domain list and turns it into WebKit content rules. Each rule covers a
-domain and its subdomains, and applies only when a different site makes the request. The rules are
-compiled and attached to the web view's configuration before the view exists, and WebKit enforces
-them.
+`convert.blood` turns Adblock filters into WebKit content rules. A filter that cannot be expressed
+exactly is skipped; [the report](filterlists/REPORT.txt) counts them. The converted rules are built
+into the binary, compiled by WebKit when they first run or change, and attached to the web view
+before it exists. WebKit enforces them.
 
 ## Layout
 
@@ -70,8 +84,13 @@ them.
 |---|---|
 | `main.blood` | Entry point |
 | `options.blood` | Command-line options |
-| `rules.blood` | Block list and rule generation |
-| `blocking.blood` | Compiling the list, and refusing to browse if that fails |
+| `convert.blood`, `pattern.blood` | One Adblock filter to content rules |
+| `rule_list.blood`, `rules.blood` | Whole lists to one ordered rule list |
+| `vein_filters.blood` | Vein's own filters |
+| `tools/convert.blood` | Regenerates the bundled rules |
+| `filterlists/` | EasyList and EasyPrivacy, their license and the converted rules |
+| `blocking.blood` | Loading the rules, and refusing to browse if that fails |
+| `sites.blood` | Sites with blocking switched off |
 | `web_view.blood`, `window.blood` | Web view, window and menu |
 | `smoke.blood` | `--smoke` mode |
 | `cocoa.blood` | Objective-C and C bindings |
@@ -83,3 +102,6 @@ them.
 
 Copyright 2026 Varadaraj Acharya. Licensed under the [Apache License, Version 2.0](LICENSE); see also
 [NOTICE](NOTICE).
+
+The bundled filter lists and the rules converted from them are **not** under Apache-2.0. They are
+by The EasyList authors and used under [CC BY-SA 3.0](filterlists/LICENSE).

@@ -1,0 +1,145 @@
+/// Whole filter lists as one ordered WebKit rule list, with a count of what was left out.
+namespace vein;
+
+/// WebKit refuses a longer list.
+pub const MAX_RULES: u64 = 150000
+
+pub struct RuleList {
+    pub json: str,
+    pub rules: u64,
+    /// Block and exception filters, converted and skipped. Comments are not counted.
+    pub blocks: u64,
+    pub exceptions: u64,
+    pub skipped_blocks: u64,
+    pub skipped_exceptions: u64,
+    /// Element-hiding filters, which Vein does not convert.
+    pub cosmetic: u64,
+    pub block_reasons: Map<str, u64>,
+    pub exception_reasons: Map<str, u64>,
+}
+
+priv fn append(mut out: Vec<Rule>, rules: Vec<Rule>) {
+    for rule in rules {
+        out.push(rule.clone())
+    }
+}
+
+/// Filters that a `$badfilter` line in the same input switches off.
+priv fn disabled_filters(lines: Vec<str>) -> Set<str> {
+    let disabled: Set<str> = Set.new()
+    for line in lines {
+        let text: str = line.trim().clone()
+        for marker in ["$$badfilter", ",badfilter"] {
+            if text.ends_with(marker) {
+                let _ = disabled.insert(text[0..text.len() - marker.len()].clone())
+            }
+        }
+    }
+    disabled
+}
+
+priv fn tally(mut counts: Map<str, u64>, reason: str) {
+    let count: u64 = counts.lookup(reason) ?? 0
+    counts.insert(reason.clone(), count + 1)
+}
+
+priv fn add_reasons(mut out: str, title: str, counts: Map<str, u64>) {
+    out.push("\n${title}:\n")
+    for reason in counts.keys_view() {
+        let count: u64 = counts.lookup(reason) ?? 0
+        out.push("  ${count}  ${reason}\n")
+    }
+}
+
+pub fn build_rule_list(text: str) -> RuleList {
+    let lines: Vec<str> = []
+    for line in text.lines() {
+        lines.push(line.clone())
+    }
+    let disabled = disabled_filters(lines)
+    let seen: Set<str> = Set.new()
+
+    let blocks: Vec<Rule> = []
+    let exceptions: Vec<Rule> = []
+    let important: Vec<Rule> = []
+    let document_blocks: Vec<Rule> = []
+    let document_exceptions: Vec<Rule> = []
+    let list = RuleList {
+        json: "", rules: 0, blocks: 0, exceptions: 0, skipped_blocks: 0, skipped_exceptions: 0, cosmetic: 0,
+        block_reasons: Map.new(),
+        exception_reasons: Map.new(),
+    }
+
+    for line in lines {
+        let filter: str = line.trim().clone()
+        if disabled.contains(filter) || filter.ends_with("$$badfilter") || filter.ends_with(",badfilter") { continue }
+        if !seen.insert(filter.clone()) { continue }
+        let exception = filter.starts_with("@@")
+        match convert_filter(filter) {
+            .Ignored => {}
+            .Skipped(reason) => {
+                if reason == "element hiding" {
+                    list.cosmetic += 1
+                } else {
+                    if exception {
+                        list.skipped_exceptions += 1
+                        tally(mut list.exception_reasons, reason)
+                    } else {
+                        list.skipped_blocks += 1
+                        tally(mut list.block_reasons, reason)
+                    }
+                }
+            }
+            .Rules(stage, rules) => {
+                if exception { list.exceptions += 1 } else { list.blocks += 1 }
+                match stage {
+                    .Block => append(mut blocks, rules)
+                    .Exception => append(mut exceptions, rules)
+                    .Important => append(mut important, rules)
+                    .DocumentBlock => append(mut document_blocks, rules)
+                    .DocumentException => append(mut document_exceptions, rules)
+                }
+            }
+        }
+    }
+
+    let all: Vec<Rule> = []
+    append(mut all, blocks)
+    append(mut all, exceptions)
+    append(mut all, important)
+    // Filters without `$document` never block the page itself.
+    let top = Trigger.matching(".*")
+    top.resource_type = ["top-document"]
+    all.push(Rule.allow(move top))
+    append(mut all, document_blocks)
+    append(mut all, document_exceptions)
+
+    list.rules = all.len()
+    list.json = std.json.encode(all)
+    list
+}
+
+/// `json` with blocking switched off on each of `sites` and their subdomains.
+pub fn without_sites(json: str, sites: Vec<str>) -> str {
+    if sites.is_empty() { return json.clone() }
+    let trigger = Trigger.matching(".*")
+    for site in sites {
+        trigger.if_domain.push("*${site}")
+    }
+    let out: str = json[0..json.len() - 1].clone()
+    out.push(",")
+    out.push(std.json.encode(Rule.allow(move trigger)))
+    out.push("]")
+    out
+}
+
+/// The counts, for people.
+pub fn report(list: RuleList) -> str {
+    let out: str = "rules emitted: ${list.rules} (WebKit allows ${MAX_RULES})\n"
+    out.push("block filters: ${list.blocks} converted, ${list.skipped_blocks} skipped\n")
+    out.push("exception filters: ${list.exceptions} converted, ${list.skipped_exceptions} skipped\n")
+    out.push("element-hiding filters: ${list.cosmetic} skipped\n")
+    add_reasons(mut out, "skipped block filters, by reason (these are not blocked)", list.block_reasons)
+    add_reasons(mut out, "skipped exception filters, by reason (these can break pages)", list.exception_reasons)
+    out
+}

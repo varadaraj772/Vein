@@ -1,0 +1,27 @@
+rules emitted: 113425 (WebKit allows 150000)
+block filters: 112296 converted, 3114 skipped
+exception filters: 1046 converted, 573 skipped
+element-hiding filters: 25028 skipped
+
+skipped block filters, by reason (these are not blocked):
+  314  domain= on a filter that covers frames
+  6  unsupported option object
+  5  unsupported option other
+  2717  popup only (Vein opens no popups)
+  26  regular expression
+  9  unsupported option rewrite
+  4  unsupported option csp
+  1  domain= with a wildcard suffix
+  2  domain= entry that is not a plain domain
+  29  unsupported option redirect
+  1  unsupported option method
+
+skipped exception filters, by reason (these can break pages):
+  167  element-hiding exception
+  356  domain= on a filter that covers frames
+  2  unsupported option object
+  3  $document mixed with other types
+  1  unsupported option csp
+  42  popup only (Vein opens no popups)
+  1  unsupported option redirect-rule
+  1  unsupported option badfilter

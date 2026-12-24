@@ -27,8 +27,16 @@ priv extern service Runtime {
 
 /// `shim/rules.m`.
 priv extern service Shim {
-    fn compile_rules(identifier: std.ffi.CStr, json: std.ffi.CStr, timeout_seconds: f64, mut error: [u8]) -> Option<Obj> = "vein_compile_rules";
+    fn bundled_rules(mut out: [u8]) -> std.ffi.CSize = "vein_bundled_rules";
+    fn lookup_rules(directory: std.ffi.CStr, identifier: std.ffi.CStr) -> Option<Obj> = "vein_lookup_rules";
+    fn compile_rules(directory: std.ffi.CStr, identifier: std.ffi.CStr, json: [u8], mut error: [u8]) -> Option<Obj> = "vein_compile_rules";
+    fn prune_rules(directory: std.ffi.CStr, prefix: std.ffi.CStr, keep: std.ffi.CStr, also_keep: std.ffi.CStr) = "vein_prune_rules";
 }
+
+/// `NSPoint`.
+@derive(Copy)
+@repr(C)
+priv struct Point { x: f64, y: f64 }
 
 priv extern service Cocoa {
     @objc_class("NSApplication") fn application_class() -> Class
@@ -44,6 +52,7 @@ priv extern service Cocoa {
     @objc_class("WKWebViewConfiguration") fn web_config_class() -> Class
     @objc_class("WKWebsiteDataStore") fn data_store_class() -> Class
     @objc_class("NSAlert") fn alert_class() -> Class
+    @objc_class("NSEvent") fn event_class() -> Class
 
     @objc("alloc") fn alloc(cls: Class) -> Obj
     @objc("new") fn new(cls: Class) -> Obj
@@ -80,6 +89,16 @@ priv extern service Cocoa {
     @objc("setMessageText:") fn set_message(alert: Obj, text: Obj)
     @objc("setInformativeText:") fn set_detail(alert: Obj, text: Obj)
     @objc("runModal") fn run_modal(alert: Obj) -> i64
+
+    @objc("removeAllContentRuleLists") fn remove_all_rule_lists(controller: Obj)
+    @objc("configuration") fn configuration(view: Obj) -> Obj
+    @objc("reload") fn reload(view: Obj) -> Option<Obj>
+    @objc("host") fn host(url: Obj) -> Option<Obj>
+
+    @objc("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:")
+    fn key_event(cls: Class, kind: u64, move location: Point, flags: u64, timestamp: f64, window: i64, context: Option<Obj>, characters: Obj, unmodified: Obj, repeat: bool, key_code: u16) -> Obj
+    @objc("postEvent:atStart:") fn post_event(app: Obj, event: Obj, at_start: bool)
+    @objc("performSelector:withObject:afterDelay:") fn perform_later(target: Obj, action: Sel, argument: Option<Obj>, seconds: f64)
 
     @objc("loadRequest:") fn load_request(view: Obj, request: Obj) -> Option<Obj>
     @objc("isLoading") fn is_loading(view: Obj) -> bool
