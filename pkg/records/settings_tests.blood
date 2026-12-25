@@ -1,0 +1,7 @@
+namespace records;
+
+test "settings read back, and damage means the defaults" {
+    assert parse_settings(settings_text(Settings { tabs_on_top: true })).tabs_on_top
+    assert !parse_settings(settings_text(Settings {})).tabs_on_top
+    assert !parse_settings("").tabs_on_top && !parse_settings("tabs topmost\n\0tabs top").tabs_on_top
+}

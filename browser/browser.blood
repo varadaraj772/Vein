@@ -10,6 +10,8 @@ priv struct Tab {
     own_page: bool = false,
     /// That page is the reader's.
     reading: bool = false,
+    /// The page at `url` is being shown, and not still on its way.
+    arrived: bool = false,
     /// In the history without a title, because the page had none yet.
     untitled: bool = false,
     /// Names the tab, whatever happens to its view.
@@ -149,14 +151,19 @@ priv fn refresh(b: Browser, window: u64) needs { Host } fails { std.Malformed } 
     }
     show_shield(chrome, address.host_of(url), sites_in(b, window))?
     show_star(chrome, url, records.is_bookmarked(b.bookmarks, url))?
-    let insecure = !b.windows[window].tabs[active].own_page && address.scheme_of(url) == "http" && !address.is_loopback(address.host_of(url))
-    show_security(chrome, if insecure { "Not secure" } else { "" })?
+    show_safety(chrome, address.safety_of(address.Shown {
+        url: url.clone(),
+        own_page: b.windows[window].tabs[active].own_page,
+        arrived: b.windows[window].tabs[active].arrived,
+        all_secure: Cocoa.all_secure(view),
+    }), address.host_of(url))?
 }
 
 priv fn load(mut b: Browser, at: Place, url: str) needs { Host } fails { std.Malformed } {
     let short = b.windows[at.window].tabs[at.tab].tried != "" && b.windows[at.window].tabs[at.tab].asked_plain
     let .Some(request) = request_for(url, if short { SHORT_TIMEOUT } else { TIMEOUT })? else { return }
     b.windows[at.window].tabs[at.tab].url = address.without_login(url)
+    b.windows[at.window].tabs[at.tab].arrived = false
     let _ = Cocoa.load_request(b.windows[at.window].tabs[at.tab].view, request)
 }
 
@@ -389,6 +396,8 @@ priv fn decide(mut b: Browser, at: Place, request: Request) -> i64 needs { Host 
     let tried = b.windows[at.window].tabs[at.tab].tried.clone()
     match address.judge(request.url, request.is_get, b.windows[at.window].accepted, tried) {
         .Allow => {
+            // A page Vein made gives way to a real one, about which nothing is known yet.
+            if b.windows[at.window].tabs[at.tab].own_page { b.windows[at.window].tabs[at.tab].arrived = false }
             b.windows[at.window].tabs[at.tab].own_page = false
             ALLOW
         }
@@ -405,6 +414,8 @@ priv fn decide(mut b: Browser, at: Place, request: Request) -> i64 needs { Host 
 
 priv fn page_changed(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
     let shown = view_url(b.windows[at.window].tabs[at.tab].view)
+    // A load that was cancelled, or only moved within the page, leaves the page that was there.
+    if !Cocoa.is_loading(b.windows[at.window].tabs[at.tab].view) { b.windows[at.window].tabs[at.tab].arrived = true }
     if shown != "" { b.windows[at.window].tabs[at.tab].url = address.without_login(shown) }
     b.windows[at.window].tabs[at.tab].title = view_title(b.windows[at.window].tabs[at.tab].view)
     if is_active(b, at) { refresh(b, at.window)? } else { show_tabs(b, at.window)? }
@@ -466,6 +477,7 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
             if find_tab(b, view) is .Some(at) {
                 b.windows[at.window].tabs[at.tab].tried = ""
                 b.windows[at.window].tabs[at.tab].untitled = false
+                b.windows[at.window].tabs[at.tab].arrived = true
                 page_changed(mut b, at)?
             }
         }

@@ -152,10 +152,26 @@ priv extern service Cocoa {
     @objc("setEnabled:") fn set_enabled(control: Obj, enabled: bool)
     @objc("bounds") fn bounds(view: Obj) -> Rect
     @objc("setFrame:") fn set_frame(view: Obj, move frame: Rect)
+    @objc("setTranslatesAutoresizingMaskIntoConstraints:") fn set_uses_mask(view: Obj, on: bool)
+    @objc("leadingAnchor") fn left_edge(view: Obj) -> Obj
+    @objc("trailingAnchor") fn right_edge(view: Obj) -> Obj
+    @objc("centerXAnchor") fn middle_x(view: Obj) -> Obj
+    @objc("centerYAnchor") fn middle_y(view: Obj) -> Obj
+    @objc("widthAnchor") fn width_of(view: Obj) -> Obj
+    @objc("heightAnchor") fn height_of(view: Obj) -> Obj
+    @objc("constraintEqualToConstant:") fn equal(size: Obj, points: f64) -> Obj
+    @objc("constraintLessThanOrEqualToConstant:") fn at_most(size: Obj, points: f64) -> Obj
+    @objc("constraintGreaterThanOrEqualToConstant:") fn at_least(size: Obj, points: f64) -> Obj
+    @objc("constraintEqualToAnchor:") fn same_place(edge: Obj, other: Obj) -> Obj
+    @objc("constraintGreaterThanOrEqualToAnchor:constant:") fn right_of(edge: Obj, other: Obj, points: f64) -> Obj
+    @objc("constraintLessThanOrEqualToAnchor:constant:") fn left_of(edge: Obj, other: Obj, points: f64) -> Obj
+    @objc("setPriority:") fn set_priority(constraint: Obj, priority: f32)
+    @objc("setActive:") fn set_active(constraint: Obj, on: bool)
     @objc("setAutoresizingMask:") fn set_autoresizing(view: Obj, mask: u64)
     @objc("addSubview:") fn add_subview(view: Obj, child: Obj)
     @objc("removeFromSuperview") fn remove_from_superview(view: Obj)
     @objc("setHidden:") fn set_hidden(view: Obj, hidden: bool)
+    @objc("toolTip") fn tool_tip(view: Obj) -> Option<Obj>
     @objc("setToolTip:") fn set_tool_tip(view: Obj, text: Obj)
     @objc("buttonWithImage:target:action:")
     fn image_button(cls: Class, image: Obj, target: Obj, action: Sel) -> Obj
@@ -165,6 +181,10 @@ priv extern service Cocoa {
     fn checkbox(cls: Class, title: Obj, target: Obj, action: Sel) -> Obj
     @objc("setState:") fn set_state(button: Obj, state: i64)
     @objc("setImage:") fn set_image(button: Obj, image: Obj)
+    @objc("setContentTintColor:") fn set_tint(button: Obj, color: Obj)
+    @objc("setBezeled:") fn set_bezeled(field: Obj, on: bool)
+    @objc("setDrawsBackground:") fn set_draws_background(field: Obj, on: bool)
+    @objc("setFocusRingType:") fn set_focus_ring(view: Obj, kind: u64)
     @objc("setBordered:") fn set_bordered(control: Obj, bordered: bool)
     @objc("imageWithSystemSymbolName:accessibilityDescription:")
     fn symbol(cls: Class, name: Obj, description: Obj) -> Option<Obj>
@@ -182,6 +202,7 @@ priv extern service Cocoa {
     @objc("setBezelStyle:") fn set_bezel_style(control: Obj, style: u64)
     @objc("setBoxType:") fn set_box_type(view: Obj, kind: u64)
     @objc("setTitlePosition:") fn set_title_position(view: Obj, position: u64)
+    @objc("setContentViewMargins:") fn set_margins(view: Obj, move size: Size)
     @objc("setCornerRadius:") fn set_corner_radius(view: Obj, radius: f64)
     @objc("setBorderColor:") fn set_border_color(view: Obj, color: Obj)
     @objc("setBorderWidth:") fn set_border_width(view: Obj, width: f64)
@@ -223,6 +244,7 @@ priv extern service Cocoa {
     @objc("goForward") fn go_forward(view: Obj) -> Option<Obj>
     @objc("canGoBack") fn can_go_back(view: Obj) -> bool
     @objc("canGoForward") fn can_go_forward(view: Obj) -> bool
+    @objc("hasOnlySecureContent") fn all_secure(view: Obj) -> bool
     @objc("isLoading") fn is_loading(view: Obj) -> bool
     @objc("estimatedProgress") fn progress(view: Obj) -> f64
     @objc("title") fn page_title(view: Obj) -> Option<Obj>

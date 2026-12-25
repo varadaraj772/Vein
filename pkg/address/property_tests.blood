@@ -31,6 +31,14 @@ test "http to another machine is never simply allowed" {
     }
 }
 
+test "the lock is only for a page that came encrypted" {
+    verify.property(.{ name: "lock", trials: 3000 }) { mut t =>
+        let page = Shown { url: any_address(mut t), own_page: t.bool(), arrived: t.bool(), all_secure: t.bool() }
+        let sound = scheme_of(page.url) == "https" && page.arrived && page.all_secure && !page.own_page
+        (safety_of(page) == Safety.Encrypted) == sound
+    }
+}
+
 test "a very long address is not loaded" {
     let long = std.text.repeat("a", URL_LIMIT)
     assert resolve_input("https://a.test/${long}") == ""

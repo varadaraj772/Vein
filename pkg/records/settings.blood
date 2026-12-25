@@ -19,9 +19,3 @@ pub fn parse_settings(text: str) -> Settings {
 pub fn settings_text(settings: Settings) -> str {
     if settings.tabs_on_top { "tabs top\n" } else { "tabs side\n" }
 }
-
-test "settings read back, and damage means the defaults" {
-    assert parse_settings(settings_text(Settings { tabs_on_top: true })).tabs_on_top
-    assert !parse_settings(settings_text(Settings {})).tabs_on_top
-    assert !parse_settings("").tabs_on_top && !parse_settings("tabs topmost\n\0tabs top").tabs_on_top
-}

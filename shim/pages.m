@@ -6,7 +6,7 @@
 
 static NSArray<NSString *> *watched_keys(void)
 {
-    return @[ @"URL", @"title", @"loading", @"estimatedProgress", @"canGoBack", @"canGoForward" ];
+    return @[ @"URL", @"title", @"loading", @"estimatedProgress", @"canGoBack", @"canGoForward", @"hasOnlySecureContent" ];
 }
 
 void vein_watch_view(void *handle)

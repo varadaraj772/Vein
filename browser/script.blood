@@ -78,9 +78,10 @@ priv fn print_state(b: Browser) -> bool needs { Host } fails { std.sys.IoError }
     let title = view_title(view)
     let url = b.windows[at.window].tabs[at.tab].url.clone()
     let address = read_string(Cocoa.text(b.windows[at.window].chrome.address))
+    let sign: str = if Cocoa.tool_tip(b.windows[at.window].chrome.sign) is .Some(hint) { read_string(hint) } else { "" }
     let back = Cocoa.can_go_back(view)
     let forward = Cocoa.can_go_forward(view)
-    std.sys.Stdio.write_out("loading: ${loading}\nurl: ${url}\naddress: ${address}\ntitle: ${title}\nback: ${back} forward: ${forward}\nzoom: ${Cocoa.zoom(view)}\n")?
+    std.sys.Stdio.write_out("loading: ${loading}\nurl: ${url}\naddress: ${address}\nsign: ${sign}\ntitle: ${title}\nback: ${back} forward: ${forward}\nzoom: ${Cocoa.zoom(view)}\n")?
     let note = read_string(Cocoa.text(b.windows[at.window].chrome.find_note))
     std.sys.Stdio.write_out("find: ${note}\n")?
     let active = b.windows[at.window].active

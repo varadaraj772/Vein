@@ -1,0 +1,14 @@
+namespace address;
+
+test "each kind of page gets its own sign" {
+    let page = Shown { url: "https://a.example/", own_page: false, arrived: true, all_secure: true }
+    assert safety_of(page) == Safety.Encrypted
+    assert safety_of(Shown { all_secure: false, ..page.clone() }) == Safety.Mixed
+    assert safety_of(Shown { arrived: false, ..page.clone() }) == Safety.Unknown
+    assert safety_of(Shown { own_page: true, ..page.clone() }) == Safety.Own
+    assert safety_of(Shown { url: "http://a.example/", ..page.clone() }) == Safety.Exposed
+    assert safety_of(Shown { url: "http://127.0.0.1:8000/", ..page.clone() }) == Safety.Local
+    assert safety_of(Shown { url: "http://127.0.0.1.a.example/", ..page.clone() }) == Safety.Exposed
+    assert safety_of(Shown { url: "data:text/html,https://a.example", ..page.clone() }) == Safety.Unknown
+    assert safety_of(Shown { url: "", ..page }) == Safety.Empty
+}

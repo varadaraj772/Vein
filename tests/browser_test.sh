@@ -481,7 +481,23 @@ report"
 
 check_layout() {
     drive layout "where close
-where Back"
+where Back
+where This page comes
+report
+resize 1600 700
+where This page comes
+resize 520 400
+where This page comes
+key cmd+t
+report
+go http://127.0.0.1:59998/dead
+wait
+report"
+    same "a page from this Mac" "$(line layout 1 'sign: ')" "This page comes from this Mac"
+    same "the address is centered, and 720 wide at most" "$(line layout 3 'where: ' | cut -d' ' -f1) $(line layout 4 'where: ' | cut -d' ' -f1)" "246 446"
+    same "it keeps clear of the buttons" "$(line layout 5 'where: ' | cut -d' ' -f1)" 194
+    same "no page, no promise" "$(line layout 2 'sign: ')" "Search or enter address"
+    same "Vein's own page" "$(line layout 3 'sign: ')" "Vein made this page"
     same "the window's buttons line up with the toolbar's" "$(middle layout 1)" "$(middle layout 2)"
 }
 

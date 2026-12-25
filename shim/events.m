@@ -148,6 +148,40 @@ void *vein_target(void) { return (__bridge void *)vein_delegate(); }
 @interface VeinAddressField : NSTextField
 @end
 @implementation VeinAddressField
+// The address has no border of its own: the box around it turns crimson while it has the keyboard.
+- (void)show_focus:(BOOL)on
+{
+    if (on) {
+        ((NSTextView *)self.currentEditor).insertionPointColor = vein_theme(VeinAccent);
+    }
+    NSBox *box = (NSBox *)self.superview.superview;
+    if (!self.bezeled && [box isKindOfClass:NSBox.class]) {
+        box.borderColor = on ? vein_theme(VeinAccent) : NSColor.separatorColor;
+    }
+}
+
+- (BOOL)becomeFirstResponder
+{
+    BOOL taken = [super becomeFirstResponder];
+    if (taken) {
+        [self show_focus:YES];
+    }
+    return taken;
+}
+
+// Starts typing without going through becomeFirstResponder.
+- (void)selectText:(id)sender
+{
+    [super selectText:sender];
+    [self show_focus:self.currentEditor != nil];
+}
+
+- (void)textDidEndEditing:(NSNotification *)note
+{
+    [super textDidEndEditing:note];
+    [self show_focus:NO];
+}
+
 // A click into the field selects the whole address, as in other browsers.
 - (void)mouseDown:(NSEvent *)event
 {

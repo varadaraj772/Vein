@@ -1,0 +1,40 @@
+/// What the address bar says about how a page came. The lock is a promise, so everything unsure
+/// gets a plainer sign.
+namespace address;
+
+@derive(Copy, Eq)
+pub enum Safety {
+    /// No page.
+    Empty,
+    /// Vein wrote or laid out this page itself.
+    Own,
+    /// The page at this address is not here yet, or came neither from a server nor from Vein.
+    Unknown,
+    /// Encrypted, from a server whose certificate WebKit accepted, down to the last picture.
+    Encrypted,
+    /// Encrypted, but some of its parts were not.
+    Mixed,
+    /// From this Mac, over no network.
+    Local,
+    /// Plain HTTP.
+    Exposed,
+}
+
+pub struct Shown {
+    pub url: str,
+    pub own_page: bool,
+    /// The page at `url` is the one being shown, and not one still on its way.
+    pub arrived: bool,
+    /// WebKit's word that everything on the page came encrypted.
+    pub all_secure: bool,
+}
+
+pub fn safety_of(page: Shown) -> Safety {
+    if page.url == "" || page.url == "about:blank" { return .Empty }
+    if page.own_page { return .Own }
+    if !page.arrived { return .Unknown }
+    let scheme = scheme_of(page.url)
+    if scheme == "https" { return if page.all_secure { .Encrypted } else { .Mixed } }
+    if scheme != "http" { return .Unknown }
+    if is_loopback(host_of(page.url)) { .Local } else { .Exposed }
+}

@@ -14,7 +14,19 @@ priv const BUTTON: f64 = 30.0
 /// `NSAlertFirstButtonReturn`.
 priv const FIRST_BUTTON: i64 = 1000
 priv const PROGRESS: f64 = 2.0
+/// Keeps the progress line clear of the round corners.
+priv const PROGRESS_INSET: f64 = 7.0
+/// `NSFocusRingTypeNone`: the box shows the focus instead.
+priv const NO_FOCUS_RING: u64 = 1
 priv const ADDRESS_LEFT: f64 = 188.0
+priv const ADDRESS_HEIGHT: f64 = 28.0
+/// Wider than this, an address is no easier to read.
+priv const ADDRESS_WIDEST: f64 = 720.0
+/// Narrower than this, the address gives up the middle of the window to get more room.
+priv const ADDRESS_NARROW: f64 = 400.0
+/// Room for the sign left of the address, and for the words "Not secure" after it.
+priv const SIGN: f64 = 30.0
+priv const WARNING: f64 = 68.0
 /// Room right of the address for the downloads, bookmark, blocking and menu buttons.
 priv const ADDRESS_RIGHT: f64 = 136.0
 priv const SHIELD_ON: str = "shield.lefthalf.filled"
@@ -37,8 +49,11 @@ priv const FREE_HEIGHT: u64 = 16
 priv struct Chrome {
     window: Obj,
     toolbar: Obj,
+    /// Holds the sign, the warning, the address and the progress line.
+    address_box: Obj,
     address: Obj,
-    security: Obj,
+    sign: Obj,
+    warning: Obj,
     back: Obj,
     forward: Obj,
     reload: Obj,
@@ -169,14 +184,37 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
     place(toolbar, forward, Rect { x: BUTTONS_LEFT + BUTTON, y: middle, width: BUTTON, height: BUTTON }, FREE_RIGHT)
     place(toolbar, reload, Rect { x: BUTTONS_LEFT + 2.0 * BUTTON, y: middle, width: BUTTON, height: BUTTON }, FREE_RIGHT)
 
-    let left = ADDRESS_LEFT
-    let security = Cocoa.label(Cocoa.text_field_class(), ns_string("")?)
-    Cocoa.set_text_color(security, theme(.Accent))
-    Cocoa.set_font(security, Cocoa.system_font(Cocoa.font_class(), 11.0))
-    place(toolbar, security, Rect { x: left, y: 12.0, width: 74.0, height: 16.0 }, FREE_RIGHT)
+    let address_box = fill(theme(.Field))
+    Cocoa.set_corner_radius(address_box, 8.0)
+    Cocoa.set_margins(address_box, Size { width: 0.0, height: 0.0 })
+    Cocoa.set_border_width(address_box, 1.0)
+    Cocoa.set_border_color(address_box, Cocoa.separator_color(Cocoa.color_class()))
+    // Constraints need the box to have a size of its own first.
+    Cocoa.set_frame(address_box, Rect { x: 0.0, y: 0.0, width: ADDRESS_WIDEST, height: ADDRESS_HEIGHT })
+    Cocoa.add_subview(toolbar, address_box)
+    center_address(toolbar, address_box)
+    let field = Cocoa.content_view(address_box)
+    let room = Cocoa.bounds(field)
 
-    let address = text_field(if private { "Private: search or enter address" } else { "Search or enter address" })?
-    place(toolbar, address, Rect { x: left, y: 8.0, width: WIDTH - left - ADDRESS_RIGHT, height: 24.0 }, FREE_WIDTH)
+    let sign = button("magnifyingglass", "Search or enter address", .OpenAddress)?
+    place(field, sign, Rect { x: 5.0, y: 0.0, width: 22.0, height: room.height }, FREE_RIGHT | FREE_HEIGHT)
+    let warning = Cocoa.label(Cocoa.text_field_class(), ns_string("Not secure")?)
+    Cocoa.set_text_color(warning, theme(.Accent))
+    Cocoa.set_font(warning, Cocoa.system_font(Cocoa.font_class(), 12.0))
+    Cocoa.set_hidden(warning, true)
+    place(field, warning, Rect { x: SIGN, y: (room.height - 16.0) / 2.0, width: WARNING, height: 16.0 }, FREE_RIGHT)
+
+    let address = text_field("Search or enter address")?
+    Cocoa.set_bezeled(address, false)
+    Cocoa.set_draws_background(address, false)
+    Cocoa.set_focus_ring(address, NO_FOCUS_RING)
+    place(field, address, Rect { x: SIGN, y: (room.height - 17.0) / 2.0, width: room.width - SIGN - 8.0, height: 17.0 }, FREE_WIDTH)
+    if private { Cocoa.set_placeholder(address, ns_string("Private: search or enter address")?) }
+
+    let progress = fill(theme(.Accent))
+    Cocoa.set_hidden(progress, true)
+    place(field, progress, Rect { x: PROGRESS_INSET, y: 0.0, width: 0.0, height: PROGRESS }, FREE_RIGHT)
+
     let shield = button(SHIELD_ON, "Ads and trackers are blocked", .ToggleBlocking)?
     place(toolbar, shield, Rect { x: WIDTH - 68.0, y: middle, width: BUTTON, height: BUTTON }, FREE_LEFT)
 
@@ -192,10 +230,6 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
     let downloads = button("arrow.down.circle", "Show downloads", .ShowDownloads)?
     Cocoa.set_hidden(downloads, true)
     place(toolbar, downloads, Rect { x: WIDTH - 128.0, y: middle, width: BUTTON, height: BUTTON }, FREE_LEFT)
-
-    let progress = fill(theme(.Accent))
-    Cocoa.set_hidden(progress, true)
-    place(toolbar, progress, Rect { x: 0.0, y: 0.0, width: 0.0, height: PROGRESS }, FREE_RIGHT)
 
     let panel = floating_box(PANEL_WIDTH, PANEL_HEIGHT)
     let inside = Cocoa.content_view(panel)
@@ -215,17 +249,53 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
 
     Cocoa.center(window)
     Chrome {
-        window, toolbar, address, security, back, forward, reload, shield, star, downloads, progress, tabs, page,
+        window, toolbar, address_box, address, sign, warning, back, forward, reload, shield, star, downloads, progress, tabs, page,
         panel, panel_field, panel_list, find, find_field, find_note,
     }
 }
 
-/// Makes room for the "Not secure" label only while it is needed.
-priv fn show_security(chrome: Chrome, warning: str) needs { Host } fails { std.Malformed } {
-    let room: f64 = if warning == "" { 0.0 } else { 78.0 }
-    let left = ADDRESS_LEFT + room
-    Cocoa.set_text(chrome.security, ns_string(warning)?)
-    Cocoa.set_frame(chrome.address, Rect { x: left, y: 8.0, width: Cocoa.bounds(chrome.toolbar).width - left - ADDRESS_RIGHT, height: 24.0 })
+/// In the middle of the window, as wide as there is room for but no wider than `ADDRESS_WIDEST`.
+priv fn center_address(toolbar: Obj, box: Obj) needs { Cocoa } {
+    Cocoa.set_uses_mask(box, false)
+    let width = Cocoa.width_of(box)
+    require(Cocoa.equal(Cocoa.height_of(box), ADDRESS_HEIGHT))
+    require(Cocoa.same_place(Cocoa.middle_y(box), Cocoa.middle_y(toolbar)))
+    require(Cocoa.at_most(width, ADDRESS_WIDEST))
+    require(Cocoa.right_of(Cocoa.left_edge(box), Cocoa.left_edge(toolbar), ADDRESS_LEFT))
+    require(Cocoa.left_of(Cocoa.right_edge(box), Cocoa.right_edge(toolbar), -ADDRESS_RIGHT))
+    // From the strongest wish to the weakest.
+    prefer(Cocoa.at_least(width, ADDRESS_NARROW), 480.0)
+    prefer(Cocoa.same_place(Cocoa.middle_x(box), Cocoa.middle_x(toolbar)), 470.0)
+    prefer(Cocoa.equal(width, ADDRESS_WIDEST), 460.0)
+}
+
+priv fn require(constraint: Obj) needs { Cocoa } { Cocoa.set_active(constraint, true) }
+
+/// Below 500, so it can never make the window larger.
+priv fn prefer(constraint: Obj, priority: f32) needs { Cocoa } {
+    Cocoa.set_priority(constraint, priority)
+    Cocoa.set_active(constraint, true)
+}
+
+/// The sign left of the address, and the words "Not secure" for plain HTTP.
+priv fn show_safety(chrome: Chrome, safety: address.Safety, host: str) needs { Host } fails { std.Malformed } {
+    let (icon, hint) = match safety {
+        .Empty => ("magnifyingglass", "Search or enter address")
+        .Own => ("info.circle", "Vein made this page")
+        .Unknown => ("globe", "Nothing is known yet about this page's connection")
+        .Encrypted => ("lock.fill", "The connection to ${host} is encrypted")
+        .Mixed => ("lock.trianglebadge.exclamationmark.fill", "Some parts of this page did not come encrypted")
+        .Local => ("desktopcomputer", "This page comes from this Mac")
+        .Exposed => ("lock.open.fill", "Others on the network can read and change what you and ${host} send")
+    }
+    let alarming = safety == .Exposed || safety == .Mixed
+    let left: f64 = if safety == .Exposed { SIGN + WARNING } else { SIGN }
+    Cocoa.set_image(chrome.sign, symbol(icon, hint)?)
+    Cocoa.set_tool_tip(chrome.sign, ns_string(hint)?)
+    Cocoa.set_tint(chrome.sign, if alarming { theme(.Accent) } else { Cocoa.secondary_label_color(Cocoa.color_class()) })
+    Cocoa.set_hidden(chrome.warning, safety != .Exposed)
+    let room = Cocoa.bounds(Cocoa.content_view(chrome.address_box))
+    Cocoa.set_frame(chrome.address, Rect { x: left, y: (room.height - 17.0) / 2.0, width: room.width - left - 8.0, height: 17.0 })
 }
 
 /// Says whether blocking is on for `host`. The button switches it.
@@ -253,7 +323,7 @@ priv fn show_star(chrome: Chrome, url: str, saved: bool) needs { Host } fails { 
 
 priv fn show_progress(chrome: Chrome, loading: bool, fraction: f64) needs { Cocoa } {
     Cocoa.set_hidden(chrome.progress, !loading)
-    Cocoa.set_frame(chrome.progress, Rect { x: 0.0, y: 0.0, width: Cocoa.bounds(chrome.toolbar).width * fraction, height: PROGRESS })
+    Cocoa.set_frame(chrome.progress, Rect { x: PROGRESS_INSET, y: 0.0, width: (Cocoa.bounds(Cocoa.content_view(chrome.address_box)).width - 2.0 * PROGRESS_INSET) * fraction, height: PROGRESS })
 }
 
 /// Gives the tabs their place, at the side or on top, and the page the rest.
