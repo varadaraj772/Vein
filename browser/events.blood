@@ -44,6 +44,9 @@ priv enum Event {
     /// The page wants to print; must be answered.
     PrintAsked { view: Obj, token: u64 },
     PageSaved { path: str, worked: bool },
+    /// The page wants the camera, microphone or location; must be answered.
+    AccessAsked { view: Obj, token: u64, frame: str, wanted: i64 },
+    AccessChosen { view: Obj, token: u64, choice: i64 },
     Unknown,
 }
 
@@ -127,6 +130,8 @@ priv fn read_event() -> Event needs { Events } {
         28 => .PageCommand { view: source, tag: number.to_u64(), what: text }
         29 => .PrintAsked { view: source, token: Events.token() }
         30 => .PageSaved { path: text, worked: number == 1 }
+        31 => .AccessAsked { view: source, token: Events.token(), frame: text, wanted: number }
+        32 => .AccessChosen { view: source, token: Events.token(), choice: number }
         _ => .Unknown
     }
 }

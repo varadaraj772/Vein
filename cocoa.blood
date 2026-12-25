@@ -79,6 +79,11 @@ priv extern service Events {
     fn print(view: Obj) = "vein_print";
     fn test_print(path: std.ffi.CStr) = "vein_test_print";
     fn save_page(view: Obj, path: std.ffi.CStr, pdf: bool) = "vein_save_page";
+    fn offer_location(config: Obj) = "vein_offer_location";
+    fn show_access(view: Obj, token: u64, words: std.ffi.CStr, may_remember: bool) = "vein_show_access";
+    fn test_access(answer: i64) = "vein_test_access";
+    fn test_ask(view: Obj, origin: std.ffi.CStr, what: i64) = "vein_test_ask";
+    fn test_place(latitude: f64, longitude: f64) = "vein_test_place";
     fn copy_text(text: std.ffi.CStr) = "vein_copy_text";
     fn right_click(view: Obj, x: f64, y: f64) = "vein_right_click";
     fn choose(title: std.ffi.CStr) -> bool = "vein_choose";

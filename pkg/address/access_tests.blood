@@ -1,0 +1,12 @@
+namespace address;
+
+test "who may ask, and under what name" {
+    assert asker("https://meet.test", "https://meet.test/room?x=1") == "https://meet.test"
+    assert asker("https://meet.test:444", "https://meet.test/") == "https://meet.test:444 in https://meet.test"
+    assert asker("https://ads.test", "https://news.test/a") == "https://ads.test in https://news.test"
+    assert asker("http://127.0.0.1:8080", "http://127.0.0.1:8080/x") == "http://127.0.0.1:8080"
+    assert asker("http://meet.test", "http://meet.test/") == ""
+    assert asker("https://meet.test", "http://news.test/") == ""
+    assert asker("https://me:secret@meet.test", "https://me:secret@meet.test/") == "https://meet.test"
+    assert asker("", "https://meet.test/") == "" && asker("https://meet.test", "about:blank") == ""
+}

@@ -19,6 +19,9 @@
 ///   items        print what is in that menu
 ///   set HINT = VALUE   change something in Settings, found by its tool tip
 ///   print-to FILE   print into this PDF file from now on
+///   access N     answer the next question about the camera, microphone or location: 1 yes, plus 2 to remember
+///   ask N ORIGIN   have ORIGIN ask for 1 camera, 2 microphone, 4 location
+///   place N M    be at latitude N and longitude M
 ///   login N P    answer the next password prompt with name N and password P
 ///   resize W H   make the window that size
 ///   look KIND    switch to light or dark mode
@@ -172,6 +175,17 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
         Events.test_login(c_name(rest[0..gap])?, c_name(rest[gap..rest.len()].trim())?)
     } else if word == "print-to" {
         Events.test_print(c_name(rest)?)
+    } else if word == "access" {
+        Events.test_access((std.num.parse_u64(rest) ?? 0).to_i64())
+    } else if word == "ask" {
+        let gap = rest.find(" ") ?? rest.len()
+        let at = active_place(b)
+        Events.test_ask(b.windows[at.window].tabs[at.tab].view, c_name(rest[gap..rest.len()].trim())?, (std.num.parse_u64(rest[0..gap]) ?? 0).to_i64())
+    } else if word == "place" {
+        let gap = rest.find(" ") ?? rest.len()
+        let latitude = std.num.parse_u64(rest[0..gap]) ?? 0
+        let longitude = std.num.parse_u64(rest[gap..rest.len()].trim()) ?? 0
+        Events.test_place(latitude.to_f64(), longitude.to_f64())
     } else if word == "resize" {
         let gap = rest.find(" ") ?? rest.len()
         let width = std.num.parse_u64(rest[0..gap]) ?? 0

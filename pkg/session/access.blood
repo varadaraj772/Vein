@@ -1,0 +1,15 @@
+/// When a page may use the camera, the microphone or the location.
+namespace session;
+
+@derive(Copy, Eq)
+pub enum Reply { Allow, Refuse, Ask }
+
+/// `saved` holds what the user decided for good about each thing the page wants, `refused` whether the
+/// user said no since the page was loaded, so that it cannot go on asking.
+pub fn reply_to_access(saved: Vec<Option<bool>>, refused: bool) -> Reply {
+    if refused || saved.is_empty() || saved.contains(.Some(false)) { return .Refuse }
+    if saved.contains(.None) { .Ask } else { .Allow }
+}
+
+/// Whether a permission given in this window may be written down, and one given before counts here.
+pub fn keeps_permissions(private: bool) -> bool { !private }

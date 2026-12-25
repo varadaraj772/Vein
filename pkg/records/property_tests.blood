@@ -47,6 +47,9 @@ test "a damaged file gives only whole entries" {
         for bookmark in parse_bookmarks(text) {
             if !can_keep(bookmark.url) || cell(bookmark.title) != bookmark.title { sound = false }
         }
+        for permission in parse_permissions(text) {
+            if !is_asker(permission.asker) { sound = false }
+        }
         for site in parse_sites(text) {
             if !address.is_domain(site) { sound = false }
         }

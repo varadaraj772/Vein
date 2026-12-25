@@ -50,6 +50,15 @@
         <key>NSAllowsArbitraryLoadsInWebContent</key>
         <true/>
     </dict>
+    <!-- Shown when macOS asks whether Vein may use these at all. Vein then asks for each site. -->
+    <key>NSCameraUsageDescription</key>
+    <string>Websites that you allow can use the camera, for example for video calls.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Websites that you allow can use the microphone, for example for calls.</string>
+    <key>NSLocationUsageDescription</key>
+    <string>Websites that you allow can see where you are, for example to show a map.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Websites that you allow can see where you are, for example to show a map.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright 2026 Varadaraj Acharya. Apache-2.0; filter lists CC BY-SA 3.0.</string>
 </dict>

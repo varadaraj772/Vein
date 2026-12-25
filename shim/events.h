@@ -32,6 +32,8 @@ enum {
     VeinPageCommand,       // source: view; number: tag; text: the address or words it is about
     VeinPrintAsked,        // source: view; token: 0 no, 1 print
     VeinPageSaved,         // source: view; number: 1 if it worked; text: the file
+    VeinAccessAsked,       // source: view; number: 1 camera, 2 microphone, 4 location; text: who; token: 1 allow
+    VeinAccessChosen,      // source: view; number: 1 allowed, 2 remember; token: that of the question
 };
 
 // VeinNavigate flags.

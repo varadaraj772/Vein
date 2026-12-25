@@ -38,6 +38,9 @@ priv struct Tab {
     comparing: str = "",
     /// A server waiting for the user to sign in, until the tab is in front.
     login: Option<Login> = .None,
+    /// A page that wants the camera, microphone or location, and what it was refused since it was loaded.
+    access: Option<AccessAsked> = .None,
+    refused: Vec<records.Access> = [],
     /// The site's icon and the host it is from. Never written to disk.
     icon: Option<Obj> = .None,
     icon_host: str = "",
@@ -77,6 +80,7 @@ priv struct Browser {
     config: Obj,
     history: Vec<records.Visit>,
     bookmarks: Vec<records.Bookmark>,
+    permissions: Vec<records.Permission>,
     downloads: Vec<Download> = [],
     windows: Vec<Window>,
     settings: records.Settings,
@@ -314,9 +318,10 @@ priv const CLEAR_SITES: i64 = 1
 priv const CLEAR_CACHE: i64 = 2
 
 priv fn forget_everything(mut b: Browser) needs { Host } fails { std.sys.IoError, std.Malformed } {
-    if !confirm(b, "Clear history and website data?", "This removes your history and signs you out of every site. Bookmarks and watched pages stay.", "Clear")? { return }
+    if !confirm(b, "Clear history and website data?", "This removes your history, signs you out of every site and forgets what you let them use. Bookmarks and watched pages stay.", "Clear")? { return }
     b.history = []
     clear_history(b.directory)?
+    clear_permissions(mut b)?
     Events.clear_website_data(Cocoa.data_store(b.config), CLEAR_ALL)
 }
 
@@ -329,6 +334,12 @@ priv fn forget_history(mut b: Browser) needs { Host } fails { std.sys.IoError, s
 priv fn forget_sites(b: Browser) needs { Host } fails { std.Malformed } {
     if !confirm(b, "Clear cookies and site data?", "This signs you out of every site.", "Clear")? { return }
     Events.clear_website_data(Cocoa.data_store(b.config), CLEAR_SITES)
+}
+
+priv fn forget_permissions(mut b: Browser) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    if !confirm(b, "Forget what sites may use?", "Sites will ask again for the camera, the microphone and your location.", "Forget")? { return }
+    clear_permissions(mut b)?
+    fill_settings(b)?
 }
 
 /// Opens the licenses of Vein and of what is built into it.
@@ -564,6 +575,8 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
                 b.windows[at.window].tabs[at.tab].arrived = true
                 page_changed(mut b, at)?
                 forget_icon(mut b, at)?
+                forget_access(mut b, at)
+                b.windows[at.window].tabs[at.tab].refused = []
             }
         }
         .PageType { view, mime } => {
@@ -660,6 +673,15 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
             Events.answer(token, if front { ALLOW } else { CANCEL })
         }
         .PageSaved { path, worked } => page_saved(mut b, path, worked)?
+        .AccessAsked { view, token, frame, wanted } => {
+            match find_tab(b, view) {
+                .Some(at) => access_asked(mut b, at, token, frame, wanted)?
+                .None => Events.answer(token, CANCEL)
+            }
+        }
+        .AccessChosen { view, token, choice } => {
+            if find_tab(b, view) is .Some(at) { access_chosen(mut b, at, token, choice)? }
+        }
         .Unknown => {}
     }
 }

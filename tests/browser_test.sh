@@ -1067,6 +1067,80 @@ report"
     same "one way into full screen" "$(grep -c 'Enter Full Screen' "$work/paper.txt")" 1
 }
 
+check_access() {
+    where="navigator.geolocation.getCurrentPosition(at => document.title = 'at ' + at.coords.latitude + ' ' + at.coords.longitude, no => document.title = 'no ' + no.code)"
+    # What the tests answer is used once, so an unexpected question is refused.
+    clang -dynamiclib -fobjc-arc -framework AppKit tests/visible.m -o "$work/visible.dylib"
+    export DYLD_INSERT_LIBRARIES="$work/visible.dylib"
+    drive location "place 52 13
+js $where
+pause 5
+report
+access 1
+js $where
+pause 5
+report
+key cmd+r
+wait
+access 1
+js $where
+pause 5
+report
+key cmd+r
+wait
+js $where
+pause 5
+report"
+    unset DYLD_INSERT_LIBRARIES
+    drive access "ask 1 http://elsewhere.test
+pause 2
+access 1
+ask 3 https://elsewhere.test
+pause 2
+access 3
+ask 3 $site
+pause 2
+ask 1 $site
+pause 2
+ask 2 $site
+pause 2
+access 2
+ask 2 https://refused.test
+pause 2
+key cmd+r
+wait
+access 1
+ask 2 https://refused.test
+pause 2
+key cmd+shift+n
+go $site/two
+wait
+access 0
+ask 1 $site
+pause 2
+access 3
+ask 4 $site
+pause 2
+key cmd+w
+pause 5"
+    same "refused" "$(line location 1 'title: ')" "no 1"
+    same "not asked again on the same page" "$(line location 2 'title: ')" "no 1"
+    same "allowed after a reload" "$(line location 3 'title: ')" "at 52 13"
+    same "not remembered" "$(line location 4 'title: ')" "no 1"
+    same "the camera and microphone" "$(sed -nE 's/^js: (granted|refused)$/\1/p' "$work/access.txt" | tr '\n' ' ')" \
+        "refused granted granted granted granted refused refused refused granted "
+    same "what was kept" "$(sort "$work/data-access/permissions.tsv" | tr '\t\n' ' ,')" \
+        "allow camera $site,allow microphone $site,deny microphone https://refused.test in $site,"
+    drive access "ask 3 $site
+pause 2
+key cmd+,
+set Make sites ask again
+ask 1 $site
+pause 2"
+    same "until it is forgotten" "$(grep -c '^js: granted' "$work/access.txt") $(grep -c '^js: refused' "$work/access.txt")" "1 1"
+    same "nothing left" "$(wc -c <"$work/data-access/permissions.tsv" | tr -d ' ')" 0
+}
+
 check_changes() {
     drive changes "go $site/news
 wait
@@ -1108,7 +1182,7 @@ pause 3"
     [ -z "$(ls "$work/data-changes/watched")" ] || fail "a page let go left something behind"
 }
 
-all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout settings clearing search tab_menu page_menu icons move_tab links_from_apps restore tabs_on_top sidebar sleep viewers save paper changes"
+all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout settings clearing search tab_menu page_menu icons move_tab links_from_apps restore tabs_on_top sidebar sleep viewers save paper access changes"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

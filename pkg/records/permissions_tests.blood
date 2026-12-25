@@ -1,0 +1,19 @@
+namespace records;
+
+test "permissions are kept, replaced and read back" {
+    let all: Vec<Permission> = []
+    set_permission(mut all, "https://meet.test", .Camera, true)
+    set_permission(mut all, "https://meet.test", .Microphone, false)
+    set_permission(mut all, "https://a.test in https://b.test", .Location, true)
+    set_permission(mut all, "https://meet.test", .Camera, false)
+    assert saved_permission(all, "https://meet.test", .Camera) == .Some(false)
+    assert saved_permission(all, "https://meet.test", .Location) == .None
+    assert saved_permission(all, "https://b.test", .Location) == .None
+    assert parse_permissions(permissions_text(all)) == all
+}
+
+test "damaged lines allow nothing" {
+    for line in ["allow\tcamera\t", "allow\tcamera", "yes\tcamera\thttps://a.test", "allow\teverything\thttps://a.test", "allow\tcamera\thttp://a.test", "allow\tcamera\thttps://a.test/path", "allow\tcamera\thttps://a.test\tx", " allow\tcamera\thttps://a.test"] {
+        assert parse_permissions(line).is_empty()
+    }
+}

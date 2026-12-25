@@ -1,0 +1,16 @@
+namespace session;
+
+test "only a yes to everything is a yes" {
+    let answers: Vec<Option<bool>> = [.None, .Some(false), .Some(true)]
+    for one in answers {
+        for two in answers {
+            for refused in [false, true] {
+                let reply = reply_to_access([one, two], refused)
+                assert (reply == .Allow) == (!refused && one == .Some(true) && two == .Some(true))
+                if refused || one == .Some(false) || two == .Some(false) { assert reply == .Refuse }
+            }
+        }
+    }
+    assert reply_to_access([], false) == .Refuse
+    assert reply_to_access([.None], false) == .Ask
+}

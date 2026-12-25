@@ -1,0 +1,87 @@
+/// Pages that want the camera, the microphone or the location. Each site is asked about by itself.
+namespace vein;
+
+/// A page waiting for an answer.
+priv struct AccessAsked { token: u64, asker: str, wanted: Vec<records.Access>, shown: bool = false }
+
+priv fn wanted_from(bits: i64) -> Vec<records.Access> {
+    let out: Vec<records.Access> = []
+    if (bits & 1) != 0 { out.push(.Camera) }
+    if (bits & 2) != 0 { out.push(.Microphone) }
+    if (bits & 4) != 0 { out.push(.Location) }
+    out
+}
+
+priv fn access_asked(mut b: Browser, at: Place, token: u64, frame: str, bits: i64) needs { Host } fails { std.Malformed } {
+    forget_access(mut b, at)
+    let asker = address.asker(frame, view_url(b.windows[at.window].tabs[at.tab].view))
+    if asker == "" { return Events.answer(token, CANCEL) }
+    let wanted = wanted_from(bits)
+    let saved: Vec<Option<bool>> = []
+    let refused = false
+    for access in wanted {
+        let known: Option<bool> = if session.keeps_permissions(b.windows[at.window].private) { records.saved_permission(b.permissions, asker, access) } else { .None }
+        saved.push(known)
+        if b.windows[at.window].tabs[at.tab].refused.contains(access) { refused = true }
+    }
+    match session.reply_to_access(saved, refused) {
+        .Allow => Events.answer(token, ALLOW)
+        .Refuse => Events.answer(token, CANCEL)
+        .Ask => {
+            b.windows[at.window].tabs[at.tab].access = .Some(AccessAsked { token, asker, wanted })
+            if is_active(b, at) { show_access(mut b, at)? }
+        }
+    }
+}
+
+/// Shows the question a tab has been waiting to ask.
+priv fn show_access(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let .Some(asked) = b.windows[at.window].tabs[at.tab].access else { return }
+    if asked.shown { return }
+    let things: str = ""
+    for i in 0..asked.wanted.len() {
+        if i > 0 { things.push(" and ") }
+        things.push(records.access_name(asked.wanted[i]))
+    }
+    let words = "Allow ${asked.asker} to use your ${things}?"
+    let token = asked.token
+    let view = b.windows[at.window].tabs[at.tab].view
+    b.windows[at.window].tabs[at.tab].access = .Some(AccessAsked { token, asker: asked.asker.clone(), wanted: asked.wanted.clone(), shown: true })
+    Events.show_access(view, token, c_name(words)?, session.keeps_permissions(b.windows[at.window].private))
+}
+
+/// The user answered: `choice` has 1 for yes and 2 to remember it.
+priv fn access_chosen(mut b: Browser, at: Place, token: u64, choice: i64) needs { Host } fails { std.sys.IoError } {
+    let .Some(asked) = b.windows[at.window].tabs[at.tab].access else { return }
+    if asked.token != token { return }
+    let allowed = (choice & 1) != 0
+    let asker = asked.asker.clone()
+    let wanted = asked.wanted.clone()
+    b.windows[at.window].tabs[at.tab].access = .None
+    let keep = (choice & 2) != 0 && session.keeps_permissions(b.windows[at.window].private)
+    for access in wanted {
+        if !allowed { b.windows[at.window].tabs[at.tab].refused.push(access) }
+        if keep { records.set_permission(mut b.permissions, asker, access, allowed) }
+    }
+    if keep { save_permissions(b)? }
+    Events.answer(token, if allowed { ALLOW } else { CANCEL })
+}
+
+/// The page is going away or asks for something else.
+priv fn forget_access(mut b: Browser, at: Place) needs { Events } {
+    if b.windows[at.window].tabs[at.tab].access is .Some(asked) { Events.answer(asked.token, CANCEL) }
+    b.windows[at.window].tabs[at.tab].access = .None
+}
+
+priv fn load_permissions(directory: str) -> Vec<records.Permission> needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    records.parse_permissions(read_own(directory, "permissions.tsv")?)
+}
+
+priv fn save_permissions(b: Browser) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write_atomic("${b.directory}/permissions.tsv", std.bytes.of_str(records.permissions_text(b.permissions)))?
+}
+
+priv fn clear_permissions(mut b: Browser) needs { std.sys.Fs } fails { std.sys.IoError } {
+    b.permissions = []
+    save_permissions(b)?
+}

@@ -227,6 +227,7 @@ Package {
             "vein_new_list",
             "vein_new_tabs",
             "vein_next_event",
+            "vein_offer_location",
             "vein_open_link",
             "vein_open_tab_menu",
             "vein_perform",
@@ -246,9 +247,13 @@ Package {
             "vein_set_tab_icon",
             "vein_set_tabs",
             "vein_set_tabs_across",
+            "vein_show_access",
             "vein_snapshot",
             "vein_target",
+            "vein_test_access",
+            "vein_test_ask",
             "vein_test_login",
+            "vein_test_place",
             "vein_test_print",
             "vein_watch_clicks",
             "vein_watch_view",
@@ -260,9 +265,9 @@ Package {
             "wrappingLabelWithString:",
         ],
         macos: Link {
-            c_sources: ["shim/rules.m", "shim/events.m", "shim/page_menu.m", "shim/paper.m", "shim/pages.m", "shim/list.m", "shim/downloads.m", "shim/login.m", "shim/menus.m", "shim/system.m", "shim/tabs.m", "shim/theme.m", "shim/testing.m"]
+            c_sources: ["shim/access.m", "shim/rules.m", "shim/events.m", "shim/page_menu.m", "shim/paper.m", "shim/pages.m", "shim/list.m", "shim/location.m", "shim/downloads.m", "shim/login.m", "shim/menus.m", "shim/system.m", "shim/tabs.m", "shim/theme.m", "shim/testing.m"]
             c_flags: ["-fobjc-arc"]
-            frameworks: ["AppKit", "WebKit"]
+            frameworks: ["AppKit", "CoreLocation", "WebKit"]
         }
     }
 }

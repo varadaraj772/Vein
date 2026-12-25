@@ -1,0 +1,70 @@
+/// What the user let sites use, or refused them, for good.
+namespace records;
+
+@derive(Copy, Eq)
+pub enum Access { Camera, Microphone, Location }
+
+@derive(Eq)
+pub struct Permission {
+    /// See `address.asker`.
+    pub asker: str,
+    pub access: Access,
+    pub allowed: bool,
+}
+
+/// The oldest are forgotten beyond this many.
+pub const PERMISSION_LIMIT: u64 = 1000
+
+pub fn access_name(access: Access) -> str {
+    match access { .Camera => "camera", .Microphone => "microphone", .Location => "location" }
+}
+
+priv fn access_named(name: str) -> Option<Access> {
+    for access in [Access.Camera, .Microphone, .Location] {
+        if access_name(access) == name { return .Some(access) }
+    }
+    .None
+}
+
+pub fn saved_permission(all: Vec<Permission>, asker: str, access: Access) -> Option<bool> {
+    for permission in all {
+        if permission.access == access && permission.asker == asker { return .Some(permission.allowed) }
+    }
+    .None
+}
+
+/// Adds a permission in place of an earlier one for the same.
+pub fn set_permission(mut all: Vec<Permission>, asker: str, access: Access, allowed: bool) {
+    if !can_keep(asker) { return }
+    all.retain { old => old.asker != asker || old.access != access }
+    all.push(Permission { asker: asker.clone(), access, allowed })
+    if all.len() > PERMISSION_LIMIT { let _ = all.remove(0) ?? { return } }
+}
+
+/// One per line: `allow` or `deny`, what, and who.
+pub fn permissions_text(all: Vec<Permission>) -> str {
+    let out: str = ""
+    for permission in all {
+        let word: str = if permission.allowed { "allow" } else { "deny" }
+        out.push("${word}\t${access_name(permission.access)}\t${permission.asker}\n")
+    }
+    out
+}
+
+/// Skips every line that is not exactly as Vein writes it, so damage never allows anything.
+pub fn parse_permissions(text: str) -> Vec<Permission> {
+    let out: Vec<Permission> = []
+    for line in text.lines() {
+        let cells = line.split("\t")
+        if cells.len() != 3 || cells[0] != "allow" && cells[0] != "deny" || !is_asker(cells[2]) { continue }
+        let access = access_named(cells[1]) ?? { continue }
+        set_permission(mut out, cells[2], access, cells[0] == "allow")
+    }
+    out
+}
+
+priv fn is_asker(text: str) -> bool {
+    let gap = text.find(" in ") ?? { return address.asker(text, text) == text && text != "" }
+    let again = address.asker(text[0..gap].clone(), text[gap + 4..text.len()].clone())
+    again == text && again != ""
+}

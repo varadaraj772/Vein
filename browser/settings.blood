@@ -11,10 +11,10 @@ priv const CONTROL_WIDTH: f64 = 350.0
 
 /// What a control in the window stands for. Its place in `all_controls`, counted from 1, is its tag.
 @derive(Copy, Eq)
-priv enum Control { MakeDefault, Home, Restore, Folder, Licenses, Theme, TabPlace, Zoom, Sleep, Engine, Custom, Blocking, Exceptions, Unblock, ClearHistory, ClearSites, ClearCache }
+priv enum Control { MakeDefault, Home, Restore, Folder, Licenses, Theme, TabPlace, Zoom, Sleep, Engine, Custom, Blocking, Exceptions, Unblock, ClearHistory, ClearSites, ClearCache, Permissions }
 
 priv fn all_controls() -> Vec<Control> {
-    [.MakeDefault, .Home, .Restore, .Folder, .Licenses, .Theme, .TabPlace, .Zoom, .Sleep, .Engine, .Custom, .Blocking, .Exceptions, .Unblock, .ClearHistory, .ClearSites, .ClearCache]
+    [.MakeDefault, .Home, .Restore, .Folder, .Licenses, .Theme, .TabPlace, .Zoom, .Sleep, .Engine, .Custom, .Blocking, .Exceptions, .Unblock, .ClearHistory, .ClearSites, .ClearCache, .Permissions]
 }
 
 priv fn control_tag(control: Control) -> i64 {
@@ -171,6 +171,7 @@ priv fn build_settings() -> SettingsWindow needs { Host } fails { std.Malformed 
     put(mut form, "Clear:", push_button("History…", .ClearHistory)?, "Clear history", 200.0)?
     put(mut form, "", push_button("Cookies and Site Data…", .ClearSites)?, "Clear cookies and site data", 200.0)?
     put(mut form, "", push_button("Cache", .ClearCache)?, "Clear the cache", 200.0)?
+    put(mut form, "Camera and location:", push_button("Forget What Sites May Use…", .Permissions)?, "Make sites ask again", 220.0)?
 
     Cocoa.center(window)
     SettingsWindow { window, controls: form.controls, folder }
@@ -222,6 +223,7 @@ priv fn fill_settings(b: Browser) needs { Host } fails { std.Malformed } {
                 Cocoa.set_enabled(view, !b.sites.is_empty())
             }
             .Unblock => Cocoa.set_enabled(view, !b.sites.is_empty())
+            .Permissions => Cocoa.set_enabled(view, !b.permissions.is_empty())
             .Folder | .Licenses | .ClearHistory | .ClearSites | .ClearCache => {}
         }
     }
@@ -269,6 +271,7 @@ priv fn setting_changed(mut b: Browser, tag: u64, number: u64, text: str) needs 
         .Unblock => if number_of_site(b) is .Some(site) { change_exceptions(mut b, records.toggled(b.sites, site))? }
         .ClearHistory => forget_history(mut b)?
         .ClearSites => forget_sites(b)?
+        .Permissions => forget_permissions(mut b)?
         .ClearCache => Events.clear_website_data(Cocoa.data_store(b.config), CLEAR_CACHE)
     }
 }

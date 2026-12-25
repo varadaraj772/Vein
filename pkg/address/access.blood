@@ -1,0 +1,26 @@
+/// Who is asking to use the camera, the microphone or the location.
+namespace address;
+
+/// `scheme://host`, with the port if the address has one.
+priv fn origin_text(url: std.url.Url) -> str {
+    match url.port {
+        .Some(port) => "${url.scheme}://${url.host}:${port}"
+        .None => "${url.scheme}://${url.host}"
+    }
+}
+
+/// Names the asker, to show and to remember: the page's site, or `https://a.test in https://b.test` for a
+/// frame from elsewhere. "" means it may not ask, because someone else on the network could have
+/// written the page.
+pub fn asker(frame: str, page: str) -> str {
+    let .Some(asking) = parse_url(frame) else { return "" }
+    let .Some(shown) = parse_url(page) else { return "" }
+    if !is_sound(asking) || !is_sound(shown) { return "" }
+    let inner = origin_text(asking)
+    let outer = origin_text(shown)
+    if inner == outer { inner } else { "${inner} in ${outer}" }
+}
+
+priv fn is_sound(url: std.url.Url) -> bool {
+    url.host != "" && (url.scheme == "https" || url.scheme == "http" && is_loopback(url.host))
+}

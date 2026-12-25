@@ -68,6 +68,7 @@ priv fn select_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malform
     let _ = Cocoa.make_first_responder(b.windows[at.window].chrome.window, view)
     refresh(b, at.window)?
     show_login(mut b, at)?
+    show_access(mut b, at)?
 }
 
 priv fn new_tab_record(mut b: Browser, view: Obj, url: str) -> Tab needs { Host } {
@@ -140,6 +141,7 @@ priv fn close_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malforme
 /// Takes a tab out of its window, which has others, and brings the next to the front if it was there.
 priv fn take_tab(mut b: Browser, at: Place) -> Option<Tab> needs { Host } fails { std.Malformed } {
     forget_login(mut b, at)
+    forget_access(mut b, at)
     let active = b.windows[at.window].active
     let tab = b.windows[at.window].tabs.remove(at.tab) ?? { return .None }
     let count = b.windows[at.window].tabs.len()
@@ -222,6 +224,7 @@ priv fn window_closed(mut b: Browser, window: u64) needs { Host } {
     let gone = b.windows.remove(window) ?? { return }
     for tab in gone.tabs {
         if tab.login is .Some(login) { Events.answer_text(login.token, c"") }
+        if tab.access is .Some(asked) { Events.answer(asked.token, CANCEL) }
         if !is_asleep(tab) { Events.close_view(tab.view) }
         if tab.history is .Some(state) { Runtime.release(state) }
         if tab.icon is .Some(icon) { Runtime.release(icon) }
