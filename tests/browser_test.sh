@@ -269,12 +269,14 @@ report"
     same "signed in" "$(line login 3 'title: ')" members
     same "still signed in" "$(line login 4 'title: ')" members-too
     same "not in a private window" "$(line login 5 'title: ')" "not allowed"
-    # A picture from another server gets no prompt, so it cannot take the login waiting here.
-    drive login-picture "login me hunter2
+    # A frame from another server gets no prompt, so it cannot take the login waiting here. (WebKit
+    # itself never asks for pictures.)
+    drive login-frame "login me hunter2
 go $site/embeds
 wait
 report"
-    if grep -q '^SIGNED IN /members-picture' "$work/log"; then fail "a picture from elsewhere asked for a password"; fi
+    grep -q '^GET /members-frame' "$work/log" || fail "the frame did not load"
+    if grep -q '^SIGNED IN /members-frame' "$work/log"; then fail "a frame from elsewhere asked for a password"; fi
     # A password in an address is used but kept nowhere.
     drive login-address "go http://me:hunter2@127.0.0.1:$port/members-address
 wait

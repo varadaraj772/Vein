@@ -1,8 +1,8 @@
 /// The password prompt that servers can ask a browser for.
 namespace address;
 
-/// Whether `server`, written as an address, may ask for a password in a tab at `page`. A picture or
-/// frame from another server may not: the prompt would seem to come from the page.
+/// Whether `server`, written as an address, may ask for a password in a tab at `page`. A frame from
+/// another server may not: the prompt would seem to come from the page.
 pub fn may_ask_login(server: str, page: str) -> bool {
     let .Some(asking) = parse_url(server) else { return false }
     let .Some(shown) = parse_url(page) else { return false }

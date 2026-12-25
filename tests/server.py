@@ -40,7 +40,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     + f"</p></nav><article><h1>On veins</h1><p>{text}<a href='/next'>More</a></p>"
                     + f"<script>document.title += '!'</script><p>{text}&lt;b&gt;</p></article>")
         if name == "embeds":
-            body += f'<img src="http://localhost:{server.server_port}/members-picture">'
+            body += f'<iframe src="http://localhost:{server.server_port}/members-frame"></iframe>'
         if name == "form":
             body += '<textarea id="note"></textarea>'
         if name == "popup":
