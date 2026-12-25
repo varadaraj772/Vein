@@ -25,6 +25,18 @@ blocking on by default.
 - [x] "What changed?" for chosen pages: local snapshots, never from private windows
 - [x] Sleeping inactive tabs
 
+## Everyday polish
+
+- [x] Menu button, labelled New Tab button, private windows that look private
+- [x] Settings window, choice of search engine, start page with a search box
+- [x] Duplicate, pin, mute, move and restore tabs; tabs at the side or on top
+- [x] Right-click menus for tabs, pages, links and images
+- [x] Icons from the site alone
+- [x] Print, and save as a web archive or PDF
+- [x] Camera, microphone and location, asked per site
+- [x] Lock, loading line, crimson accent, light and dark mode
+- [ ] Password managers: see [the options](docs/passwords.md)
+
 ## Phase 3: AI sidebar
 
 - [ ] Summarize and ask about the current page, only when asked, never from private windows
@@ -49,7 +61,7 @@ blocking on by default.
 - Element hiding.
 - Viewers for files sent as `application/yaml`, which WebKit downloads, and for Mermaid diagrams other than
   flowcharts, which Blood's `mermaid` cannot draw.
-- A start page and a theme that match the icon.
+- Screen sharing, notifications and protected video: not looked into yet.
 - Developer ID signing and notarization for the `.app`.
 
 App size, launch time and memory are measured after each phase; see

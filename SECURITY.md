@@ -18,10 +18,22 @@ Use **Report a vulnerability** on the repository's Security tab, not a public is
   server of the page itself may ask. What you enter goes from the prompt to WebKit, which keeps it in
   memory until you quit. Vein never writes it to disk, the keychain or a log. A password inside an address
   is removed before the address is shown or remembered.
+- **Camera, microphone and location.** Only pages over HTTPS, or from this Mac, may ask. The question names
+  the site, and for a frame also the page it is in. It waits until the tab is in front, Return refuses, and
+  after a no the page cannot ask again until it is loaded again. A choice is kept only if you say so, never
+  from a private window, and Settings can forget them all. macOS asks separately whether Vein may use each
+  at all. Vein asks for your location only while an allowed page wants it.
+- **The lock** appears only when the page and everything on it came over HTTPS. Vein's own pages never
+  have it.
+- **Searches.** Nothing typed leaves the Mac before Return, and there are no suggestions from a server. The
+  search engine sees what you search for. One of your own must use HTTPS.
+- **Icons on tabs** are fetched by the page's own process from the site itself, under the block rules. An
+  icon on another site is not fetched. Vein gets 32 by 32 colors, not the file, and keeps them in memory.
+- **Links from other apps** open only if they are web addresses, and never in a private window.
 - **Blocking fails closed.** If the block rules cannot be loaded, no page is loaded.
-- **Private windows** keep cookies and caches in memory and write no history and no site choices.
+- **Private windows** keep cookies and caches in memory and write no history, open tabs, permissions or site choices.
   WebKit compiles block rules only into a file, so switching blocking off for a site in a private
-  window writes one, which Vein removes at once. Bookmarks and downloads you make there, saved Markdown included, are kept.
+  window writes one, which Vein removes at once. Bookmarks and downloads you make there, saved and printed pages included, are kept.
 - **Watched pages** are the ones you choose for "What changed?". The last two versions of their text are
   kept until you stop watching.
 - **Downloads** get a safe name, are marked so macOS checks them, and are never opened by Vein.
@@ -54,7 +66,12 @@ in these packages needs anything at all. It shows, too, that the compiler refuse
 - **The main package** (`main.blood`, `browser/` and the files beside them) has files, environment,
   clock and C, because it is the browser.
 - Vein does not run in the macOS App Sandbox. It has all the access your account has.
-- History, bookmarks, site choices and watched pages are plain, unencrypted files in `~/Library/Application Support/Vein`.
+- History, bookmarks, open tabs, settings, permissions, site choices and watched pages are plain, unencrypted
+  files in `~/Library/Application Support/Vein`. Turning off "Open the tabs from last time" empties the file
+  of open tabs.
+- **Private WebKit functions.** Muting a tab, printing one frame, hearing that a page wants to print, and
+  giving pages the location have no public API on macOS 26. Vein uses WebKit's own names for them, checks
+  that they exist, and does without if they do not. Each shim says which.
 
 ## How it is tested
 
