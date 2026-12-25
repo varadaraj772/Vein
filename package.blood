@@ -117,6 +117,7 @@ Package {
             "setKeyEquivalentModifierMask:",
             "setLineBreakMode:",
             "setMainMenu:",
+            "setMenu:",
             "setMessageText:",
             "setMinSize:",
             "setPageZoom:",
@@ -152,6 +153,7 @@ Package {
             "vein_ask_idle",
             "vein_bundled_rules",
             "vein_cancel_download",
+            "vein_choose",
             "vein_clear_website_data",
             "vein_click",
             "vein_close_view",
@@ -171,6 +173,7 @@ Package {
             "vein_frame_text",
             "vein_lookup_rules",
             "vein_menu_text",
+            "vein_menu_titles",
             "vein_new_address_field",
             "vein_new_list",
             "vein_new_tabs",
@@ -191,7 +194,7 @@ Package {
             "windowNumber",
         ],
         macos: Link {
-            c_sources: ["shim/rules.m", "shim/events.m", "shim/pages.m", "shim/list.m", "shim/downloads.m", "shim/login.m", "shim/tabs.m", "shim/theme.m", "shim/testing.m"]
+            c_sources: ["shim/rules.m", "shim/events.m", "shim/pages.m", "shim/list.m", "shim/downloads.m", "shim/login.m", "shim/menus.m", "shim/tabs.m", "shim/theme.m", "shim/testing.m"]
             c_flags: ["-fobjc-arc"]
             frameworks: ["AppKit", "WebKit"]
         }

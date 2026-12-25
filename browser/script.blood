@@ -11,6 +11,8 @@
 ///   click HINT   press the button whose tool tip contains HINT
 ///   drag N M     drag tab N to where tab M is, counted from 0
 ///   where HINT   print where that button is; "close" is the window's own
+///   choose ITEM  choose ITEM from the menu that was just opened
+///   items        print what is in that menu
 ///   login N P    answer the next password prompt with name N and password P
 ///   resize W H   make the window that size
 ///   look KIND    switch to light or dark mode
@@ -124,6 +126,13 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
             std.sys.Stdio.eprintln("vein: no button ${rest}")
             s.failed = true
         }
+    } else if word == "choose" {
+        if !Events.choose(c_name(rest)?) {
+            std.sys.Stdio.eprintln("vein: no item ${rest}")
+            s.failed = true
+        }
+    } else if word == "items" {
+        std.sys.Stdio.write_out("items: ${Events.menu_titles() ?? ""}\n")?
     } else if word == "drag" {
         let gap = rest.find(" ") ?? rest.len()
         let from = std.num.parse_u64(rest[0..gap]) ?? 0

@@ -20,15 +20,35 @@ priv fn add_menu(bar: Obj, title: str) -> Obj needs { Host } fails { std.Malform
     menu
 }
 
+/// Adds one of Vein's commands, under `title`.
+priv fn add_command(menu: Obj, entry: Entry, title: str) needs { Host } fails { std.Malformed } {
+    let item = menu_item(title, "command:", entry.key, entry.modifiers)?
+    Cocoa.set_target(item, Events.target())
+    Cocoa.set_tag(item, tag_of(entry.command).to_i64())
+    Cocoa.add_item(menu, item)
+}
+
 /// Adds Vein's own commands that belong in `name`.
 priv fn add_commands(menu: Obj, name: MenuName) needs { Host } fails { std.Malformed } {
     for entry in entries() {
         if entry.menu != name { continue }
-        let item = menu_item(entry.title, "command:", entry.key, entry.modifiers)?
-        Cocoa.set_target(item, Events.target())
-        Cocoa.set_tag(item, tag_of(entry.command).to_i64())
-        Cocoa.add_item(menu, item)
+        add_command(menu, entry, entry.title)?
     }
+}
+
+/// The menu behind the button in the toolbar: what people look for first.
+priv fn toolbar_menu() -> Obj needs { Host } fails { std.Malformed } {
+    let menu = Cocoa.init_menu(Cocoa.alloc(Cocoa.menu_class()), ns_string("")?)
+    add_command(menu, entry_for(.NewTab), "New Tab")?
+    add_command(menu, entry_for(.NewWindow), "New Window")?
+    add_command(menu, entry_for(.NewPrivateWindow), "New Private Window")?
+    add_separator(menu)
+    add_command(menu, entry_for(.ShowHistory), "History")?
+    add_command(menu, entry_for(.ShowBookmarks), "Bookmarks")?
+    add_command(menu, entry_for(.ShowDownloads), "Downloads")?
+    add_separator(menu)
+    add_command(menu, entry_for(.ShowSettings), "Settings…")?
+    menu
 }
 
 priv fn add_separator(menu: Obj) needs { Host } {

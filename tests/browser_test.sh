@@ -456,6 +456,29 @@ report"
 # middle NAME N: the height of the middle of the thing the Nth `where` found.
 middle() { line "$1" "$2" 'where: ' | awk '{ print $2 + $4 / 2 }'; }
 
+check_toolbar_menu() {
+    drive menu "click Menu
+items
+choose New Tab
+pause 3
+report
+choose History
+report
+choose Bookmarks
+choose Settings…
+click Show tabs on top
+pause 2
+js innerWidth
+choose New Private Window
+pause 5
+report"
+    same "the menu" "$(line menu 1 'items: ')" "New Tab, New Window, New Private Window, -, History, Bookmarks, Downloads, -, Settings…"
+    same "New Tab" "$(tabs menu 1)" " start,*New Tab"
+    same "History" "$(rows menu 2)" "*start"
+    same "Settings" "$(line menu 1 'js: ')" 1200
+    same "New Private Window" "$(tabs menu 3)" "*New Tab"
+}
+
 check_layout() {
     drive layout "where close
 where Back"
@@ -736,7 +759,7 @@ pause 3"
     [ -z "$(ls "$work/data-changes/watched")" ] || fail "a page let go left something behind"
 }
 
-all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette layout tabs_on_top sidebar sleep viewers save changes"
+all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout tabs_on_top sidebar sleep viewers save changes"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

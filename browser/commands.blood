@@ -127,6 +127,8 @@ priv fn tag_of(command: Command) -> u64 {
     0
 }
 
+priv fn entry_for(command: Command) -> Entry { entries()[tag_of(command) - 1].clone() }
+
 priv fn command_for(tag: u64) -> Option<Command> {
     let all = entries()
     if tag == 0 || tag > all.len() { return .None }

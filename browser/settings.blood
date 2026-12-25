@@ -29,7 +29,7 @@ priv fn build_settings() -> SettingsWindow needs { Host } fails { std.Malformed 
     Cocoa.set_tag(tabs_on_top, tag_of(.MoveTabBar).to_i64())
     Cocoa.set_tool_tip(tabs_on_top, ns_string("Show tabs on top of the page")?)
     place(root, tabs_on_top, Rect { x: 24.0, y: 62.0, width: SETTINGS_WIDTH - 48.0, height: 22.0 }, FREE_RIGHT)
-    let note = Cocoa.label(Cocoa.text_field_class(), ns_string("Otherwise they are listed at the side. ⌥⌘S switches between the two.")?)
+    let note = Cocoa.label(Cocoa.text_field_class(), ns_string("When off, they are at the side. Shortcut: ⌥⌘S")?)
     Cocoa.set_font(note, Cocoa.system_font(Cocoa.font_class(), 11.0))
     Cocoa.set_text_color(note, Cocoa.secondary_label_color(Cocoa.color_class()))
     place(root, note, Rect { x: 44.0, y: 40.0, width: SETTINGS_WIDTH - 68.0, height: 16.0 }, FREE_RIGHT)
