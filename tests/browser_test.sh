@@ -204,7 +204,91 @@ report"
     if grep -q '^GET /refused' "$work/log"; then fail "http was used without asking"; fi
 }
 
-all="navigation tabs popups menus https"
+# rows NAME N: the Nth report's panel rows on one line, the selected one starred.
+rows() { awk -v n="$2" '/^loading:/ { r++ } r == n && sub(/^row:/, "") { printf "%s%s", s, $0; s = "," }' "$work/$1.txt"; }
+
+check_history() {
+    drive history "go $site/two
+wait
+go $site/start
+wait
+go http://127.0.0.1:59998/dead
+wait
+key cmd+y
+report
+type T W
+report
+press Return
+wait
+report
+key cmd+y
+press Down
+press Up
+press Down
+report
+press Escape
+report"
+    same "history, without the page that failed" "$(rows history 1)" "*start, two"
+    same "search" "$(rows history 2)" "*two"
+    same "opening a page from history" "$(line history 3 'url: ')" "$site/two"
+    same "arrow keys" "$(rows history 4)" " two,*start"
+    same "Escape closes" "$(rows history 5)" ""
+    same "saved" "$(tail -1 "$work/data-history/history.tsv" | cut -f2,4)" "2	two"
+
+    # Kept between runs, then cleared.
+    status=0
+    "$work/vein" --data-dir "$work/data-history" --url "$site/start" --script "wait
+key cmd+y
+report" >"$work/history-again.txt" 2>&1 || status=$?
+    same "remembered" "$(rows history-again 1)" "*start, two"
+}
+
+check_bookmarks() {
+    drive bookmarks "key cmd+d
+go $site/two
+wait
+click Add bookmark
+key cmd+opt+b
+report
+press Escape
+click Remove bookmark
+key cmd+opt+b
+report"
+    same "bookmarks" "$(rows bookmarks 1)" "*start, two"
+    same "one removed" "$(rows bookmarks 2)" "*start"
+    same "saved" "$(cat "$work/data-bookmarks/bookmarks.tsv")" "$site/start	start"
+}
+
+check_private() {
+    drive private "js document.cookie = 'seen=yes; path=/'
+key cmd+shift+n
+wait
+report
+go $site/secret
+wait
+js 'cookie:' + document.cookie
+js document.cookie = 'hidden=yes; path=/'
+key cmd+shift+b
+wait
+key cmd+y
+report
+press Escape
+key cmd+w
+pause 5
+wait
+report
+js 'cookie:' + document.cookie
+pause 5"
+    same "a private window starts empty" "$(tabs private 1)" "*New Tab"
+    same "normal history is still there to search" "$(rows private 2)" "*start"
+    same "cookies do not come in" "$(line private 2 'js: ')" "cookie:"
+    same "back in the first window" "$(tabs private 3)" "*start"
+    same "cookies do not go out" "$(line private 4 'js: ')" "cookie:seen=yes"
+    if grep -rq secret "$work/data-private/history.tsv" "$work/data-private/sites-off.txt" 2>/dev/null; then fail "a private page was saved"; fi
+    [ ! -e "$work/data-private/sites-off.txt" ] || fail "a private window's blocking choice was saved"
+}
+
+all="navigation tabs popups menus https history bookmarks private"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

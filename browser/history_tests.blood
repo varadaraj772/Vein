@@ -1,0 +1,39 @@
+namespace vein;
+
+test "visits to one address are counted and move to the end" {
+    let history: Vec<Visit> = []
+    let log: str = ""
+    log.push(add_visit(mut history, "https://a.test/", "A", 1))
+    log.push(add_visit(mut history, "https://b.test/", "B\tb\n", 2))
+    log.push(add_visit(mut history, "https://a.test/", "A again", 3))
+    assert history.len() == 2
+    assert history[1].url == "https://a.test/" && history[1].count == 2 && history[1].title == "A again"
+
+    let read = parse_history(log)
+    assert read.len() == 2 && read[0].title == "B b " && read[1].count == 2 && read[1].when == 3
+}
+
+test "a late title does not count as another visit" {
+    let history: Vec<Visit> = []
+    let log = add_visit(mut history, "https://a.test/", "", 1)
+    let .Some(line) = retitle(mut history, "https://a.test/", "A") else { assert false; return }
+    log.push(line)
+    let read = parse_history(log)
+    assert read.len() == 1 && read[0].title == "A" && read[0].count == 1
+    assert retitle(mut history, "https://b.test/", "B").is_none()
+}
+
+test "damaged history lines are skipped" {
+    let read = parse_history("junk\nx\t1\thttps://a.test/\tA\n5\t1\thttps://b.test/\tB\n6\t1\t\t\n")
+    assert read.len() == 1 && read[0].url == "https://b.test/"
+}
+
+test "bookmarks are added, saved and removed" {
+    let bookmarks: Vec<Bookmark> = []
+    toggle_bookmark(mut bookmarks, "https://a.test/", "A\ta")
+    toggle_bookmark(mut bookmarks, "https://b.test/", "B")
+    let read = parse_bookmarks(bookmarks_text(bookmarks))
+    assert read.len() == 2 && read[0].title == "A a" && is_bookmarked(read, "https://b.test/")
+    toggle_bookmark(mut bookmarks, "https://a.test/", "")
+    assert bookmarks.len() == 1 && !is_bookmarked(bookmarks, "https://a.test/")
+}

@@ -9,6 +9,12 @@ priv enum Command {
     Reload,
     Stop,
     ToggleBlocking,
+    NewWindow,
+    NewPrivateWindow,
+    ToggleBookmark,
+    ShowBookmarks,
+    ShowHistory,
+    ClearHistory,
     NewTab,
     CloseTab,
     ReopenTab,
@@ -19,7 +25,7 @@ priv enum Command {
 }
 
 @derive(Copy, Eq)
-priv enum MenuName { App, File, View, History, Window }
+priv enum MenuName { App, File, View, History, Bookmarks, Window }
 
 priv const COMMAND_KEY: u64 = 1048576
 priv const SHIFT_KEY: u64 = 131072
@@ -40,6 +46,8 @@ priv fn entries() -> Vec<Entry> {
     [
         Entry { command: .ToggleBlocking, menu: .App, title: "Turn Blocking On or Off for This Site", key: "b", modifiers: COMMAND_KEY | SHIFT_KEY },
         Entry { command: .NewTab, menu: .File, title: "New Tab", key: "t" },
+        Entry { command: .NewWindow, menu: .File, title: "New Window", key: "n" },
+        Entry { command: .NewPrivateWindow, menu: .File, title: "New Private Window", key: "n", modifiers: COMMAND_KEY | SHIFT_KEY },
         Entry { command: .OpenAddress, menu: .File, title: "Open Address…", key: "l" },
         Entry { command: .CloseTab, menu: .File, title: "Close Tab", key: "w" },
         Entry { command: .ReopenTab, menu: .File, title: "Reopen Closed Tab", key: "t", modifiers: COMMAND_KEY | SHIFT_KEY },
@@ -47,6 +55,10 @@ priv fn entries() -> Vec<Entry> {
         Entry { command: .Stop, menu: .View, title: "Stop Loading", key: "." },
         Entry { command: .Back, menu: .History, title: "Back", key: "[" },
         Entry { command: .Forward, menu: .History, title: "Forward", key: "]" },
+        Entry { command: .ShowHistory, menu: .History, title: "Show History", key: "y" },
+        Entry { command: .ClearHistory, menu: .History, title: "Clear History and Website Data…", key: "" },
+        Entry { command: .ToggleBookmark, menu: .Bookmarks, title: "Add or Remove Bookmark", key: "d" },
+        Entry { command: .ShowBookmarks, menu: .Bookmarks, title: "Show Bookmarks", key: "b", modifiers: COMMAND_KEY | OPTION_KEY },
         Entry { command: .NextTab, menu: .Window, title: "Next Tab", key: "]", modifiers: COMMAND_KEY | SHIFT_KEY },
         Entry { command: .PreviousTab, menu: .Window, title: "Previous Tab", key: "[", modifiers: COMMAND_KEY | SHIFT_KEY },
         Entry { command: .GoToTab { n: 1 }, menu: .Window, title: "Tab 1", key: "1" },

@@ -1,0 +1,47 @@
+/// Saved pages, in the order they were added.
+namespace vein;
+
+priv struct Bookmark { url: str, title: str }
+
+priv fn parse_bookmarks(text: str) -> Vec<Bookmark> {
+    let out: Vec<Bookmark> = []
+    for line in text.lines() {
+        let parts = line.split("\t")
+        if parts.len() == 2 && parts[0] != "" { out.push(Bookmark { url: parts[0].clone(), title: parts[1].clone() }) }
+    }
+    out
+}
+
+priv fn bookmarks_text(bookmarks: Vec<Bookmark>) -> str {
+    let out: str = ""
+    for bookmark in bookmarks {
+        out.push("${bookmark.url}\t${bookmark.title}\n")
+    }
+    out
+}
+
+priv fn is_bookmarked(bookmarks: Vec<Bookmark>, url: str) -> bool {
+    for bookmark in bookmarks {
+        if bookmark.url == url { return true }
+    }
+    false
+}
+
+/// Adds the page, or removes it if it is there.
+priv fn toggle_bookmark(mut bookmarks: Vec<Bookmark>, url: str, title: str) {
+    if is_bookmarked(bookmarks, url) {
+        bookmarks.retain { bookmark => bookmark.url != url }
+    } else {
+        bookmarks.push(Bookmark { url: url.clone(), title: cell(title) })
+    }
+}
+
+priv fn load_bookmarks(directory: str) -> Vec<Bookmark> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let path = "${directory}/bookmarks.tsv"
+    if !std.sys.Fs.exists(path)? { return [] }
+    parse_bookmarks(std.sys.Fs.read_text(path)?)
+}
+
+priv fn save_bookmarks(directory: str, bookmarks: Vec<Bookmark>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write_atomic("${directory}/bookmarks.tsv", std.bytes.of_str(bookmarks_text(bookmarks)))?
+}

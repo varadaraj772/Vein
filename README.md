@@ -12,6 +12,7 @@ system `WKWebView`. It ships no browser engine of its own.
   loading line. A page that fails to load says why.
 - Tabs in a list beside the page: new, close, reopen with its history, Cmd-1 to Cmd-9. Links that
   ask for a new window open as tabs; pages cannot open one unasked.
+- History, bookmarks, several windows, and private windows that save nothing.
 - Ads and trackers are blocked before the first page loads, using
   [EasyList and EasyPrivacy](filterlists/README.md) by The EasyList authors.
 - Blocking can be switched off for one site, and Vein remembers it.

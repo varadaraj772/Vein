@@ -34,6 +34,13 @@ void vein_close_view(void *handle)
     [view removeFromSuperview];
 }
 
+// Removes cookies, caches and everything else sites have stored.
+void vein_clear_website_data(void)
+{
+    [WKWebsiteDataStore.defaultDataStore removeDataOfTypes:WKWebsiteDataStore.allWebsiteDataTypes
+                                             modifiedSince:NSDate.distantPast completionHandler:^{}];
+}
+
 // Marks the request behind a page Vein writes. A page's own navigations always have timeout 0, so
 // none can carry the mark; going back or reloading can, but WebKit names those as such.
 static const NSTimeInterval own_page_mark = 86399.5;

@@ -9,10 +9,12 @@ priv const TAB_ROW: f64 = 32.0
 /// Where Back starts, right of the close, minimize and zoom buttons.
 priv const BUTTONS_LEFT: f64 = 126.0
 priv const BUTTON: f64 = 30.0
+/// `NSAlertFirstButtonReturn`.
+priv const FIRST_BUTTON: i64 = 1000
 priv const PROGRESS: f64 = 2.0
 priv const ADDRESS_LEFT: f64 = 228.0
-/// Room right of the address for the blocking switch.
-priv const ADDRESS_RIGHT: f64 = 46.0
+/// Room right of the address for the bookmark and blocking buttons.
+priv const ADDRESS_RIGHT: f64 = 76.0
 priv const SHIELD_ON: str = "shield.lefthalf.filled"
 priv const SHIELD_OFF: str = "shield.slash"
 
@@ -37,10 +39,15 @@ priv struct Chrome {
     forward: Obj,
     reload: Obj,
     shield: Obj,
+    star: Obj,
     progress: Obj,
     tabs: Obj,
     /// Holds the active tab's web view.
     page: Obj,
+    /// The box over the page; see `browser/panel.blood`.
+    panel: Obj,
+    panel_field: Obj,
+    panel_list: Obj,
 }
 
 priv fn red() -> Obj needs { Cocoa } { rgb(220, 31, 58) }
@@ -79,7 +86,19 @@ priv fn button(icon: str, title: str, command: Command) -> Obj needs { Host } fa
     view
 }
 
-priv fn build_chrome() -> Chrome needs { Host } fails { std.Malformed } {
+/// A one-line field whose typing and keys arrive as events.
+priv fn text_field(hint: str) -> Obj needs { Host } fails { std.Malformed } {
+    let field = Events.new_address_field()
+    Cocoa.set_placeholder(field, ns_string(hint)?)
+    Cocoa.set_font(field, Cocoa.system_font(Cocoa.font_class(), 13.0))
+    Cocoa.set_bezel_style(field, 1)
+    Cocoa.set_single_line(field, true)
+    Cocoa.set_line_break(field, 4)
+    Cocoa.set_delegate(field, Events.target())
+    field
+}
+
+priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malformed } {
     let window = Cocoa.init_window(
         Cocoa.alloc(Cocoa.window_class()),
         Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT },
@@ -116,23 +135,35 @@ priv fn build_chrome() -> Chrome needs { Host } fails { std.Malformed } {
     Cocoa.set_font(security, Cocoa.system_font(Cocoa.font_class(), 11.0))
     place(toolbar, security, Rect { x: left, y: 14.0, width: 74.0, height: 16.0 }, FREE_RIGHT)
 
-    let address = Events.new_address_field()
-    Cocoa.set_placeholder(address, ns_string("Search or enter address")?)
-    Cocoa.set_font(address, Cocoa.system_font(Cocoa.font_class(), 13.0))
-    Cocoa.set_bezel_style(address, 1)
-    Cocoa.set_single_line(address, true)
-    Cocoa.set_line_break(address, 4)
-    Cocoa.set_delegate(address, Events.target())
+    let address = text_field(if private { "Private: search or enter address" } else { "Search or enter address" })?
     place(toolbar, address, Rect { x: left, y: 10.0, width: WIDTH - left - ADDRESS_RIGHT, height: 24.0 }, FREE_WIDTH)
     let shield = button(SHIELD_ON, "Ads and trackers are blocked", .ToggleBlocking)?
     place(toolbar, shield, Rect { x: WIDTH - 38.0, y: middle, width: BUTTON, height: BUTTON }, FREE_LEFT)
+
+    let star = button("star", "Add bookmark", .ToggleBookmark)?
+    place(toolbar, star, Rect { x: WIDTH - 68.0, y: middle, width: BUTTON, height: BUTTON }, FREE_LEFT)
 
     let progress = fill(red())
     Cocoa.set_hidden(progress, true)
     place(toolbar, progress, Rect { x: 0.0, y: 0.0, width: 0.0, height: PROGRESS }, FREE_RIGHT)
 
+    let panel = fill(Cocoa.window_background(Cocoa.color_class()))
+    Cocoa.set_corner_radius(panel, 12.0)
+    Cocoa.set_border_width(panel, 1.0)
+    Cocoa.set_border_color(panel, Cocoa.separator_color(Cocoa.color_class()))
+    Cocoa.set_frame(panel, Rect { x: 0.0, y: 0.0, width: PANEL_WIDTH, height: PANEL_HEIGHT })
+    let inside = Cocoa.content_view(panel)
+    let panel_field = text_field("")?
+    let panel_list = Events.new_list(PANEL_ROW)
+    let room = Cocoa.bounds(inside)
+    place(inside, panel_field, Rect { x: 12.0, y: room.height - 38.0, width: room.width - 24.0, height: 26.0 }, FREE_WIDTH | FREE_BELOW)
+    place(inside, panel_list, Rect { x: 0.0, y: 6.0, width: room.width, height: room.height - 50.0 }, FREE_WIDTH | FREE_HEIGHT)
+
     Cocoa.center(window)
-    Chrome { window, toolbar, address, security, back, forward, reload, shield, progress, tabs, page }
+    Chrome {
+        window, toolbar, address, security, back, forward, reload, shield, star, progress, tabs, page,
+        panel, panel_field, panel_list,
+    }
 }
 
 /// Makes room for the "Not secure" label only while it is needed.
@@ -159,6 +190,13 @@ priv fn show_shield(chrome: Chrome, host: str, sites_off: Vec<str>) needs { Host
     Cocoa.set_enabled(chrome.shield, is_domain(host))
 }
 
+priv fn show_star(chrome: Chrome, url: str, saved: bool) needs { Host } fails { std.Malformed } {
+    let hint: str = if saved { "Remove bookmark" } else { "Add bookmark" }
+    Cocoa.set_image(chrome.star, symbol(if saved { "star.fill" } else { "star" }, hint)?)
+    Cocoa.set_tool_tip(chrome.star, ns_string(hint)?)
+    Cocoa.set_enabled(chrome.star, scheme_of(url) == "https" || scheme_of(url) == "http")
+}
+
 priv fn show_progress(chrome: Chrome, loading: bool, fraction: f64) needs { Cocoa } {
     Cocoa.set_hidden(chrome.progress, !loading)
     Cocoa.set_frame(chrome.progress, Rect { x: SIDEBAR, y: 0.0, width: (Cocoa.bounds(chrome.toolbar).width - SIDEBAR) * fraction, height: PROGRESS })
@@ -177,4 +215,17 @@ priv fn show_message(app: Obj, title: str, detail: str) needs { Host } fails { s
     Cocoa.activate(app)
     let _ = Cocoa.run_modal(alert)
     Runtime.release(alert)
+}
+
+/// Whether the user agrees. A hidden run has nobody to ask, so its script's word is enough.
+priv fn confirm(b: Browser, title: str, detail: str, yes: str) -> bool needs { Host } fails { std.Malformed } {
+    if b.options.hidden { return true }
+    let alert = Cocoa.new(Cocoa.alert_class())
+    Cocoa.set_message(alert, ns_string(title)?)
+    Cocoa.set_detail(alert, ns_string(detail)?)
+    let _ = Cocoa.add_button(alert, ns_string(yes)?)
+    let _ = Cocoa.add_button(alert, ns_string("Cancel")?)
+    let answer = Cocoa.run_modal(alert)
+    Runtime.release(alert)
+    answer == FIRST_BUTTON
 }

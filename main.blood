@@ -60,18 +60,11 @@ priv fn browse(move options: Options) -> u8 needs { Host } fails { std.sys.IoErr
         }
         .Ok(blocking) => {
             let config = web_config(blocking, !options.hidden)?
-            let chrome = build_chrome()?
-            let view = new_view(config)
             let url = options.url.clone()
-            let first = Window { chrome, tabs: [Tab { view, url: url.clone(), title: "" }], active: 0 }
-            let hidden = options.hidden
-            let b = Browser { app, options, directory, custom, sites, config, windows: [first] }
-            select_tab(mut b, active_place(b))?
-            load(mut b, active_place(b), url)?
-            if !hidden {
-                Cocoa.make_key_and_order_front(b.windows[0].chrome.window, .None)
-                Cocoa.activate(app)
-            }
+            let history = load_history(directory)?
+            let bookmarks = load_bookmarks(directory)?
+            let b = Browser { app, options, directory, custom, sites, blocking, config, history, bookmarks, windows: [] }
+            open_window(mut b, false, url)?
             run(mut b)?
         }
     }

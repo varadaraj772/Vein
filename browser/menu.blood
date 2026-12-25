@@ -85,6 +85,7 @@ priv fn install_menus(app: Obj) needs { Host } fails { std.Malformed } {
     add_separator(view_menu)
     add_standard(view_menu, [Standard { title: "Enter Full Screen", action: "toggleFullScreen:", key: "f", modifiers: COMMAND_KEY | CONTROL_KEY }])?
     add_commands(add_menu(bar, "History")?, .History)?
+    add_commands(add_menu(bar, "Bookmarks")?, .Bookmarks)?
     let window_menu = add_menu(bar, "Window")?
     add_standard(window_menu, [
         Standard { title: "Minimize", action: "performMiniaturize:", key: "m" },

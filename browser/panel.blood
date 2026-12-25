@@ -1,0 +1,143 @@
+/// A box over the page with a search field and a list to choose from.
+namespace vein;
+
+@derive(Copy, Eq)
+priv enum PanelMode { History, Bookmarks }
+
+/// What choosing a row does.
+priv enum Choice {
+    Open { url: str },
+}
+
+priv struct Row { title: str, detail: str, choice: Choice }
+
+priv const PANEL_WIDTH: f64 = 620.0
+priv const PANEL_HEIGHT: f64 = 420.0
+priv const PANEL_ROW: f64 = 30.0
+priv const ROWS_SHOWN: u64 = 100
+
+/// Its rows are what the list shows, in order. Closed when there is no mode.
+priv struct Panel { mode: Option<PanelMode> = .None, rows: Vec<Row> = [], selected: u64 = 0 }
+
+/// Whether every word of `query` is in the title or the address, whatever its case.
+priv fn matches(query: str, title: str, detail: str) -> bool {
+    let text = std.text.lower(title)
+    text.push(" ")
+    text.push(std.text.lower(detail))
+    for word in std.text.lower(query).split(" ") {
+        if word != "" && !text.contains(word) { return false }
+    }
+    true
+}
+
+priv fn add_match(mut rows: Vec<Row>, query: str, title: str, detail: str, move choice: Choice) {
+    if rows.len() < ROWS_SHOWN && matches(query, title, detail) {
+        let shown: str = if title == "" { detail.clone() } else { title.clone() }
+        rows.push(Row { title: shown, detail: detail.clone(), choice })
+    }
+}
+
+priv fn history_rows(mut rows: Vec<Row>, history: Vec<Visit>, query: str) {
+    for i in 0..history.len() {
+        if rows.len() >= ROWS_SHOWN { return }
+        let visit = history[history.len() - 1 - i]
+        add_match(mut rows, query, visit.title, visit.url, .Open { url: visit.url.clone() })
+    }
+}
+
+priv fn bookmark_rows(mut rows: Vec<Row>, bookmarks: Vec<Bookmark>, query: str) {
+    for bookmark in bookmarks {
+        add_match(mut rows, query, bookmark.title, bookmark.url, .Open { url: bookmark.url.clone() })
+    }
+}
+
+priv fn panel_rows(b: Browser, mode: PanelMode, query: str) -> Vec<Row> {
+    let rows: Vec<Row> = []
+    match mode {
+        .History => history_rows(mut rows, b.history, query)
+        .Bookmarks => bookmark_rows(mut rows, b.bookmarks, query)
+    }
+    rows
+}
+
+priv fn panel_hint(mode: PanelMode) -> str {
+    match mode {
+        .History => "Search history"
+        .Bookmarks => "Search bookmarks"
+    }
+}
+
+priv fn show_rows(b: Browser, window: u64) needs { Host } fails { std.Malformed } {
+    let text: str = ""
+    for row in b.windows[window].panel.rows {
+        text.push(list_row(row.title, row.detail, ""))
+    }
+    Events.set_rows(b.windows[window].chrome.panel_list, c_name(text)?, b.windows[window].panel.selected.to_i64())
+}
+
+/// Opens the panel, or closes it if it already shows this.
+priv fn toggle_panel(mut b: Browser, window: u64, mode: PanelMode) needs { Host } fails { std.Malformed } {
+    if b.windows[window].panel.mode is .Some(open) {
+        let same = open == mode
+        close_panel(mut b, window)
+        if same { return }
+    }
+    let chrome = b.windows[window].chrome
+    Cocoa.set_text(chrome.panel_field, ns_string("")?)
+    Cocoa.set_placeholder(chrome.panel_field, ns_string(panel_hint(mode))?)
+    let root = Cocoa.bounds(Cocoa.content_view(chrome.window))
+    let width = std.num.min(PANEL_WIDTH, root.width - 40.0)
+    let height = std.num.min(PANEL_HEIGHT, root.height - TOOLBAR - 40.0)
+    // Added again each time, so it is above the page.
+    place(Cocoa.content_view(chrome.window), chrome.panel, Rect {
+        x: (root.width - width) / 2.0,
+        y: root.height - TOOLBAR - 20.0 - height,
+        width,
+        height,
+    }, FREE_LEFT | FREE_RIGHT | FREE_BELOW)
+    Cocoa.set_hidden(chrome.panel, false)
+    Cocoa.select_text(chrome.panel_field, .None)
+    b.windows[window].panel.mode = .Some(mode)
+    search_panel(mut b, window, "")?
+}
+
+priv fn close_panel(mut b: Browser, window: u64) needs { Host } {
+    if b.windows[window].panel.mode is .None { return }
+    b.windows[window].panel = Panel {}
+    Cocoa.set_hidden(b.windows[window].chrome.panel, true)
+    let active = b.windows[window].active
+    let _ = Cocoa.make_first_responder(b.windows[window].chrome.window, b.windows[window].tabs[active].view)
+}
+
+priv fn search_panel(mut b: Browser, window: u64, query: str) needs { Host } fails { std.Malformed } {
+    let .Some(mode) = b.windows[window].panel.mode else { return }
+    let rows = panel_rows(b, mode, query)
+    b.windows[window].panel = Panel { mode: .Some(mode), rows }
+    show_rows(b, window)?
+}
+
+priv fn panel_key(mut b: Browser, window: u64, key: Key) needs { Host } fails { std.Malformed } {
+    let count = b.windows[window].panel.rows.len()
+    let selected = b.windows[window].panel.selected
+    match key {
+        .Escape => close_panel(mut b, window)
+        .Return => choose_row(mut b, window, selected)?
+        .Up => select_row(mut b, window, if selected == 0 { 0 } else { selected - 1 })?
+        .Down => if selected + 1 < count { select_row(mut b, window, selected + 1)? }
+    }
+}
+
+priv fn select_row(mut b: Browser, window: u64, row: u64) needs { Host } fails { std.Malformed } {
+    b.windows[window].panel.selected = row
+    show_rows(b, window)?
+}
+
+priv fn choose_row(mut b: Browser, window: u64, row: u64) needs { Host } fails { std.Malformed } {
+    if row >= b.windows[window].panel.rows.len() { return }
+    let choice = b.windows[window].panel.rows[row].choice.clone()
+    close_panel(mut b, window)
+    let at = Place { window, tab: b.windows[window].active }
+    match choice {
+        .Open { url } => load(mut b, at, url)?
+    }
+}

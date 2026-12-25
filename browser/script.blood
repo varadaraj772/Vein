@@ -2,6 +2,8 @@
 ///
 /// One step per line:
 ///   go TEXT      type TEXT into the address field and press Return
+///   type TEXT    type into the open panel's search field
+///   press KEY    Return, Escape, Up or Down there
 ///   key KEYS     press a menu shortcut, such as cmd+shift+b
 ///   wait         until the page has a title and has settled, for up to 20 seconds
 ///   pause N      let N tenths of a second pass
@@ -76,6 +78,11 @@ priv fn print_state(b: Browser) -> bool needs { Host } fails { std.sys.IoError }
         let mark: str = if t == active { "*" } else { " " }
         std.sys.Stdio.write_out("tab:${mark}${name}\n")?
     }
+    for i in 0..b.windows[at.window].panel.rows.len() {
+        let mark: str = if i == b.windows[at.window].panel.selected { "*" } else { " " }
+        let name = b.windows[at.window].panel.rows[i].title.clone()
+        std.sys.Stdio.write_out("row:${mark}${name}\n")?
+    }
     !loading && title != ""
 }
 
@@ -92,6 +99,11 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
             std.sys.Stdio.eprintln("vein: no shortcut ${rest}")
             s.failed = true
         }
+    } else if word == "type" {
+        search_panel(mut b, window, rest)?
+    } else if word == "press" {
+        let key: Key = if rest == "Return" { .Return } else if rest == "Escape" { .Escape } else if rest == "Up" { .Up } else { .Down }
+        panel_key(mut b, window, key)?
     } else if word == "click" {
         if !Events.click(b.windows[window].chrome.window, c_name(rest)?) {
             std.sys.Stdio.eprintln("vein: no button ${rest}")

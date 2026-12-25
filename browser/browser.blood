@@ -8,6 +8,8 @@ priv struct Tab {
     title: str,
     /// The page shown is one of Vein's, about `url`.
     own_page: bool = false,
+    /// In the history without a title, because the page had none yet.
+    untitled: bool = false,
     /// The host being tried over HTTPS, and the HTTP address that was asked for.
     tried: str = "",
     plain: str = "",
@@ -19,12 +21,17 @@ priv struct Tab {
 
 priv struct Window {
     chrome: Chrome,
+    /// Keeps nothing: no history, and no cookies or caches once it closes.
+    private: bool,
+    /// What its web views are made from.
+    config: Obj,
     tabs: Vec<Tab>,
     active: u64,
     /// Newest last.
     closed: Vec<Closed> = [],
     /// Hosts the user has allowed over plain HTTP.
     accepted: Vec<str> = [],
+    panel: Panel = Panel {},
 }
 
 /// The address of a tab with no page.
@@ -36,7 +43,11 @@ priv struct Browser {
     directory: str,
     custom: Option<str>,
     sites: Vec<str>,
+    blocking: Blocking,
+    /// For windows that are not private; they share one set of website data.
     config: Obj,
+    history: Vec<Visit>,
+    bookmarks: Vec<Bookmark>,
     windows: Vec<Window>,
     /// The window used last.
     current: u64 = 0,
@@ -101,6 +112,7 @@ priv fn refresh(b: Browser, window: u64) needs { Host } fails { std.Malformed } 
         Cocoa.set_text(chrome.address, ns_string(shown)?)
     }
     show_shield(chrome, host_of(url), b.sites)?
+    show_star(chrome, url, is_bookmarked(b.bookmarks, url))?
     let insecure = !b.windows[window].tabs[active].own_page && scheme_of(url) == "http" && !is_loopback(host_of(url))
     show_security(chrome, if insecure { "Not secure" } else { "" })?
 }
@@ -163,8 +175,9 @@ priv fn toggle_blocking(mut b: Browser) needs { Host } fails { std.sys.IoError, 
         if !b.options.hidden { show_message(b.app, "No site to switch", "This page has no host name.")? }
         return
     }
-    b.sites = toggled(load_sites(b.directory)?, host)
-    save_sites(b.directory, b.sites)?
+    b.sites = toggled(b.sites, host)
+    // A private window leaves no trace of the site; its choice lasts until Vein quits.
+    if !b.windows[at.window].private { save_sites(b.directory, b.sites)? }
     match load_blocking("${b.directory}/rules", b.custom, b.sites)? {
         .Err(reason) => {
             refuse_to_browse(b.app, reason, !b.options.hidden)?
@@ -172,12 +185,54 @@ priv fn toggle_blocking(mut b: Browser) needs { Host } fails { std.sys.IoError, 
         }
         .Ok(blocking) => {
             replace_rules(b.config, blocking)
+            for window in b.windows {
+                if window.private { replace_rules(window.config, blocking) }
+            }
+            b.blocking = blocking
             let state: str = if is_off(b.sites, host) { "off" } else { "on" }
             std.sys.Stdio.eprintln("vein: blocking is now ${state} for ${host}")
             let _ = Cocoa.reload(b.windows[at.window].tabs[at.tab].view)
             refresh(b, at.window)?
         }
     }
+}
+
+priv fn bookmark_page(mut b: Browser, at: Place) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let url = b.windows[at.window].tabs[at.tab].url.clone()
+    if url == BLANK { return }
+    let title = b.windows[at.window].tabs[at.tab].title.clone()
+    toggle_bookmark(mut b.bookmarks, url, title)
+    save_bookmarks(b.directory, b.bookmarks)?
+    refresh(b, at.window)?
+}
+
+priv fn forget_everything(mut b: Browser) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    if !confirm(b, "Clear history and website data?", "This removes your history and signs you out of every site. Bookmarks stay.", "Clear")? { return }
+    b.history = []
+    clear_history(b.directory)?
+    Events.clear_website_data()
+}
+
+/// Remembers a page that finished loading.
+priv fn record_visit(mut b: Browser, at: Place) needs { Host } fails { std.sys.IoError } {
+    let tab = b.windows[at.window].tabs[at.tab]
+    let scheme = scheme_of(tab.url)
+    if b.windows[at.window].private || tab.own_page || (scheme != "https" && scheme != "http") { return }
+    let url = tab.url.clone()
+    let title = tab.title.clone()
+    let line = add_visit(mut b.history, url, title, std.sys.Clock.wall().ns / 1000000000)
+    append_history(b.directory, line)?
+    b.windows[at.window].tabs[at.tab].untitled = title == ""
+}
+
+/// Fills in a title that came after the page had finished.
+priv fn record_title(mut b: Browser, at: Place) needs { Host } fails { std.sys.IoError } {
+    let tab = b.windows[at.window].tabs[at.tab]
+    if !tab.untitled || tab.title == "" { return }
+    let url = tab.url.clone()
+    let title = tab.title.clone()
+    b.windows[at.window].tabs[at.tab].untitled = false
+    if retitle(mut b.history, url, title) is .Some(line) { append_history(b.directory, line)? }
 }
 
 priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std.sys.IoError, std.Malformed } {
@@ -198,6 +253,12 @@ priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std
             select_tab(mut b, Place { window: at.window, tab: (at.tab + count - 1) % count })?
         }
         .GoToTab { n } => go_to_tab(mut b, at.window, n)?
+        .NewWindow => open_window(mut b, false, "")?
+        .NewPrivateWindow => open_window(mut b, true, "")?
+        .ToggleBookmark => bookmark_page(mut b, at)?
+        .ShowBookmarks => toggle_panel(mut b, at.window, .Bookmarks)?
+        .ShowHistory => toggle_panel(mut b, at.window, .History)?
+        .ClearHistory => forget_everything(mut b)?
         .ToggleBlocking => toggle_blocking(mut b)?
     }
 }
@@ -270,6 +331,12 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
         .FieldKey { field, key, text } => {
             for w in 0..b.windows.len() {
                 if b.windows[w].chrome.address == field { return address_key(mut b, w, key, text)? }
+                if b.windows[w].chrome.panel_field == field { return panel_key(mut b, w, key)? }
+            }
+        }
+        .FieldChanged { field, text } => {
+            for w in 0..b.windows.len() {
+                if b.windows[w].chrome.panel_field == field { return search_panel(mut b, w, text)? }
             }
         }
         .WindowFocused { window } => {
@@ -279,7 +346,10 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
             if window_with(b, window) is .Some(w) { window_closed(mut b, w) }
         }
         .RowClicked { list, row } => {
-            if tab_in_list(b, list, row) is .Some(at) { select_tab(mut b, at)? }
+            if tab_in_list(b, list, row) is .Some(at) { return select_tab(mut b, at)? }
+            for w in 0..b.windows.len() {
+                if b.windows[w].chrome.panel_list == list { return choose_row(mut b, w, row)? }
+            }
         }
         .RowClosed { list, row } => {
             if tab_in_list(b, list, row) is .Some(at) { close_tab(mut b, at)? }
@@ -287,11 +357,21 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
         .PageCommitted { view } => {
             if find_tab(b, view) is .Some(at) {
                 b.windows[at.window].tabs[at.tab].tried = ""
+                b.windows[at.window].tabs[at.tab].untitled = false
                 page_changed(mut b, at)?
             }
         }
-        .PageChanged { view } | .PageFinished { view } => {
-            if find_tab(b, view) is .Some(at) { page_changed(mut b, at)? }
+        .PageFinished { view } => {
+            if find_tab(b, view) is .Some(at) {
+                page_changed(mut b, at)?
+                record_visit(mut b, at)?
+            }
+        }
+        .PageChanged { view } => {
+            if find_tab(b, view) is .Some(at) {
+                page_changed(mut b, at)?
+                record_title(mut b, at)?
+            }
         }
         .Navigate { view, request } => {
             let answer = match find_tab(b, view) {
@@ -319,6 +399,6 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
         .ScriptResult { label, text, .. } => {
             if label == SCRIPT_STEP { std.sys.Stdio.write_out("js: ${text}\n")? }
         }
-        .FieldChanged { .. } | .Unknown => {}
+        .Unknown => {}
     }
 }
