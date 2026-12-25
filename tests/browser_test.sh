@@ -640,6 +640,51 @@ items"
     same "one tab alone" "$(line tab_menu 3 'items: ')" "Reload, Duplicate, -, Pin, Mute, (Move to New Window), -, Close, (Close Others)"
 }
 
+check_page_menu() {
+    drive page_menu "go $site/menus
+wait
+rightclick 20 30
+pause 5
+items
+choose Open Link in New Tab
+pause 10
+choose Save Linked File
+rightclick 20 150
+pause 5
+items
+choose Save Image
+choose Open Image in New Tab
+pause 10
+report
+rightclick 700 350
+pause 5
+items
+key cmd+,
+set The address of another = $site/find?a=%s
+js getSelection().selectAllChildren(document.querySelector('#words')); 1
+rightclick 20 330
+pause 5
+choose Search with 127.0.0.1
+wait
+report
+key cmd+1
+pause 3
+rightclick 20 30
+pause 5
+choose Open Link in New Private Window
+wait
+where keeps no history
+pause 5"
+    same "on a link" "$(line page_menu 1 'items: ' | cut -d- -f1)" \
+        "Open Link in New Tab, Open Link in New Window, Open Link in New Private Window, Save Linked File, "
+    same "on a picture" "$(line page_menu 2 'items: ' | cut -d- -f1)" "Open Image in New Tab, Save Image, Copy Image Address, "
+    same "on the page" "$(line page_menu 3 'items: ' | sed 's/.*-, //')" "Add or Remove Bookmark, Show or Hide Reader, Find in Page…"
+    same "opened behind" "$(tabs page_menu 1 | cut -d, -f1,3)" "*menus, next"
+    same "words are searched for" "$(line page_menu 2 'url: ')" "$site/find?a=wordswords"
+    same "a private window" "$(line page_menu 1 'where: ')" "994 9 62 22"
+    same "saved" "$(ls "$work/data-page_menu/downloads" | tr '\n' ' ')" "icon.svg next.html "
+}
+
 check_move_tab() {
     # The page must go on as it was, and a private one must stay private.
     drive move "go $site/form
@@ -997,7 +1042,7 @@ pause 3"
     [ -z "$(ls "$work/data-changes/watched")" ] || fail "a page let go left something behind"
 }
 
-all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout settings clearing search tab_menu move_tab links_from_apps restore tabs_on_top sidebar sleep viewers save changes"
+all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout settings clearing search tab_menu page_menu move_tab links_from_apps restore tabs_on_top sidebar sleep viewers save changes"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

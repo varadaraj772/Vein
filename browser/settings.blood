@@ -298,6 +298,7 @@ priv fn change(mut b: Browser, name: str, value: str) needs { Host } fails { std
         if name == "theme" { set_theme(b.app, b.settings.theme)? }
         if name == "tabs" { place_all_tabs(mut b) }
         if name == "zoom" { zoom_all(b, old_zoom) }
+        if name == "search" { install_page_menus(b.settings.search)? }
         if name == "blocking" { reload_blocking(mut b)? }
     } else if !b.options.hidden {
         Events.beep()

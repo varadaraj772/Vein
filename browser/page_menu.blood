@@ -1,0 +1,74 @@
+/// The menu of a page: what can be done with a link, a picture, chosen words or the page itself.
+namespace vein;
+
+/// What was chosen. Its place in `page_actions`, counted from 1, is its tag.
+@derive(Copy, Eq)
+priv enum PageAction { LinkInTab, LinkInWindow, LinkInPrivate, SaveLink, ImageInTab, SaveImage, CopyImageAddress, Search }
+
+priv fn page_actions() -> Vec<PageAction> {
+    [.LinkInTab, .LinkInWindow, .LinkInPrivate, .SaveLink, .ImageInTab, .SaveImage, .CopyImageAddress, .Search]
+}
+
+priv struct PageItem { title: str, action: PageAction }
+
+priv fn page_menu(items: Vec<PageItem>) -> Obj needs { Host } fails { std.Malformed } {
+    let menu = Cocoa.init_menu(Cocoa.alloc(Cocoa.menu_class()), ns_string("")?)
+    let all = page_actions()
+    for item in items {
+        let made = menu_item(item.title, "pageCommand:", "", 0)?
+        for i in 0..all.len() {
+            if all[i] == item.action { Cocoa.set_tag(made, i.to_i64() + 1) }
+        }
+        Cocoa.add_item(menu, made)
+    }
+    menu
+}
+
+/// Hands the items to the shim, which adds those that fit what was clicked. Called again when the search
+/// engine changes.
+priv fn install_page_menus(search: str) needs { Host } fails { std.Malformed } {
+    Events.set_page_menu(c"link", page_menu([
+        PageItem { title: "Open Link in New Tab", action: .LinkInTab },
+        PageItem { title: "Open Link in New Window", action: .LinkInWindow },
+        PageItem { title: "Open Link in New Private Window", action: .LinkInPrivate },
+        PageItem { title: "Save Linked File", action: .SaveLink },
+    ])?)
+    Events.set_page_menu(c"image", page_menu([
+        PageItem { title: "Open Image in New Tab", action: .ImageInTab },
+        PageItem { title: "Save Image", action: .SaveImage },
+        PageItem { title: "Copy Image Address", action: .CopyImageAddress },
+    ])?)
+    let engine = address.engine_name(search)
+    Events.set_page_menu(c"text", page_menu([PageItem { title: "Search with ${engine}", action: .Search }])?)
+    let page = Cocoa.init_menu(Cocoa.alloc(Cocoa.menu_class()), ns_string("")?)
+    add_command(page, entry_for(.ToggleBookmark), "Add or Remove Bookmark")?
+    add_command(page, entry_for(.ToggleReader), "Show or Hide Reader")?
+    add_command(page, entry_for(.Find), "Find in Page…")?
+    Events.set_page_menu(c"page", page)
+}
+
+/// `what` is an address, or for a search the words. Both come from the page, so neither is trusted.
+priv fn run_page_action(mut b: Browser, at: Place, tag: u64, what: str) needs { Host } fails { std.Malformed } {
+    let all = page_actions()
+    if tag == 0 || tag > all.len() || what == "" { return }
+    let scheme = address.scheme_of(what)
+    let web = scheme == "https" || scheme == "http"
+    match all[tag - 1] {
+        .LinkInTab | .ImageInTab => if web { open_beside(mut b, at, what, false)? }
+        .LinkInWindow => if web { open_window(mut b, b.windows[at.window].private, what)? }
+        .LinkInPrivate => if web { open_window(mut b, true, what)? }
+        .SaveLink | .SaveImage => if web || scheme == "data" { save_address(b, at, what)? }
+        .CopyImageAddress => Events.copy_text(c_name(what)?)
+        .Search => open_beside(mut b, at, address.search_url(what, b.settings.search), true)?
+    }
+}
+
+/// Saves a file. Over plain HTTP it could be changed on the way, so it is asked for over HTTPS.
+priv fn save_address(b: Browser, at: Place, url: str) needs { Host } fails { std.Malformed } {
+    let view = b.windows[at.window].tabs[at.tab].view
+    match address.judge(url, true, b.windows[at.window].accepted, "") {
+        .Allow => Events.save_url(view, c_name(url)?)
+        .Upgrade { url: secure } => Events.save_url(view, c_name(secure)?)
+        .Warn => std.sys.Stdio.eprintln("vein: not saved, because it would come over plain HTTP")
+    }
+}

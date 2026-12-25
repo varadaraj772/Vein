@@ -39,6 +39,8 @@ priv enum Event {
     TabMenu { list: Obj, row: u64 },
     /// For the tab whose menu was open.
     TabCommand { tag: u64 },
+    /// Chosen from the menu of a page; `what` comes from the page.
+    PageCommand { view: Obj, tag: u64, what: str },
     Unknown,
 }
 
@@ -119,6 +121,7 @@ priv fn read_event() -> Event needs { Events } {
         25 => .LinkOpened { url: text }
         26 => .TabMenu { list: source, row: number.to_u64() }
         27 => .TabCommand { tag: number.to_u64() }
+        28 => .PageCommand { view: source, tag: number.to_u64(), what: text }
         _ => .Unknown
     }
 }

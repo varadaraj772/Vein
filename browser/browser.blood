@@ -640,6 +640,9 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
         .TabCommand { tag } => {
             if command_for(tag) is .Some(command) && tab_with_id(b, b.menu_tab) is .Some(at) { run_on_tab(mut b, at, command)? }
         }
+        .PageCommand { view, tag, what } => {
+            if find_tab(b, view) is .Some(at) { run_page_action(mut b, at, tag, what)? }
+        }
         .Unknown => {}
     }
 }

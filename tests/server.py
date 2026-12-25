@@ -53,6 +53,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", kind + "; charset=utf-8")
             self.end_headers()
             return self.wfile.write(text.encode())
+        if self.path.startswith("/icon") or self.path == "/favicon.ico":
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.end_headers()
+            return self.wfile.write(b'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#0a0"/></svg>')
         name = self.path.split("?")[0].strip("/") or "index"
         body = f"<!DOCTYPE html><title>{name}</title><h1>{name}</h1>"
         body += '<p id="words">The quick brown fox.</p><a id="next" href="/next">next</a>'
@@ -67,6 +72,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             global news
             news += 1
             body = f"<title>news</title><p>Always here</p><p>Edition {news}</p><p>&lt;b&gt;The end</p>"
+        if name == "menus":
+            body = ("<title>menus</title><body style='margin:0;font-size:60px'><div style='height:100px'><a href='/next'>LINKLINK</a></div>"
+                    "<div style='height:100px'><img src='/icon.svg'></div><div style='height:100px'><a href='/two'><img src='/icon.svg?linked'></a></div>"
+                    "<div style='height:100px' id='words'>wordswords</div>"
+                    "<script>document.querySelector('a').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))</script>")
         if name == "form":
             body += '<textarea id="note"></textarea>'
         if name == "popup":

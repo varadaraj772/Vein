@@ -47,6 +47,12 @@ void vein_cancel_download(void *handle)
     [download cancel:^(NSData *resume) {}];
 }
 
+void vein_track_download(WKDownload *download)
+{
+    [active() addObject:download];
+    download.delegate = vein_delegate();
+}
+
 @implementation VeinDelegate (Downloads)
 
 - (void)webView:(WKWebView *)view decidePolicyForNavigationResponse:(WKNavigationResponse *)response
@@ -66,14 +72,12 @@ void vein_cancel_download(void *handle)
 
 - (void)webView:(WKWebView *)view navigationAction:(WKNavigationAction *)action didBecomeDownload:(WKDownload *)download
 {
-    [active() addObject:download];
-    download.delegate = self;
+    vein_track_download(download);
 }
 
 - (void)webView:(WKWebView *)view navigationResponse:(WKNavigationResponse *)response didBecomeDownload:(WKDownload *)download
 {
-    [active() addObject:download];
-    download.delegate = self;
+    vein_track_download(download);
 }
 
 - (void)download:(WKDownload *)download decideDestinationUsingResponse:(NSURLResponse *)response

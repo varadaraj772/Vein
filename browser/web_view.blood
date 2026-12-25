@@ -14,6 +14,7 @@ priv fn attach(controller: Obj, blocking: Blocking) needs { Cocoa } {
 priv fn web_config(blocking: Blocking, keep_data: bool) -> Obj needs { Host } fails { std.Malformed } {
     let config = Cocoa.new(Cocoa.web_config_class())
     attach(Cocoa.user_content_controller(config), blocking)
+    Events.watch_clicks(config)
     if !keep_data {
         Cocoa.set_data_store(config, Cocoa.non_persistent_data_store(Cocoa.data_store_class()))
     }

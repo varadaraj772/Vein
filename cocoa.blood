@@ -73,6 +73,11 @@ priv extern service Events {
     fn is_muted(view: Obj) -> bool = "vein_is_muted";
     fn open_tab_menu(tabs: Obj, row: u64) -> bool = "vein_open_tab_menu";
     fn open_link(url: std.ffi.CStr) = "vein_open_link";
+    fn set_page_menu(kind: std.ffi.CStr, menu: Obj) = "vein_set_page_menu";
+    fn watch_clicks(config: Obj) = "vein_watch_clicks";
+    fn save_url(view: Obj, url: std.ffi.CStr) = "vein_save_url";
+    fn copy_text(text: std.ffi.CStr) = "vein_copy_text";
+    fn right_click(view: Obj, x: f64, y: f64) = "vein_right_click";
     fn choose(title: std.ffi.CStr) -> bool = "vein_choose";
     fn menu_titles() -> Option<str> = "vein_menu_titles";
     fn new_tabs(add: Obj) -> Obj = "vein_new_tabs";
@@ -117,7 +122,7 @@ priv extern service Cocoa {
     @objc_class("NSView") fn view_class() -> Class
     @objc_class("NSWindow") fn window_class() -> Class
     @objc_class("NSWorkspace") fn workspace_class() -> Class
-    @objc_class("WKWebView") fn web_view_class() -> Class
+    @objc_class("VeinWebView") fn web_view_class() -> Class
     @objc_class("WKWebViewConfiguration") fn web_config_class() -> Class
     @objc_class("WKWebsiteDataStore") fn data_store_class() -> Class
 

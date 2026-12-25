@@ -20,6 +20,8 @@ static void pop_up(NSMenu *menu, NSView *view, NSWindow *window)
 - (void)tabCommand:(NSMenuItem *)item { vein_push(VeinTabCommand, NULL, item.tag, 0, nil, nil); }
 @end
 
+void vein_keep_menu(NSMenu *menu) { last_menu = menu; }
+
 // Shows a menu at the pointer.
 void vein_pop_up(void *menu, void *window) { pop_up((__bridge NSMenu *)menu, nil, (__bridge NSWindow *)window); }
 

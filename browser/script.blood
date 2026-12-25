@@ -13,6 +13,7 @@
 ///   where HINT   print where that button is; "close" is the window's own
 ///   choose ITEM  choose ITEM from the menu that was just opened
 ///   tabmenu N    right-click tab N, counted from 0
+///   rightclick X Y   right-click the page there, counted from its top left corner
 ///   open URL     as if another app opened it
 ///   items        print what is in that menu
 ///   set HINT = VALUE   change something in Settings, found by its tool tip
@@ -139,6 +140,12 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
         if !Events.open_tab_menu(b.windows[window].chrome.tabs, std.num.parse_u64(rest) ?? 0) { s.failed = true }
     } else if word == "open" {
         Events.open_link(c_name(rest)?)
+    } else if word == "rightclick" {
+        let gap = rest.find(" ") ?? rest.len()
+        let x = std.num.parse_u64(rest[0..gap]) ?? 0
+        let y = std.num.parse_u64(rest[gap..rest.len()].trim()) ?? 0
+        let at = active_place(b)
+        Events.right_click(b.windows[at.window].tabs[at.tab].view, x.to_f64(), y.to_f64())
     } else if word == "items" {
         std.sys.Stdio.write_out("items: ${Events.menu_titles() ?? ""}\n")?
     } else if word == "set" {

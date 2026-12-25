@@ -60,6 +60,7 @@ priv fn browse(move options: Options) -> u8 needs { Host } fails { std.sys.IoErr
 
     let settings = load_settings(directory)?
     set_theme(app, settings.theme)?
+    install_page_menus(settings.search)?
     let loaded: Result<Blocking, str> = if options.bad_rules {
         match compile("${directory}/rules", "bad", "[]")? {
             .Ok(list) => .Ok(Blocking { lists: [list] })

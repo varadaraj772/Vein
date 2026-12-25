@@ -198,7 +198,7 @@ void vein_run_script(void *handle, const char *code, int64_t label)
                                                     forNavigationAction:(WKNavigationAction *)action
                                                          windowFeatures:(WKWindowFeatures *)features
 {
-    WKWebView *opened = [[WKWebView alloc] initWithFrame:view.frame configuration:config];
+    WKWebView *opened = [[view.class alloc] initWithFrame:view.frame configuration:config];
     vein_watch_view((__bridge void *)opened);
     vein_push(VeinViewOpened, (__bridge_retained void *)opened, (int64_t)(__bridge void *)view, 0, nil, nil);
     return opened;

@@ -29,6 +29,7 @@ enum {
     VeinLinkOpened,        // text: an address another app wants opened
     VeinTabMenu,           // source: tab list; number: row
     VeinTabCommand,        // number: tag of a command for the tab whose menu was open
+    VeinPageCommand,       // source: view; number: tag; text: the address or words it is about
 };
 
 // VeinNavigate flags.
@@ -58,5 +59,8 @@ uint64_t vein_ask(void (^answer)(int64_t));
 // The same for an answer that is text, given with vein_answer_text.
 uint64_t vein_ask_text(void (^answer)(NSString *));
 
+// Keeps a menu that a hidden run opened, to choose from.
+void vein_keep_menu(NSMenu *menu);
+void vein_track_download(WKDownload *download);
 // What hidden test runs answer the next password prompt with; nil otherwise.
 NSURLCredential *vein_take_test_login(void);
