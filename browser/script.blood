@@ -12,6 +12,8 @@
 ///   drag N M     drag tab N to where tab M is, counted from 0
 ///   where HINT   print where that button is; "close" is the window's own
 ///   choose ITEM  choose ITEM from the menu that was just opened
+///   tabmenu N    right-click tab N, counted from 0
+///   open URL     as if another app opened it
 ///   items        print what is in that menu
 ///   set HINT = VALUE   change something in Settings, found by its tool tip
 ///   login N P    answer the next password prompt with name N and password P
@@ -90,7 +92,9 @@ priv fn print_state(b: Browser) -> bool needs { Host } fails { std.sys.IoError }
         let name = tab_name(b.windows[at.window].tabs[t])
         // "~" is asleep.
         let mark: str = if t == active { "*" } else if is_asleep(b.windows[at.window].tabs[t]) { "~" } else { " " }
-        std.sys.Stdio.write_out("tab:${mark}${name}\n")?
+        let pin: str = if b.windows[at.window].tabs[t].pinned { " (pinned)" } else { "" }
+        let quiet: str = if is_asleep(b.windows[at.window].tabs[t]) || !Events.is_muted(b.windows[at.window].tabs[t].view) { "" } else { " (muted)" }
+        std.sys.Stdio.write_out("tab:${mark}${name}${pin}${quiet}\n")?
     }
     for i in 0..b.windows[at.window].panel.rows.len() {
         let mark: str = if i == b.windows[at.window].panel.selected { "*" } else { " " }
@@ -131,6 +135,10 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
             std.sys.Stdio.eprintln("vein: no item ${rest}")
             s.failed = true
         }
+    } else if word == "tabmenu" {
+        if !Events.open_tab_menu(b.windows[window].chrome.tabs, std.num.parse_u64(rest) ?? 0) { s.failed = true }
+    } else if word == "open" {
+        Events.open_link(c_name(rest)?)
     } else if word == "items" {
         std.sys.Stdio.write_out("items: ${Events.menu_titles() ?? ""}\n")?
     } else if word == "set" {

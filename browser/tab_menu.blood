@@ -1,0 +1,131 @@
+/// What can be done with one tab, whether or not it is in front: from its menu, or from the menu bar for
+/// the tab in front.
+namespace vein;
+
+/// The menu of the tab at `at`. What is chosen comes back as a `TabCommand`.
+priv fn open_tab_menu(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let tab = b.windows[at.window].tabs[at.tab]
+    let alone = b.windows[at.window].tabs.len() == 1
+    let others = others_to_close(b, at)
+    let menu = Cocoa.init_menu(Cocoa.alloc(Cocoa.menu_class()), ns_string("")?)
+    Cocoa.set_auto_enable(menu, false)
+    add_tab_item(menu, "Reload", .Reload, true)?
+    add_tab_item(menu, "Duplicate", .DuplicateTab, true)?
+    add_separator(menu)
+    add_tab_item(menu, if tab.pinned { "Unpin" } else { "Pin" }, .PinTab, true)?
+    add_tab_item(menu, if tab.muted { "Unmute" } else { "Mute" }, .MuteTab, Events.can_mute())?
+    add_tab_item(menu, "Move to New Window", .MoveToWindow, !alone)?
+    add_separator(menu)
+    add_tab_item(menu, "Close", .CloseTab, true)?
+    add_tab_item(menu, "Close Others", .CloseOthers, others > 0)?
+    b.menu_tab = tab.id
+    Events.pop_up(menu, b.windows[at.window].chrome.window)
+    Runtime.release(menu)
+}
+
+priv fn add_tab_item(menu: Obj, title: str, command: Command, enabled: bool) needs { Host } fails { std.Malformed } {
+    let item = menu_item(title, "tabCommand:", "", 0)?
+    Cocoa.set_target(item, Events.target())
+    Cocoa.set_tag(item, tag_of(command).to_i64())
+    Cocoa.set_enabled(item, enabled)
+    Cocoa.add_item(menu, item)
+}
+
+/// Carries out a command that concerns one tab.
+priv fn run_on_tab(mut b: Browser, at: Place, command: Command) needs { Host } fails { std.Malformed } {
+    match command {
+        .Reload => {
+            // A sleeping tab loads when it wakes.
+            if is_asleep(b.windows[at.window].tabs[at.tab]) { return wake_tab(mut b, at)? }
+            let _ = Cocoa.reload(b.windows[at.window].tabs[at.tab].view)
+        }
+        .DuplicateTab => duplicate_tab(mut b, at)?
+        .PinTab => pin_tab(mut b, at)?
+        .MuteTab => mute_tab(mut b, at)?
+        .MoveToWindow => move_to_window(mut b, at)?
+        .CloseTab => close_tab(mut b, at)?
+        .CloseOthers => close_others(mut b, at)?
+        _ => {}
+    }
+}
+
+/// Opens the same page beside it, with the same pages behind it.
+priv fn duplicate_tab(mut b: Browser, from: Place) needs { Host } fails { std.Malformed } {
+    let tab = b.windows[from.window].tabs[from.tab]
+    if tab.url == BLANK { return new_tab(mut b, from.window)? }
+    let url = tab.url.clone()
+    let zoom = if is_asleep(tab) { tab.zoom } else { Cocoa.zoom(tab.view) }
+    let history: Option<Obj> = if !is_asleep(tab) {
+        kept_history(tab.view)
+    } else if tab.history is .Some(state) {
+        .Some(Runtime.retain(state))
+    } else {
+        .None
+    }
+    let at = beside(b, from)
+    let view = new_view(b.windows[at.window].config, zoom)
+    insert_tab(mut b, at, view, url, true)?
+    match history {
+        .Some(state) => {
+            Cocoa.set_history_state(view, state)
+            Runtime.release(state)
+        }
+        .None => load(mut b, at, url)?
+    }
+}
+
+priv fn pin_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let was_pinned = b.windows[at.window].tabs[at.tab].pinned
+    let to = session.pin_place(was_pinned, pinned_count(b, at.window))
+    b.windows[at.window].tabs[at.tab].pinned = !was_pinned
+    put_tab(mut b, at, to)
+    show_tabs(b, at.window)?
+}
+
+priv fn mute_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    if !Events.can_mute() { return }
+    let muted = !b.windows[at.window].tabs[at.tab].muted
+    b.windows[at.window].tabs[at.tab].muted = muted
+    if !is_asleep(b.windows[at.window].tabs[at.tab]) { Events.set_muted(b.windows[at.window].tabs[at.tab].view, muted) }
+    show_tabs(b, at.window)?
+}
+
+/// How many tabs Close Others would close: all but this one and the pinned ones.
+priv fn others_to_close(b: Browser, at: Place) -> u64 {
+    let count: u64 = 0
+    for i in 0..b.windows[at.window].tabs.len() {
+        if i != at.tab && !b.windows[at.window].tabs[i].pinned { count += 1 }
+    }
+    count
+}
+
+priv fn close_others(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let kept = b.windows[at.window].tabs[at.tab].id
+    // In front first, so no other tab wakes up on the way.
+    select_tab(mut b, at)?
+    loop (i: u64 = b.windows[at.window].tabs.len()) {
+        if i == 0 { break }
+        let tab = b.windows[at.window].tabs[i - 1]
+        if tab.id != kept && !tab.pinned { close_tab(mut b, Place { window: at.window, tab: i - 1 })? }
+        continue(i - 1)
+    }
+}
+
+/// Gives the tab a window of its own, as private as the one it leaves. Its page goes on undisturbed.
+priv fn move_to_window(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    if b.windows[at.window].tabs.len() == 1 { return }
+    let private = b.windows[at.window].private
+    let config = b.windows[at.window].config
+    let own_sites = b.windows[at.window].own_sites.clone()
+    let accepted = b.windows[at.window].accepted.clone()
+    let tab = take_tab(mut b, at)? ?? { return }
+    if !is_asleep(tab) { Cocoa.remove_from_superview(tab.view) }
+    tab.pinned = false
+    // Each private window lets go of the configuration when it closes.
+    if private { let _ = Runtime.retain(config) }
+    let window = add_window(mut b, private, config, [tab])?
+    b.windows[window].own_sites = own_sites
+    b.windows[window].accepted = accepted
+    select_tab(mut b, Place { window, tab: 0 })?
+    show_window(b, window)
+}

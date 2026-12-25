@@ -38,6 +38,8 @@ priv struct Tab {
     comparing: str = "",
     /// A server waiting for the user to sign in, until the tab is in front.
     login: Option<Login> = .None,
+    pinned: bool = false,
+    muted: bool = false,
 }
 
 priv struct Window {
@@ -76,6 +78,8 @@ priv struct Browser {
     windows: Vec<Window>,
     settings: records.Settings,
     settings_window: Option<SettingsWindow> = .None,
+    /// The name of the tab whose menu was opened last.
+    menu_tab: u64 = 0,
     /// What the file of open tabs holds.
     saved_tabs: str = "",
     /// The window used last.
@@ -361,11 +365,10 @@ priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std
         .OpenAddress => Cocoa.select_text(b.windows[at.window].chrome.address, .None)
         .Back => { let _ = Cocoa.go_back(view) }
         .Forward => { let _ = Cocoa.go_forward(view) }
-        .Reload => { let _ = Cocoa.reload(view) }
+        .Reload | .DuplicateTab | .PinTab | .MuteTab | .MoveToWindow | .CloseTab | .CloseOthers => run_on_tab(mut b, at, command)?
         .Stop => Cocoa.stop_loading(view)
         .GoHome => go_home(mut b, at)?
         .NewTab => new_tab(mut b, at.window)?
-        .CloseTab => close_tab(mut b, at)?
         .ReopenTab => reopen_tab(mut b, at.window)?
         .NextTab => select_tab(mut b, Place { window: at.window, tab: (at.tab + 1) % b.windows[at.window].tabs.len() })?
         .PreviousTab => {
@@ -596,10 +599,10 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
             prepare_view(view, default_zoom(b))
             match find_tab(b, opener) {
                 .Some(at) => {
-                    let beside = Place { window: at.window, tab: at.tab + 1 }
-                    insert_tab(mut b, beside, view, BLANK, true)?
+                    let place = beside(b, at)
                     b.windows[at.window].tabs[at.tab].linked = true
-                    b.windows[at.window].tabs[beside.tab].linked = true
+                    insert_tab(mut b, place, view, BLANK, true)?
+                    b.windows[at.window].tabs[place.tab].linked = true
                 }
                 .None => Events.close_view(view)
             }
@@ -630,6 +633,13 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
             if label == SCRIPT_STEP { std.sys.Stdio.write_out("js: ${text}\n")? }
         }
         .SettingChanged { tag, number, text } => setting_changed(mut b, tag, number, text)?
+        .LinkOpened { url } => open_link(mut b, url)?
+        .TabMenu { list, row } => {
+            if tab_in_list(b, list, row) is .Some(at) { open_tab_menu(mut b, at)? }
+        }
+        .TabCommand { tag } => {
+            if command_for(tag) is .Some(command) && tab_with_id(b, b.menu_tab) is .Some(at) { run_on_tab(mut b, at, command)? }
+        }
         .Unknown => {}
     }
 }

@@ -23,6 +23,19 @@ pub fn after_move(active: u64, from: u64, to: u64) -> u64 {
     active
 }
 
+/// Pinned tabs come before the others. A tab that is not pinned, added at `at`, goes after them.
+pub fn insert_place(at: u64, pinned: u64) -> u64 { std.num.max(at, pinned) }
+
+/// Where a tab dragged to `to` ends up: among the pinned tabs if it is one, and after them if not.
+/// `pinned` counts them all; there is at least one of its kind, itself.
+pub fn move_place(to: u64, is_pinned: bool, pinned: u64) -> u64 {
+    if is_pinned { std.num.min(to, pinned - 1) } else { std.num.max(to, pinned) }
+}
+
+/// Where a tab goes when it is pinned or let go: the end of the pinned tabs, or just after them.
+/// `pinned` counts them before the change.
+pub fn pin_place(was_pinned: bool, pinned: u64) -> u64 { if was_pinned { pinned - 1 } else { pinned } }
+
 /// A page that finished loading.
 pub struct Visit {
     pub private: bool,

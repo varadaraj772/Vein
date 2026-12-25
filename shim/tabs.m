@@ -15,6 +15,8 @@ static const CGFloat icon_size = 16;
 @property (copy) NSString *flags;
 @property (strong) NSTextField *label;
 @property (strong) NSButton *close;
+@property (strong) NSImageView *pin;
+@property (strong) NSImageView *muted;
 @property (nonatomic) BOOL selected;
 @property (nonatomic) BOOL hovered;
 @end
@@ -35,6 +37,15 @@ static const CGFloat icon_size = 16;
 - (BOOL)isFlipped { return YES; }
 @end
 
+static NSImageView *mark(NSString *symbol, NSString *meaning)
+{
+    NSImageView *view = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:meaning]];
+    view.contentTintColor = NSColor.secondaryLabelColor;
+    view.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:10 weight:NSFontWeightRegular];
+    view.toolTip = meaning;
+    return view;
+}
+
 @implementation VeinTab
 
 - (instancetype)init
@@ -49,6 +60,10 @@ static const CGFloat icon_size = 16;
     self.close.imageScaling = NSImageScaleProportionallyDown;
     self.close.contentTintColor = NSColor.secondaryLabelColor;
     self.close.toolTip = @"Close Tab";
+    self.pin = mark(@"pin.fill", @"Pinned");
+    self.muted = mark(@"speaker.slash.fill", @"Muted");
+    [self addSubview:self.pin];
+    [self addSubview:self.muted];
     [self addSubview:self.label];
     [self addSubview:self.close];
     [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
@@ -69,7 +84,9 @@ static const CGFloat icon_size = 16;
 
 - (void)restyle
 {
-    self.close.hidden = !self.selected && !self.hovered;
+    self.pin.hidden = ![self.flags containsString:@"p"];
+    self.muted.hidden = ![self.flags containsString:@"m"];
+    self.close.hidden = !self.pin.hidden || (!self.selected && !self.hovered);
     self.label.textColor = [self.flags containsString:@"d"] ? NSColor.tertiaryLabelColor : NSColor.labelColor;
     self.needsLayout = self.needsDisplay = YES;
 }
@@ -80,7 +97,12 @@ static const CGFloat icon_size = 16;
     CGFloat width = self.bounds.size.width, height = self.bounds.size.height;
     CGFloat left = 10, right = width - 8;
     self.close.frame = NSMakeRect(right - icon_size, (height - icon_size) / 2, icon_size, icon_size);
-    if (!self.close.hidden) {
+    self.pin.frame = self.close.frame;
+    if (!self.close.hidden || !self.pin.hidden) {
+        right -= icon_size + 4;
+    }
+    self.muted.frame = NSMakeRect(right - icon_size, (height - icon_size) / 2, icon_size, icon_size);
+    if (!self.muted.hidden) {
         right -= icon_size + 4;
     }
     self.label.frame = NSMakeRect(left, (height - 17) / 2, MAX(right - left, 0), 17);
@@ -111,8 +133,16 @@ static const CGFloat icon_size = 16;
 
 // MARK: Choosing a tab, and dragging it to another place
 
+- (void)rightMouseDown:(NSEvent *)event
+{
+    vein_push(VeinTabMenu, (__bridge void *)self.list, [self.list.tabs indexOfObject:self], 0, nil, nil);
+}
+
 - (void)mouseDown:(NSEvent *)event
 {
+    if (event.modifierFlags & NSEventModifierFlagControl) {
+        return [self rightMouseDown:event];
+    }
     self.list.grabbed = [self convertPoint:event.locationInWindow fromView:nil];
     [self accessibilityPerformPress];
 }
@@ -231,7 +261,8 @@ void *vein_new_tabs(void *add)
 void vein_set_tabs_across(void *handle, bool across) { ((__bridge VeinTabs *)handle).across = across; }
 
 // One tab per line: name, flags, title, separated by tabs. The name is the tab's own for as long as it
-// lives, so its view can be kept. Flags: "d" is dimmed.
+// lives, so its view can be kept. Flags: "d" is dimmed, "p"
+// pinned and "m" muted.
 void vein_set_tabs(void *handle, const char *text, int64_t selected)
 {
     VeinTabs *list = (__bridge VeinTabs *)handle;
@@ -299,5 +330,16 @@ bool vein_drag_tab(void *handle, uint64_t from, uint64_t to)
     [tab mouseDown:event(NSEventTypeLeftMouseDown, start)];
     [tab mouseDragged:event(NSEventTypeLeftMouseDragged, end)];
     [tab mouseUp:event(NSEventTypeLeftMouseUp, end)];
+    return true;
+}
+
+// For hidden test runs: right-clicks a tab.
+bool vein_open_tab_menu(void *handle, uint64_t row)
+{
+    VeinTabs *list = (__bridge VeinTabs *)handle;
+    if (row >= list.tabs.count) {
+        return false;
+    }
+    [list.tabs[row] rightMouseDown:[NSEvent new]];
     return true;
 }

@@ -45,6 +45,7 @@ priv fn run(mut b: Browser) -> u8 needs { Host } fails { std.sys.IoError, std.Ma
 priv fn browse(move options: Options) -> u8 needs { Host } fails { std.sys.IoError, std.Malformed } {
     let app = Cocoa.shared_application(Cocoa.application_class())
     let _ = Cocoa.set_activation_policy(app, if options.hidden { BACKGROUND_APP } else { REGULAR_APP })
+    Cocoa.set_delegate(app, Events.target())
     install_menus(app)?
     Cocoa.finish_launching(app)
 

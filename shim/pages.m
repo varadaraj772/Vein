@@ -56,6 +56,28 @@ void vein_ask_idle(void *handle, const char *check)
     }];
 }
 
+// Muting has no public API. These are WebKit's own names for it, from WKWebViewPrivate.h; without them
+// the command is not offered.
+@interface WKWebView (Muting)
+- (void)_setPageMuted:(NSUInteger)what; // 1: sound
+- (NSUInteger)_mediaMutedState;
+@end
+
+bool vein_can_mute(void)
+{
+    return [WKWebView instancesRespondToSelector:@selector(_setPageMuted:)]
+        && [WKWebView instancesRespondToSelector:@selector(_mediaMutedState)];
+}
+
+void vein_set_muted(void *view, bool on)
+{
+    if (vein_can_mute()) {
+        [(__bridge WKWebView *)view _setPageMuted:on ? 1 : 0];
+    }
+}
+
+bool vein_is_muted(void *view) { return vein_can_mute() && ([(__bridge WKWebView *)view _mediaMutedState] & 1); }
+
 // Finds the next or previous match and scrolls to it. The answer comes back as an event.
 void vein_find(void *handle, const char *text, bool backwards)
 {

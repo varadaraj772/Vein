@@ -80,6 +80,7 @@ priv fn wake_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malformed
     let view = new_view(b.windows[at.window].config, default_zoom(b))
     Cocoa.set_zoom(view, b.windows[at.window].tabs[at.tab].zoom)
     let history = b.windows[at.window].tabs[at.tab].history
+    if b.windows[at.window].tabs[at.tab].muted { Events.set_muted(view, true) }
     b.windows[at.window].tabs[at.tab].view = view
     b.windows[at.window].tabs[at.tab].history = .None
     match history {

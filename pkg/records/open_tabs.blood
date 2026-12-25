@@ -52,7 +52,9 @@ pub fn parse_open_tabs(text: str) -> Vec<OpenWindow> {
             if count == TABS_KEPT { break }
             count += 1
             let last = windows.len() - 1
-            windows[last].tabs.push(OpenTab { url: cells[1].clone(), title: cell(cells[2]), pinned: cells[3] == "pinned" })
+            // Pinned tabs come first; one after a tab that is not pinned no longer counts as pinned.
+            let after_others = !windows[last].tabs.is_empty() && !windows[last].tabs[windows[last].tabs.len() - 1].pinned
+            windows[last].tabs.push(OpenTab { url: cells[1].clone(), title: cell(cells[2]), pinned: cells[3] == "pinned" && !after_others })
         }
     }
     windows.retain { window => !window.tabs.is_empty() }

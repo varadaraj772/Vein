@@ -67,6 +67,12 @@ priv extern service Events {
     fn press(key: std.ffi.CStr, modifiers: u64) -> bool = "vein_press";
     fn new_list(row_height: f64) -> Obj = "vein_new_list";
     fn set_rows(list: Obj, rows: std.ffi.CStr, selected: i64) = "vein_set_rows";
+    fn pop_up(menu: Obj, window: Obj) = "vein_pop_up";
+    fn can_mute() -> bool = "vein_can_mute";
+    fn set_muted(view: Obj, on: bool) = "vein_set_muted";
+    fn is_muted(view: Obj) -> bool = "vein_is_muted";
+    fn open_tab_menu(tabs: Obj, row: u64) -> bool = "vein_open_tab_menu";
+    fn open_link(url: std.ffi.CStr) = "vein_open_link";
     fn choose(title: std.ffi.CStr) -> bool = "vein_choose";
     fn menu_titles() -> Option<str> = "vein_menu_titles";
     fn new_tabs(add: Obj) -> Obj = "vein_new_tabs";
@@ -129,6 +135,7 @@ priv extern service Cocoa {
     @objc("activate") fn activate(app: Obj)
     @objc("initWithTitle:") fn init_menu(menu: Obj, title: Obj) -> Obj
     @objc("addItem:") fn add_item(menu: Obj, item: Obj)
+    @objc("setAutoenablesItems:") fn set_auto_enable(menu: Obj, on: bool)
     @objc("setSubmenu:") fn set_submenu(item: Obj, menu: Obj)
     @objc("setMenu:") fn set_menu(view: Obj, menu: Obj)
     @objc("separatorItem") fn separator(cls: Class) -> Obj

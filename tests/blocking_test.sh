@@ -148,6 +148,26 @@ report"
     [ "$(stored switch)" -le 2 ] || fail "old compiled lists are piling up"
 }
 
+# In Settings: an exception taken back, and then blocking switched off for good.
+check_settings() {
+    visit settings settings 0 --filters "$work/block.filters" --site-off 127.0.0.1 --script "wait
+key cmd+,
+set Turn blocking back on
+key cmd+r
+wait
+set Block ads
+key cmd+r
+wait
+key cmd+shift+b
+report"
+    arrivals_by_load settings 1 blocked/img || fail "settings: the exception was ignored"
+    if arrivals_by_load settings 2 blocked/img; then fail "settings: not blocked after the exception was removed"; fi
+    arrivals_by_load settings 3 blocked/img || fail "settings: still blocked after blocking was switched off"
+    grep -q '^blocking no$' "$work/settings/settings.txt" || fail "settings: not saved"
+    visit settings-off settings 0 --filters "$work/block.filters"
+    expect blocked/img settings-off
+}
+
 # Switched off in a private window: it works there, and only there, and nothing on disk says so, even
 # after another site is switched off in a normal window.
 check_private_switch() {
@@ -189,7 +209,7 @@ check_broken() {
 }
 
 groups=""
-for group in lists control bundled custom types top_level switch private_switch broken; do
+for group in lists control bundled custom types top_level switch settings private_switch broken; do
     "check_$group" &
     groups="$groups $!"
 done

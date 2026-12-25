@@ -6,13 +6,15 @@ priv const WINDOWS: u64 = 2
 priv const TABS: u64 = 3
 
 @derive(Copy, Eq, Hash)
-priv enum Fault { None, SharedChoices, KeptVisits, KeptTabs, StaleClose, StaleMove }
+priv enum Fault { None, SharedChoices, KeptVisits, KeptTabs, StaleClose, StaleMove, LooseInsert, LooseMove }
 
 @derive(Eq, Hash)
 priv struct Pane {
     private: bool,
     /// Tabs by name, in order.
     tabs: Vec<u8>,
+    /// The names of those that are pinned, in order of name.
+    pinned: Vec<u8>,
     active: u64,
     /// The tab the user last saw in front, found by name and not by place.
     front: u8,
@@ -35,6 +37,10 @@ priv enum Step {
     Close { window: u64, at: u64 },
     Select { window: u64, at: u64 },
     Move { window: u64, from: u64, to: u64 },
+    /// Pins the tab, or lets it go.
+    Pin { window: u64, at: u64 },
+    /// Gives the tab a window of its own.
+    MoveOut { window: u64, at: u64 },
     Finish { window: u64 },
     SwitchBlocking { window: u64 },
 }
@@ -50,13 +56,19 @@ priv fn free_name(tabs: Vec<u8>) -> u8 {
     }
 }
 
+priv fn shift(mut pane: Pane, from: u64, to: u64, fault: Fault) {
+    let name = pane.tabs.remove(from) ?? { return }
+    pane.tabs.insert(to, name) ?? { return }
+    if fault != .StaleMove { pane.active = after_move(pane.active, from, to) }
+}
+
 /// The world after `step`, or `None` if it is not possible there.
 priv fn after(fault: Fault, world: World, step: Step) -> Option<World> {
     let next = world.clone()
     match step {
         .Open { private } => {
             if next.panes.len() == WINDOWS { return .None }
-            next.panes.push(Pane { private, tabs: [0], active: 0, front: 0 })
+            next.panes.push(Pane { private, tabs: [0], pinned: [], active: 0, front: 0 })
         }
         .CloseWindow { window } => {
             let _ = next.panes.remove(window) ?? { return .None }
@@ -64,8 +76,9 @@ priv fn after(fault: Fault, world: World, step: Step) -> Option<World> {
         .Add { window, at, front } => {
             if next.panes[window].tabs.len() == TABS { return .None }
             let name = free_name(next.panes[window].tabs)
-            next.panes[window].tabs.insert(at, name) ?? { return .None }
-            next.panes[window].active = after_insert(next.panes[window].active, at, front)
+            let place = if fault == .LooseInsert { at } else { insert_place(at, next.panes[window].pinned.len()) }
+            next.panes[window].tabs.insert(place, name) ?? { return .None }
+            next.panes[window].active = after_insert(next.panes[window].active, place, front)
             if front { next.panes[window].front = name }
         }
         .Close { window, at } => {
@@ -74,6 +87,7 @@ priv fn after(fault: Fault, world: World, step: Step) -> Option<World> {
             // The window closes with its last tab.
             if left == 0 { return .None }
             if fault != .StaleClose { next.panes[window].active = after_close(next.panes[window].active, at, left) }
+            next.panes[window].pinned.retain { name => name != gone }
             // The next tab, or the last.
             if gone == next.panes[window].front { next.panes[window].front = next.panes[window].tabs[if at < left { at } else { left - 1 }] }
         }
@@ -84,9 +98,31 @@ priv fn after(fault: Fault, world: World, step: Step) -> Option<World> {
         }
         .Move { window, from, to } => {
             if to >= next.panes[window].tabs.len() { return .None }
-            let name = next.panes[window].tabs.remove(from) ?? { return .None }
-            next.panes[window].tabs.insert(to, name) ?? { return .None }
-            if fault != .StaleMove { next.panes[window].active = after_move(next.panes[window].active, from, to) }
+            let is_pinned = next.panes[window].pinned.contains(next.panes[window].tabs[from])
+            let place = if fault == .LooseMove { to } else { move_place(to, is_pinned, next.panes[window].pinned.len()) }
+            shift(mut next.panes[window], from, place, fault)
+        }
+        .Pin { window, at } => {
+            let name = next.panes[window].tabs[at]
+            let was = next.panes[window].pinned.contains(name)
+            let place = pin_place(was, next.panes[window].pinned.len())
+            if was {
+                next.panes[window].pinned.retain { other => other != name }
+            } else {
+                next.panes[window].pinned.push(name)
+                next.panes[window].pinned.sort()
+            }
+            shift(mut next.panes[window], at, place, fault)
+        }
+        .MoveOut { window, at } => {
+            if next.panes.len() == WINDOWS || next.panes[window].tabs.len() < 2 { return .None }
+            let gone = next.panes[window].tabs.remove(at) ?? { return .None }
+            let left = next.panes[window].tabs.len()
+            next.panes[window].pinned.retain { name => name != gone }
+            next.panes[window].active = after_close(next.panes[window].active, at, left)
+            if gone == next.panes[window].front { next.panes[window].front = next.panes[window].tabs[if at < left { at } else { left - 1 }] }
+            let private = next.panes[window].private
+            next.panes.push(Pane { private, tabs: [0], pinned: [], active: 0, front: 0 })
         }
         .Finish { window } => {
             let private = next.panes[window].private
@@ -110,7 +146,7 @@ priv fn after(fault: Fault, world: World, step: Step) -> Option<World> {
 
 impl verify.Model<World, Step> for Rules {
     fn init(_m: Self, mut out: Vec<World>) {
-        out.push(World { panes: [Pane { private: false, tabs: [0], active: 0, front: 0 }], tainted: false, leaked: false })
+        out.push(World { panes: [Pane { private: false, tabs: [0], pinned: [], active: 0, front: 0 }], tainted: false, leaked: false })
     }
     fn actions(_m: Self, world: World, mut out: Vec<Step>) {
         out.push(.Open { private: false })
@@ -128,6 +164,8 @@ impl verify.Model<World, Step> for Rules {
                 if at == count { continue }
                 if count > 1 { out.push(.Close { window, at }) }
                 out.push(.Select { window, at })
+                out.push(.Pin { window, at })
+                out.push(.MoveOut { window, at })
                 for to in 0..count {
                     if to != at { out.push(.Move { window, from: at, to }) }
                 }
@@ -141,18 +179,23 @@ impl verify.Model<World, Step> for Rules {
             if pane.active >= pane.tabs.len() || pane.tabs[pane.active] != pane.front {
                 broken.push(verify.FailureId.invariant("front", verify.FailureKind.Custom("wrong tab in front")))
             }
+            for i in 0..pane.tabs.len() {
+                if pane.pinned.contains(pane.tabs[i]) != (i < pane.pinned.len()) {
+                    broken.push(verify.FailureId.invariant("pinned", verify.FailureKind.Custom("not first")))
+                }
+            }
         }
         if world.leaked { broken.push(verify.FailureId.invariant("private", verify.FailureKind.Custom("saved"))) }
     }
 }
 
-test "the right tab stays in front and private windows leave nothing on disk" {
+test "the right tab stays in front, pinned tabs come first and private windows leave nothing on disk" {
     let sp = verify.spec<Rules, World, Step>(Rules { fault: .None })
     sp.try_explore(.{ name: "session" }).verdict.assert_proved()
 }
 
 test "the model notices each mistake it is there for" {
-    for fault in [Fault.SharedChoices, Fault.KeptVisits, Fault.KeptTabs, Fault.StaleClose, Fault.StaleMove] {
+    for fault in [Fault.SharedChoices, Fault.KeptVisits, Fault.KeptTabs, Fault.StaleClose, Fault.StaleMove, Fault.LooseInsert, Fault.LooseMove] {
         let sp = verify.spec<Rules, World, Step>(Rules { fault })
         sp.try_explore(.{ name: "session" }).verdict.assert_violated()
     }

@@ -2,7 +2,18 @@
 // through completion-handler blocks, and controls report to a target (see events.m).
 #import "events.h"
 
+@interface VeinDelegate (System) <NSApplicationDelegate>
+@end
+
 @implementation VeinDelegate (System)
+
+// Another app, or the Finder, wants these opened.
+- (void)application:(NSApplication *)app openURLs:(NSArray<NSURL *> *)urls
+{
+    for (NSURL *url in urls) {
+        vein_push(VeinLinkOpened, NULL, 0, 0, url.absoluteString, nil);
+    }
+}
 
 // Something in the Settings window changed. Its tag says what it is.
 - (void)setting:(NSControl *)control
@@ -20,6 +31,12 @@
 }
 
 @end
+
+// For hidden test runs: what macOS does with a link clicked in another app.
+void vein_open_link(const char *url)
+{
+    [vein_delegate() application:NSApp openURLs:@[ [NSURL URLWithString:@(url)] ]];
+}
 
 // Only an app bundle can be a default browser.
 bool vein_can_be_default(void) { return NSBundle.mainBundle.bundleIdentifier && [NSBundle.mainBundle.bundlePath hasSuffix:@".app"]; }

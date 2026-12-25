@@ -17,7 +17,11 @@ static void pop_up(NSMenu *menu, NSView *view, NSWindow *window)
 
 @implementation VeinDelegate (Menus)
 - (void)menu:(NSButton *)sender { pop_up(sender.menu, sender, sender.window); }
+- (void)tabCommand:(NSMenuItem *)item { vein_push(VeinTabCommand, NULL, item.tag, 0, nil, nil); }
 @end
+
+// Shows a menu at the pointer.
+void vein_pop_up(void *menu, void *window) { pop_up((__bridge NSMenu *)menu, nil, (__bridge NSWindow *)window); }
 
 // For hidden test runs: chooses the item called `title` from the menu shown last.
 bool vein_choose(const char *title)

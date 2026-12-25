@@ -34,6 +34,11 @@ priv enum Event {
     ScriptResult { view: Obj, label: i64, text: str },
     /// Something in the Settings window; see `browser/settings.blood`.
     SettingChanged { tag: u64, number: u64, text: str },
+    /// Another app wants this opened.
+    LinkOpened { url: str },
+    TabMenu { list: Obj, row: u64 },
+    /// For the tab whose menu was open.
+    TabCommand { tag: u64 },
     Unknown,
 }
 
@@ -111,6 +116,9 @@ priv fn read_event() -> Event needs { Events } {
         22 => .LoginAsked { view: source, login: LoginRequest { token: Events.token(), server: text, failures: number } }
         23 => .PageType { view: source, mime: text }
         24 => .SettingChanged { tag: number.to_u64(), number: Events.token(), text }
+        25 => .LinkOpened { url: text }
+        26 => .TabMenu { list: source, row: number.to_u64() }
+        27 => .TabCommand { tag: number.to_u64() }
         _ => .Unknown
     }
 }

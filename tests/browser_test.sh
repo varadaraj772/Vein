@@ -593,13 +593,117 @@ report"
     same "an address typed there" "$(line search 4 'title: ')" next
 }
 
+check_tab_menu() {
+    drive tab_menu "go $site/two
+wait
+key cmd+t
+go $site/three
+wait
+key cmd+t
+go $site/four
+wait
+tabmenu 0
+items
+choose Duplicate
+wait
+report
+key cmd+[
+wait
+report
+tabmenu 3
+choose Pin
+tabmenu 2
+choose Mute
+pause 3
+report
+drag 0 2
+drag 3 0
+pause 2
+report
+tabmenu 0
+choose Unpin
+tabmenu 3
+items
+tabmenu 0
+choose Close Others
+pause 3
+report
+tabmenu 0
+items"
+    same "the menu" "$(line tab_menu 1 'items: ')" "Reload, Duplicate, -, Pin, Mute, Move to New Window, -, Close, Close Others"
+    same "duplicated beside it" "$(tabs tab_menu 1)" " two,*two, three, four"
+    same "with the pages behind it" "$(line tab_menu 2 'url: ')" "$site/start"
+    same "pinned first, and muted" "$(tabs tab_menu 3)" " four (pinned), two,*start (muted), three"
+    same "pinned tabs stay first when dragged" "$(tabs tab_menu 4)" " four (pinned),*three, two, start (muted)"
+    same "the menu says what it undoes" "$(line tab_menu 2 'items: ')" "Reload, Duplicate, -, Pin, Unmute, Move to New Window, -, Close, Close Others"
+    same "the others closed" "$(tabs tab_menu 5)" "*four"
+    same "one tab alone" "$(line tab_menu 3 'items: ')" "Reload, Duplicate, -, Pin, Mute, (Move to New Window), -, Close, (Close Others)"
+}
+
+check_move_tab() {
+    # The page must go on as it was, and a private one must stay private.
+    drive move "go $site/form
+wait
+js window.kept = 'still here'; document.querySelector('#note').value = 'typed'; 1
+key cmd+t
+go $site/two
+wait
+tabmenu 0
+choose Move to New Window
+pause 5
+report
+js window.kept + ' ' + document.querySelector('#note').value + ' ' + innerWidth
+key cmd+shift+n
+pause 3
+go $site/secret-one
+wait
+js document.cookie = 'mine=yes; path=/'
+key cmd+t
+go $site/secret-two
+wait
+tabmenu 0
+choose Move to New Window
+pause 5
+report
+js document.cookie
+where keeps no history
+key cmd+w
+pause 5
+js document.cookie
+pause 15"
+    same "moved" "$(tabs move 1)" "*form"
+    same "undisturbed" "$(line move 2 'js: ')" "still here typed 980"
+    same "a private tab moves to a private window" "$(tabs move 2) $(line move 1 'where: ')" "*secret-one 994 9 62 22"
+    same "with its cookies" "$(line move 4 'js: ')" "mine=yes"
+    if grep -q secret "$work/data-move/history.tsv" "$work/data-move/tabs.tsv"; then fail "a private tab was written down"; fi
+}
+
+check_links_from_apps() {
+    drive links "key cmd+shift+n
+pause 5
+open $site/two
+wait
+report
+open file:///etc/passwd
+open javascript:alert(1)
+key cmd+t
+pause 5
+open $site/three
+wait
+report"
+    same "a link opens in the window that is not private" "$(tabs links 1)" " start,*two"
+    same "only web links, and an empty tab is used" "$(tabs links 2)" " start, two,*three"
+}
+
 check_restore() {
     drive restore "go $site/two
 wait
 key cmd+t
 go $site/three
 wait
-key cmd+1
+tabmenu 1
+choose Pin
+key cmd+2
 key cmd+shift+n
 pause 3
 go $site/secret
@@ -608,14 +712,14 @@ pause 15"
     if grep -q secret "$work/data-restore/tabs.tsv"; then fail "a private tab was written down"; fi
     again restore "wait
 report
-key cmd+2
+key cmd+1
 wait
 report
 key cmd+,
 set Open the tabs
 pause 3"
-    same "the tabs are back, and only the one in front is loaded" "$(tabs restore-again 1)" "*two,~three"
-    same "the other loads when chosen" "$(line restore-again 2 'title: ') $(tabs restore-again 2)" "three  two,*three"
+    same "the tabs are back, and only the one in front is loaded" "$(tabs restore-again 1)" "~three (pinned),*two"
+    same "the other loads when chosen" "$(line restore-again 2 'title: ') $(tabs restore-again 2)" "three *three (pinned), two"
     same "nothing is kept when that is switched off" "$(cat "$work/data-restore/tabs.tsv")" ""
 }
 
@@ -893,7 +997,7 @@ pause 3"
     [ -z "$(ls "$work/data-changes/watched")" ] || fail "a page let go left something behind"
 }
 
-all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout settings clearing search restore tabs_on_top sidebar sleep viewers save changes"
+all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout settings clearing search tab_menu move_tab links_from_apps restore tabs_on_top sidebar sleep viewers save changes"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

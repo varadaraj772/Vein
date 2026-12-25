@@ -11,7 +11,7 @@ priv fn open_windows(b: Browser) -> Vec<records.OpenWindow> {
         if !session.keeps_tabs(window.private) { continue }
         let tabs: Vec<records.OpenTab> = []
         for tab in window.tabs {
-            tabs.push(records.OpenTab { url: tab.url.clone(), title: tab.title.clone(), pinned: false })
+            tabs.push(records.OpenTab { url: tab.url.clone(), title: tab.title.clone(), pinned: tab.pinned })
         }
         windows.push(records.OpenWindow { active: window.active, tabs })
     }
@@ -38,6 +38,7 @@ priv fn restore_tabs(mut b: Browser) -> bool needs { Host } fails { std.sys.IoEr
         for tab in saved.tabs {
             let made = new_tab_record(mut b, NO_VIEW, tab.url)
             made.title = tab.title.clone()
+            made.pinned = tab.pinned
             tabs.push(made)
         }
         let window = add_window(mut b, false, b.config, tabs)?

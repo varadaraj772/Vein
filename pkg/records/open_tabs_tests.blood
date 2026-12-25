@@ -24,7 +24,10 @@ test "a damaged file gives only pages that can be opened, and a tab in front" {
         let sound = true
         for window in parse_open_tabs(text) {
             if window.active >= window.tabs.len() { sound = false }
+            let others = false
             for tab in window.tabs {
+                if tab.pinned && others { sound = false }
+                others = others || !tab.pinned
                 if !can_reopen(tab.url) || cell(tab.title) != tab.title { sound = false }
             }
         }
