@@ -36,6 +36,34 @@ const char *vein_menu_text(void)
     return kept.UTF8String;
 }
 
+static NSButton *button_with_hint(NSView *view, NSString *hint)
+{
+    if ([view isKindOfClass:NSButton.class] && !view.isHiddenOrHasHiddenAncestor && [view.toolTip containsString:hint]) {
+        return (NSButton *)view;
+    }
+    for (NSView *child in view.subviews) {
+        NSButton *found = button_with_hint(child, hint);
+        if (found) {
+            return found;
+        }
+    }
+    return nil;
+}
+
+// Presses the visible, enabled button whose tool tip contains `hint`.
+bool vein_click(void *window_handle, const char *hint)
+{
+    NSButton *button = button_with_hint(((__bridge NSWindow *)window_handle).contentView, @(hint));
+    // Clicks at the button's middle must reach it, not something drawn over it or the title bar.
+    NSView *root = button.window.contentView.superview;
+    NSPoint middle = [button convertPoint:NSMakePoint(NSMidX(button.bounds), NSMidY(button.bounds)) toView:root];
+    if (!button.enabled || [root hitTest:middle] != button) {
+        return false;
+    }
+    [button performClick:nil];
+    return true;
+}
+
 // Has the control or page that holds the keyboard carry out a standard menu command.
 bool vein_perform(void *window_handle, const char *action)
 {

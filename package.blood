@@ -125,6 +125,7 @@ Package {
             "userContentController",
             "vein_answer",
             "vein_bundled_rules",
+            "vein_click",
             "vein_close_view",
             "vein_compile_rules",
             "vein_event_detail",

@@ -100,12 +100,13 @@ priv fn refresh(b: Browser, window: u64) needs { Host } fails { std.Malformed } 
         let shown: str = if url == BLANK { "" } else { url }
         Cocoa.set_text(chrome.address, ns_string(shown)?)
     }
+    show_shield(chrome, host_of(url), b.sites)?
     let insecure = !b.windows[window].tabs[active].own_page && scheme_of(url) == "http" && !is_loopback(host_of(url))
     show_security(chrome, if insecure { "Not secure" } else { "" })?
 }
 
 priv fn load(mut b: Browser, at: Place, url: str) needs { Host } fails { std.Malformed } {
-    let short = b.windows[at.window].tabs[at.tab].tried != ""
+    let short = b.windows[at.window].tabs[at.tab].tried != "" && b.windows[at.window].tabs[at.tab].asked_plain
     let .Some(request) = request_for(url, if short { SHORT_TIMEOUT } else { TIMEOUT })? else { return }
     b.windows[at.window].tabs[at.tab].url = url.clone()
     let _ = Cocoa.load_request(b.windows[at.window].tabs[at.tab].view, request)
@@ -174,6 +175,7 @@ priv fn toggle_blocking(mut b: Browser) needs { Host } fails { std.sys.IoError, 
             let state: str = if is_off(b.sites, host) { "off" } else { "on" }
             std.sys.Stdio.eprintln("vein: blocking is now ${state} for ${host}")
             let _ = Cocoa.reload(b.windows[at.window].tabs[at.tab].view)
+            refresh(b, at.window)?
         }
     }
 }

@@ -11,18 +11,18 @@
 6. Tabs.
 7. The standard Edit, View and Window menus.
 8. HTTPS first, with a warning before plain HTTP.
+9. A switch in the window that turns blocking off for one site.
 
 ## Next
 
 A browser for daily use, in this order:
 
-1. The per-site blocking switch in the window.
-2. History, bookmarks, downloads, find in page, zoom, private window.
-3. Command palette.
-4. Vertical tab sidebar, and sleeping inactive tabs.
-5. Reader mode.
-6. Start page and theme.
-7. AI sidebar.
+1. History, bookmarks, downloads, find in page, zoom, private window.
+2. Command palette.
+3. Vertical tab sidebar, and sleeping inactive tabs.
+4. Reader mode.
+5. Start page and theme.
+6. AI sidebar.
 
 ## Later
 

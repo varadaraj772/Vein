@@ -53,6 +53,7 @@ priv extern service Events {
     fn target() -> Obj = "vein_target";
     fn new_address_field() -> Obj = "vein_new_address_field";
     fn menu_text() -> Option<str> = "vein_menu_text";
+    fn click(window: Obj, hint: std.ffi.CStr) -> bool = "vein_click";
     fn perform(window: Obj, action: std.ffi.CStr) -> bool = "vein_perform";
     fn press(key: std.ffi.CStr, modifiers: u64) -> bool = "vein_press";
     fn new_list(row_height: f64) -> Obj = "vein_new_list";

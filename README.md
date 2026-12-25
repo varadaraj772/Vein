@@ -58,7 +58,7 @@ the compiled list.
 
 ### Turning blocking off for a site
 
-If a page is broken, press **Cmd-Shift-B** (or use the application menu). Blocking is switched off
+If a page is broken, click the shield beside the address or press **Cmd-Shift-B**. Blocking is switched off
 for that site and its subdomains, and the page reloads. Press it again to switch blocking back on.
 Each change recompiles the rules, which pauses Vein for a couple of seconds.
 

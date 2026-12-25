@@ -119,25 +119,28 @@ check_top_level() {
     refuse index.html doc
 }
 
-# The off switch, through its keyboard shortcut: off, remembered, then on again.
+# The off switch: off with its button, remembered, then on again with its shortcut.
 arrivals_by_load() { # RUN LOAD PATH
     awk -v page="/index.html?run=$1 " -v want="/$3?run=$1 " -v load="$2" \
         'index($0, page) { n++ } n == load && index($0, want) { found = 1 } END { exit !found }' "$work/log"
 }
 switch_steps='wait
-key cmd+shift+b
+click turn
 wait
 report'
 check_switch() {
     visit switch-off switch 0 --filters "$work/block.filters" --script "$switch_steps"
-    grep -q 'blocking is now off for 127.0.0.1' "$work/switch-off.txt" || fail "switch-off: the shortcut did nothing"
+    grep -q 'blocking is now off for 127.0.0.1' "$work/switch-off.txt" || fail "switch-off: the button did nothing"
     if arrivals_by_load switch-off 1 blocked/img; then fail "switch-off: blocked before the switch"; fi
     arrivals_by_load switch-off 2 blocked/img || fail "switch-off: still blocked after the switch"
     [ "$(cat "$work/switch/sites-off.txt")" = "127.0.0.1" ] || fail "switch-off: not saved"
     visit remembered switch 0 --filters "$work/block.filters"
     every expect blocked remembered
     expect x-300x600.png remembered
-    visit switch-on switch 0 --filters "$work/block.filters" --script "$switch_steps"
+    visit switch-on switch 0 --filters "$work/block.filters" --script "wait
+key cmd+shift+b
+wait
+report"
     arrivals_by_load switch-on 1 blocked/img || fail "switch-on: blocked while still off"
     if arrivals_by_load switch-on 2 blocked/img; then fail "switch-on: not blocked after the switch"; fi
     [ -z "$(cat "$work/switch/sites-off.txt")" ] || fail "switch-on: not saved"
