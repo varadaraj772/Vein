@@ -59,6 +59,7 @@ priv extern service Events {
     fn answer(token: u64, answer: i64) = "vein_answer";
     fn target() -> Obj = "vein_target";
     fn new_address_field() -> Obj = "vein_new_address_field";
+    fn test_login(name: std.ffi.CStr, password: std.ffi.CStr) = "vein_test_login";
     fn menu_text() -> Option<str> = "vein_menu_text";
     fn click(window: Obj, hint: std.ffi.CStr) -> bool = "vein_click";
     fn perform(window: Obj, action: std.ffi.CStr) -> bool = "vein_perform";

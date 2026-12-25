@@ -17,6 +17,8 @@ priv enum Event {
     PageFinished { view: Obj },
     PageFailed { view: Obj, code: i64, message: str, url: str },
     PageCrashed { view: Obj },
+    /// A server wants a name and password; must be answered.
+    LoginAsked { view: Obj, login: LoginRequest },
     ViewOpened { view: Obj, opener: Obj },
     ViewClosed { view: Obj },
     RowClicked { list: Obj, row: u64 },
@@ -42,6 +44,9 @@ priv struct Request {
     /// Vein is writing this page itself.
     own: bool,
 }
+
+/// `server` is its address; `failures` counts what it has refused.
+priv struct LoginRequest { token: u64, server: str, failures: i64 }
 
 priv const CANCEL: i64 = 0
 priv const ALLOW: i64 = 1
@@ -98,6 +103,7 @@ priv fn read_event() -> Event needs { Events } {
         19 => .TabIdle { view: source }
         20 => .RowMoved { list: source, row: number.to_u64(), to: Events.token() }
         21 => .ScriptResult { view: source, label: number, text }
+        22 => .LoginAsked { view: source, login: LoginRequest { token: Events.token(), server: text, failures: number } }
         _ => .Unknown
     }
 }

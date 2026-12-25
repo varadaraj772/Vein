@@ -9,9 +9,15 @@ Use **Report a vulnerability** on the repository's Security tab, not a public is
 
 ## What Vein does
 
-- **Certificates.** WebKit's checks stand. Vein has no code that answers an authentication challenge,
-  so nothing can override them. A page with a refused certificate has no "continue" button.
-- **HTTPS first.** Plain HTTP needs your word, once per site and window. This Mac is exempt.
+- **Certificates.** WebKit's checks stand: Vein passes every certificate challenge straight back to it.
+  A page with a refused certificate has no "continue" button.
+- **HTTPS first.** Plain HTTP needs your word, once per site and window. This Mac is exempt. If you typed
+  `http://` yourself and the site's certificate fails, the warning says so before it offers plain HTTP. If
+  you did not, it is not offered.
+- **Passwords.** When a server asks for a name and password, the prompt names the server, and only the
+  server of the page itself may ask. What you enter goes from the prompt to WebKit, which keeps it in
+  memory until you quit. Vein never writes it to disk, the keychain or a log. A password inside an address
+  is removed before the address is shown or remembered.
 - **Blocking fails closed.** If the block rules cannot be loaded, no page is loaded.
 - **Private windows** keep cookies and caches in memory and write no history and no site choices.
   WebKit compiles block rules only into a file, so switching blocking off for a site in a private

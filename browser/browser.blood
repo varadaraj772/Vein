@@ -28,6 +28,8 @@ priv struct Tab {
     asked_plain: bool = false,
     /// The HTTP address that Vein's warning page is about.
     warned: str = "",
+    /// A server waiting for the user to sign in, until the tab is in front.
+    login: Option<Login> = .None,
 }
 
 priv struct Window {
@@ -146,7 +148,7 @@ priv fn refresh(b: Browser, window: u64) needs { Host } fails { std.Malformed } 
 priv fn load(mut b: Browser, at: Place, url: str) needs { Host } fails { std.Malformed } {
     let short = b.windows[at.window].tabs[at.tab].tried != "" && b.windows[at.window].tabs[at.tab].asked_plain
     let .Some(request) = request_for(url, if short { SHORT_TIMEOUT } else { TIMEOUT })? else { return }
-    b.windows[at.window].tabs[at.tab].url = url.clone()
+    b.windows[at.window].tabs[at.tab].url = address.without_login(url)
     let _ = Cocoa.load_request(b.windows[at.window].tabs[at.tab].view, request)
 }
 
@@ -170,10 +172,10 @@ priv fn try_https(mut b: Browser, at: Place, plain: str, secure: str, asked_plai
     load(mut b, at, secure)?
 }
 
-priv fn warn_of_http(mut b: Browser, at: Place, url: str) needs { Host } fails { std.Malformed } {
+priv fn warn_of_http(mut b: Browser, at: Place, url: str, reason: pages.HttpReason) needs { Host } fails { std.Malformed } {
     b.windows[at.window].tabs[at.tab].tried = ""
     b.windows[at.window].tabs[at.tab].warned = url.clone()
-    write_page(mut b, at, url, pages.http_warning(url))?
+    write_page(mut b, at, url, pages.http_warning(url, reason))?
 }
 
 /// The user pressed the button on the warning page.
@@ -189,7 +191,7 @@ priv fn load_failed(mut b: Browser, at: Place, url: str, code: i64, message: str
     let may_offer = b.windows[at.window].tabs[at.tab].asked_plain || !pages.is_certificate_error(code)
     if tried != "" && address.host_of(url) == tried && may_offer {
         let plain = b.windows[at.window].tabs[at.tab].plain.clone()
-        return warn_of_http(mut b, at, plain)?
+        return warn_of_http(mut b, at, plain, if pages.is_certificate_error(code) { .BadCertificate } else { .NoHttps })?
     }
     write_page(mut b, at, url, pages.error_page(url, code, message))?
 }
@@ -382,7 +384,7 @@ priv fn decide(mut b: Browser, at: Place, request: Request) -> i64 needs { Host 
             CANCEL
         }
         .Warn => {
-            warn_of_http(mut b, at, request.url)?
+            warn_of_http(mut b, at, request.url, .NoHttps)?
             CANCEL
         }
     }
@@ -390,7 +392,7 @@ priv fn decide(mut b: Browser, at: Place, request: Request) -> i64 needs { Host 
 
 priv fn page_changed(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
     let shown = view_url(b.windows[at.window].tabs[at.tab].view)
-    if shown != "" { b.windows[at.window].tabs[at.tab].url = shown }
+    if shown != "" { b.windows[at.window].tabs[at.tab].url = address.without_login(shown) }
     b.windows[at.window].tabs[at.tab].title = view_title(b.windows[at.window].tabs[at.tab].view)
     if is_active(b, at) { refresh(b, at.window)? } else { show_tabs(b, at.window)? }
 }
@@ -473,6 +475,12 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
         }
         .PageFailed { view, code, message, url } => {
             if find_tab(b, view) is .Some(at) { load_failed(mut b, at, url, code, message)? }
+        }
+        .LoginAsked { view, login } => {
+            match find_tab(b, view) {
+                .Some(at) => login_asked(mut b, at, login)?
+                .None => Events.answer_text(login.token, c"")
+            }
         }
         .PageCrashed { view } => {
             if find_tab(b, view) is .Some(at) { page_crashed(mut b, at)? }

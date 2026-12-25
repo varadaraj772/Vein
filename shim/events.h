@@ -23,6 +23,7 @@ enum {
     VeinTabIdle,           // source: view, which is not busy
     VeinRowMoved,          // source: list; number: row; token: the row it should become
     VeinScriptResult,      // source: view; number: what vein_run_script was given; text: the result
+    VeinLoginAsked,        // source: view; number: refusals so far; text: server; token: the prompt's words
 };
 
 // VeinNavigate flags.
@@ -47,3 +48,6 @@ void vein_forget(const void *source);
 uint64_t vein_ask(void (^answer)(int64_t));
 // The same for an answer that is text, given with vein_answer_text.
 uint64_t vein_ask_text(void (^answer)(NSString *));
+
+// What hidden test runs answer the next password prompt with; nil otherwise.
+NSURLCredential *vein_take_test_login(void);

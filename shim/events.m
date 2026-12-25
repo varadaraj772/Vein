@@ -3,7 +3,7 @@
 // a plain event in a queue, and Blood takes them out one at a time. It decides nothing: where
 // WebKit asks a question, the event carries a token and Blood answers it with vein_answer.
 //
-// There is deliberately no authentication-challenge method, so WebKit's certificate checks stand.
+// Certificate checks are WebKit's: login.m, the only file that sees them, passes them straight back.
 // All functions must run on the main thread.
 #import "events.h"
 

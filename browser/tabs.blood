@@ -43,6 +43,7 @@ priv fn select_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malform
     // Also ends any typing in the address field, so it shows the new tab's address.
     let _ = Cocoa.make_first_responder(b.windows[at.window].chrome.window, view)
     refresh(b, at.window)?
+    show_login(mut b, at)?
 }
 
 priv fn new_tab_record(mut b: Browser, view: Obj, url: str) -> Tab needs { Host } {
@@ -88,6 +89,7 @@ priv fn open_beside(mut b: Browser, from: Place, url: str, front: bool) needs { 
 /// Closes a tab; closing the last one closes its window.
 priv fn close_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
     if b.windows[at.window].tabs.len() == 1 { return Cocoa.close(b.windows[at.window].chrome.window) }
+    forget_login(mut b, at)
     let tab = b.windows[at.window].tabs.remove(at.tab) ?? { return }
     remember_closed(mut b, at.window, tab)
     if !is_asleep(tab) { Events.close_view(tab.view) }
@@ -160,6 +162,7 @@ priv fn open_window(mut b: Browser, private: bool, url: str) needs { Host } fail
 priv fn window_closed(mut b: Browser, window: u64) needs { Host } {
     let gone = b.windows.remove(window) ?? { return }
     for tab in gone.tabs {
+        if tab.login is .Some(login) { Events.answer_text(login.token, c"") }
         if !is_asleep(tab) { Events.close_view(tab.view) }
         if tab.history is .Some(state) { Runtime.release(state) }
     }

@@ -20,8 +20,8 @@ pub fn cell(text: str) -> str {
     out
 }
 
-/// Whether an address can be kept in a file of one line per page.
-pub fn can_keep(url: str) -> bool { url != "" && url.len() <= ADDRESS_LIMIT && cell_safe(url) }
+/// Whether an address can be kept in a file of one line per page. One with a password cannot.
+pub fn can_keep(url: str) -> bool { url != "" && url.len() <= ADDRESS_LIMIT && cell_safe(url) && !address.has_login(url) }
 
 priv fn cell_safe(text: str) -> bool {
     for i in 0..text.len() {

@@ -101,3 +101,18 @@ void vein_snapshot(void *window_handle, void *view_handle, const char *path)
         [png writeToFile:@(path) atomically:YES];
     }
 }
+
+static NSURLCredential *test_login;
+
+void vein_test_login(const char *name, const char *password)
+{
+    test_login = [NSURLCredential credentialWithUser:@(name) password:@(password)
+                                         persistence:NSURLCredentialPersistenceForSession];
+}
+
+NSURLCredential *vein_take_test_login(void)
+{
+    NSURLCredential *taken = test_login;
+    test_login = nil;
+    return taken;
+}

@@ -1,0 +1,25 @@
+namespace address;
+
+test "only the server of the page may ask for a password" {
+    assert may_ask_login("https://a.test:443", "https://a.test/x") && may_ask_login("http://a.test:8080", "http://a.test:8080/")
+    assert !may_ask_login("https://b.test:443", "https://a.test/") && !may_ask_login("https://a.test:444", "https://a.test/")
+    assert !may_ask_login("http://a.test:80", "https://a.test/") && !may_ask_login("", "") && !may_ask_login("https://a.test", "about:blank")
+}
+
+test "the prompt warns before a password goes out in the clear" {
+    assert login_words("http://a.test:80", 0).contains("not secure") && !login_words("https://a.test:443", 0).contains("not secure")
+    assert login_words("https://a.test:443", 1).contains("not accepted")
+}
+
+test "a password in an address is taken out" {
+    assert without_login("https://me:secret@a.test/x@y?z") == "https://a.test/x@y?z"
+    assert without_login("https://a.test/x@y") == "https://a.test/x@y"
+}
+
+test "no address keeps its password" {
+    verify.property(.{ name: "login", trials: 3000 }) { mut t =>
+        let url = any_address(mut t)
+        url.push(if t.bool() { "https://me:secret@b.test/" } else { "x" })
+        !has_login(without_login(url))
+    }
+}

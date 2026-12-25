@@ -13,3 +13,10 @@ test "a certificate error offers no way past it" {
     }
     assert !is_certificate_error(-1200) && !is_certificate_error(-1207)
 }
+
+test "the plain HTTP warning says when a certificate failed" {
+    let failed = http_warning("http://a.test/", .BadCertificate)
+    assert failed.contains("The certificate for a.test failed") && failed.contains("Ignore the failed certificate")
+    let missing = http_warning("http://a.test/", .NoHttps)
+    assert !missing.contains("certificate") && missing.contains("could not reach this site over HTTPS")
+}

@@ -1,11 +1,26 @@
 #!/usr/bin/env python3
-"""The local site browser_test.sh visits. Prints its port, then one line per request."""
-import http.server, urllib.parse
+"""The local site browser_test.sh visits. Prints its port, a second port, then one line per request.
+
+The second port speaks HTTP and HTTPS, with the certificate and key in the file named on the command
+line. Requests that reach it over HTTPS are printed with a leading "TLS".
+"""
+import base64, http.server, socket, ssl, sys, threading, urllib.parse
+
+LOGIN = "Basic " + base64.b64encode(b"me:hunter2").decode()
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        print(self.command, self.path, flush=True)
+        secure = isinstance(self.connection, ssl.SSLSocket)
+        print(*(["TLS"] if secure else []), self.command, self.path, flush=True)
+        if self.path.startswith("/members"):
+            if self.headers.get("Authorization") != LOGIN:
+                self.send_response(401)
+                self.send_header("WWW-Authenticate", 'Basic realm="Your bank"')
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                return self.wfile.write(b"<title>not allowed</title>")
+            print("SIGNED IN", self.path, flush=True)
         if self.path.startswith("/sends-to-http?"):
             self.send_response(302)
             self.send_header("Location", urllib.parse.unquote(self.path.split("?", 1)[1]))
@@ -24,6 +39,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             body = ("<!DOCTYPE html><title>On veins</title><nav><p>" + "Menu words that are long enough to count. " * 9
                     + f"</p></nav><article><h1>On veins</h1><p>{text}<a href='/next'>More</a></p>"
                     + f"<script>document.title += '!'</script><p>{text}&lt;b&gt;</p></article>")
+        if name == "embeds":
+            body += f'<img src="http://localhost:{server.server_port}/members-picture">'
         if name == "form":
             body += '<textarea id="note"></textarea>'
         if name == "popup":
@@ -37,6 +54,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class BothHandler(Handler):
+    def setup(self):
+        # A TLS connection starts with byte 0x16.
+        if self.request.recv(1, socket.MSG_PEEK) == b"\x16":
+            self.request = tls.wrap_socket(self.request, server_side=True)
+        super().setup()
+
+
+class BothServer(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, address):
+        pass  # A refused certificate ends the connection.
+
+
+tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+tls.load_cert_chain(sys.argv[1])
+both = BothServer(("127.0.0.1", 0), BothHandler)
+threading.Thread(target=both.serve_forever, daemon=True).start()
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-print(server.server_port, flush=True)
+print(server.server_port, both.server_port, sep="\n", flush=True)
 server.serve_forever()

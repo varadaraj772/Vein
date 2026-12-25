@@ -1,7 +1,7 @@
 /// Vein: starting up, and the loop that runs until the last window closes.
 ///
 /// Ads and trackers are blocked before the first page loads. Certificate checks are WebKit's
-/// defaults: nothing in Vein answers an authentication challenge.
+/// defaults: Vein passes every certificate challenge straight back (`shim/login.m`).
 namespace vein;
 
 priv const REGULAR_APP: i64 = 0

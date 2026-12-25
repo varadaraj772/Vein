@@ -23,7 +23,8 @@ of its own.
   [EasyList and EasyPrivacy](filterlists/README.md) by The EasyList authors.
 - Blocking can be switched off for one site, and Vein remembers it.
 - If the block rules cannot be loaded, Vein loads nothing and says why.
-- Certificate checks are WebKit's defaults. Vein has no code that can override them.
+- Certificate checks are WebKit's defaults, and nothing in Vein can override them.
+- Sites that use the browser's own password prompt work. Vein does not save passwords.
 - HTTPS first. An `http://` address is tried over HTTPS; if that fails, a warning comes before plain
   HTTP, once per site and window. Only this Mac (`localhost`) is exempt. The app bundle allows
   plain HTTP for web views only, in `Info.plist`.

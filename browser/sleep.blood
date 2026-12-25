@@ -61,6 +61,7 @@ priv fn check_sleep(mut b: Browser) needs { Host } fails { std.Malformed } {
 }
 
 priv fn sleep_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    forget_login(mut b, at)
     let view = b.windows[at.window].tabs[at.tab].view
     let history = kept_history(view)
     let zoom = Cocoa.zoom(view)

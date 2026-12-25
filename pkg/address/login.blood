@@ -1,0 +1,28 @@
+/// The password prompt that servers can ask a browser for.
+namespace address;
+
+/// Whether `server`, written as an address, may ask for a password in a tab at `page`. A picture or
+/// frame from another server may not: the prompt would seem to come from the page.
+pub fn may_ask_login(server: str, page: str) -> bool {
+    let .Some(asking) = parse_url(server) else { return false }
+    let .Some(shown) = parse_url(page) else { return false }
+    let web = asking.scheme == "https" || asking.scheme == "http"
+    web && asking.scheme == shown.scheme && asking.host == shown.host && port_of(asking) == port_of(shown)
+}
+
+priv fn port_of(url: std.url.Url) -> u64 {
+    match url.port {
+        .Some(port) => port.to_u64()
+        .None => if url.scheme == "https" { 443 } else { 80 }
+    }
+}
+
+/// What the prompt says: a title, then a line of detail. The server's own words are left out, since
+/// it could write anything there.
+pub fn login_words(server: str, failures: i64) -> str {
+    let host = host_of(server)
+    let again: str = if failures > 0 { "The name or password was not accepted. " } else { "" }
+    let plain = scheme_of(server) != "https" && !is_loopback(host)
+    let risk: str = if plain { "This connection is not secure: anyone on the network can read what you enter." } else { "Vein does not save your password. It is forgotten when you quit." }
+    "Sign in to ${host}\n${again}${risk}"
+}

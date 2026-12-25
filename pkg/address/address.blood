@@ -85,6 +85,25 @@ pub fn scheme_of(url: str) -> str {
     parsed.scheme.clone()
 }
 
+/// `url` without the name and password it may carry. A URL that cannot be read is left as it is.
+pub fn without_login(url: str) -> str {
+    let .Some(parsed) = parse_url(url) else { return url.clone() }
+    if !has_login(url) { return url.clone() }
+    let start = (url.find("//") ?? { return "" }) + 2
+    let end = start
+    loop {
+        if end >= url.len() || url.byte(end) == '/' || url.byte(end) == '?' || url.byte(end) == '#' || url.byte(end) == '\\' { break }
+        end += 1
+    }
+    let at = std.text.rfind(url[start..end], "@") ?? { return parsed.scheme.clone() }
+    "${url[0..start]}${url[start + at + 1..url.len()]}"
+}
+
+pub fn has_login(url: str) -> bool {
+    let .Some(parsed) = parse_url(url) else { return false }
+    parsed.userinfo != ""
+}
+
 /// Schemes the web view itself can show.
 pub fn is_page_scheme(scheme: str) -> bool {
     scheme == "https" || scheme == "http" || scheme == "about" || scheme == "data" || scheme == "blob"

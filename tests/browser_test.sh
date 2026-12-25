@@ -14,10 +14,14 @@ fail() { echo "FAIL: $*" | tee -a "$work/failures"; }
 
 # VEIN names a binary that is already built.
 if [ -n "${VEIN:-}" ]; then cp "$VEIN" "$work/vein"; else "$BLOOD" build vein.main -o "$work/vein" >/dev/null; fi
-python3 -I -u tests/server.py >"$work/log" 2>"$work/server-errors" &
+# A certificate nobody vouches for.
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 -keyout "$work/key.pem" \
+    -out "$work/cert.pem" 2>/dev/null
+cat "$work/key.pem" >>"$work/cert.pem"
+python3 -I -u tests/server.py "$work/cert.pem" >"$work/log" 2>"$work/server-errors" &
 server=$!
 tries=0
-until port=$(sed -n 1p "$work/log") && [ -n "$port" ]; do
+until port=$(sed -n 1p "$work/log") && both=$(sed -n 2p "$work/log") && [ -n "$both" ]; do
     tries=$((tries + 1))
     [ "$tries" -lt 100 ] || { echo "server did not start"; exit 1; }
     sleep 0.1
@@ -206,6 +210,80 @@ report"
 
 # rows NAME N: the Nth report's panel rows on one line, the selected one starred.
 rows() { awk -v n="$2" '/^loading:/ { r++ } r == n && sub(/^row:/, "") { printf "%s%s", s, $0; s = "," }' "$work/$1.txt"; }
+
+check_certificates() {
+    other="[::ffff:7f00:1]:$both"
+    # Typed as http: offered, but only after saying that the certificate failed.
+    drive certificate "go http://$other/bank
+wait
+js document.body.innerText.includes('certificate') + ' ' + document.querySelector('.button').innerText
+report
+js document.querySelector('a').click()
+wait
+report"
+    same "says the certificate failed" "$(line certificate 1 'title: ')" "This site's certificate failed"
+    same "and on the button" "$(line certificate 1 'js: ')" "true Ignore the failed certificate and use plain HTTP"
+    same "plain http after choosing it" "$(line certificate 2 'title: ')" bank
+    # Typed by name, or as https: no way past it, and nothing goes out over HTTP.
+    drive no-way-past "go $other/vault
+wait
+report
+js document.querySelectorAll('a').length
+go https://$other/vault
+wait
+report
+key cmd+r
+wait
+report
+go http://$other/vault
+wait
+report"
+    for n in 1 2 3; do same "refused" "$(line no-way-past $n 'title: ')" "This connection is not secure"; done
+    same "without a button" "$(line no-way-past 1 'js: ')" 0
+    if grep -qE '^(TLS )?GET /vault' "$work/log"; then fail "a request was sent despite the certificate"; fi
+    if grep -q '^TLS' "$work/log"; then fail "a request was sent over a refused certificate"; fi
+}
+
+check_login() {
+    drive login "go $site/members
+wait
+report
+login me wrong
+key cmd+r
+wait
+report
+login me hunter2
+key cmd+r
+wait
+report
+go $site/members-too
+wait
+report
+key cmd+shift+n
+wait
+go $site/members-hidden
+wait
+report"
+    same "nothing entered" "$(line login 1 'title: ')" "not allowed"
+    same "wrong password" "$(line login 2 'title: ')" "not allowed"
+    same "signed in" "$(line login 3 'title: ')" members
+    same "still signed in" "$(line login 4 'title: ')" members-too
+    same "not in a private window" "$(line login 5 'title: ')" "not allowed"
+    # A picture from another server gets no prompt, so it cannot take the login waiting here.
+    drive login-picture "login me hunter2
+go $site/embeds
+wait
+report"
+    if grep -q '^SIGNED IN /members-picture' "$work/log"; then fail "a picture from elsewhere asked for a password"; fi
+    # A password in an address is used but kept nowhere.
+    drive login-address "go http://me:hunter2@127.0.0.1:$port/members-address
+wait
+key cmd+d
+report"
+    same "address without the password" "$(line login-address 1 'address: ')" "$site/members-address"
+    if grep -rq hunter2 "$work"/login*.txt "$work"/data-login*; then fail "a password was written down"; fi
+    if security find-internet-password -s 127.0.0.1 -a me >/dev/null 2>&1; then fail "a password reached the keychain"; fi
+}
 
 check_history() {
     drive history "go $site/two
@@ -462,7 +540,7 @@ report"
     same "no article" "$(line reader 3 'title: ')" two
 }
 
-all="reader navigation tabs popups menus https history bookmarks private find_and_zoom downloads palette sidebar sleep"
+all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette sidebar sleep"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

@@ -53,10 +53,24 @@ pub fn crash_page() -> str {
 /// Where the button on the warning page leads. No site can use it; see `decide`.
 pub const PROCEED: str = "vein:proceed"
 
-pub fn http_warning(url: str) -> str {
-    let host = escape_html(address.host_of(url))
-    page_html("This site is not secure", "<h1>${host} is not secure</h1><p>Vein could not reach this site over HTTPS. Over plain HTTP, anyone on the network between you and the site can read what you send and change what you see. Do not enter passwords or personal details.</p><a class=\"button\" href=\"${PROCEED}\">Continue over plain HTTP</a>")
+/// Why a site is offered over plain HTTP.
+@derive(Copy, Eq)
+pub enum HttpReason {
+    /// It has no working HTTPS.
+    NoHttps,
+    /// It has, but its certificate was refused: this may not be the real site.
+    BadCertificate,
 }
+
+pub fn http_warning(url: str, reason: HttpReason) -> str {
+    let host = escape_html(address.host_of(url))
+    match reason {
+        .NoHttps => page_html("This site is not secure", "<h1>${host} is not secure</h1><p>Vein could not reach this site over HTTPS. ${HTTP_RISK}</p><a class=\"button\" href=\"${PROCEED}\">Continue over plain HTTP</a>")
+        .BadCertificate => page_html("This site's certificate failed", "<h1>The certificate for ${host} failed</h1><p>The site answered over HTTPS, but Vein could not confirm that it is really <b>${host}</b>. Someone may be pretending to be it. Vein sent nothing.</p><p>You asked for this address over plain HTTP, which checks nothing at all. ${HTTP_RISK} The safe choice is to leave.</p><a class=\"button\" href=\"${PROCEED}\">Ignore the failed certificate and use plain HTTP</a>")
+    }
+}
+
+priv const HTTP_RISK: str = "Over plain HTTP, anyone on the network between you and the site can read what you send and change what you see. Do not enter passwords or personal details."
 
 /// Whether a load failed because the site's certificate was refused (`NSURLError` -1206 to -1201).
 /// -1200 is no HTTPS at all, like a server that does not answer.

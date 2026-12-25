@@ -1,0 +1,31 @@
+/// The password prompt. Vein decides whether a server may ask; the shim shows the prompt and hands
+/// what was entered to WebKit, which keeps it in memory until Vein quits. No password comes here.
+namespace vein;
+
+/// A question from a server; it must be answered.
+@derive(Copy)
+priv struct Login { token: u64, failures: i64 }
+
+priv fn login_asked(mut b: Browser, at: Place, asked: LoginRequest) needs { Host } fails { std.Malformed } {
+    forget_login(mut b, at)
+    if !address.may_ask_login(asked.server, view_url(b.windows[at.window].tabs[at.tab].view)) {
+        // The page goes on without it.
+        return Events.answer_text(asked.token, c"")
+    }
+    b.windows[at.window].tabs[at.tab].login = .Some(Login { token: asked.token, failures: asked.failures })
+    if is_active(b, at) { show_login(mut b, at)? }
+}
+
+/// Shows the prompt a tab has been waiting to show.
+priv fn show_login(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let .Some(login) = b.windows[at.window].tabs[at.tab].login else { return }
+    b.windows[at.window].tabs[at.tab].login = .None
+    let server = view_url(b.windows[at.window].tabs[at.tab].view)
+    Events.answer_text(login.token, c_name(address.login_words(server, login.failures))?)
+}
+
+/// The tab is going away or has a newer question.
+priv fn forget_login(mut b: Browser, at: Place) needs { Events } {
+    if b.windows[at.window].tabs[at.tab].login is .Some(login) { Events.answer_text(login.token, c"") }
+    b.windows[at.window].tabs[at.tab].login = .None
+}

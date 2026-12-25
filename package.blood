@@ -167,13 +167,14 @@ Package {
             "vein_set_rows",
             "vein_snapshot",
             "vein_target",
+            "vein_test_login",
             "vein_watch_view",
             "vein_write_page",
             "windowBackgroundColor",
             "windowNumber",
         ],
         macos: Link {
-            c_sources: ["shim/rules.m", "shim/events.m", "shim/pages.m", "shim/list.m", "shim/downloads.m", "shim/testing.m"]
+            c_sources: ["shim/rules.m", "shim/events.m", "shim/pages.m", "shim/list.m", "shim/downloads.m", "shim/login.m", "shim/testing.m"]
             c_flags: ["-fobjc-arc"]
             frameworks: ["AppKit", "WebKit"]
         }
