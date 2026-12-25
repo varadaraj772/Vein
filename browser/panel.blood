@@ -165,10 +165,16 @@ priv fn panel_hint(mode: PanelMode) -> str {
     }
 }
 
+priv fn list_row(row: Row) -> str {
+    let title = records.cell(row.title)
+    let detail = records.cell(row.detail)
+    "${title}\t${detail}\n"
+}
+
 priv fn show_rows(b: Browser, window: u64) needs { Host } fails { std.Malformed } {
     let text: str = ""
     for row in b.windows[window].panel.rows {
-        text.push(list_row(row.title, row.detail, ""))
+        text.push(list_row(row))
     }
     Events.set_rows(b.windows[window].chrome.panel_list, c_name(text)?, b.windows[window].panel.selected.to_i64())
 }

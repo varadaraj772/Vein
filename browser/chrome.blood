@@ -6,7 +6,6 @@ priv const HEIGHT: f64 = 800.0
 /// As tall as the title bar of a window with a compact toolbar, so macOS centers its own three buttons in it.
 priv const TOOLBAR: f64 = 40.0
 priv const SIDEBAR: f64 = 220.0
-priv const TAB_ROW: f64 = 32.0
 /// Where Back starts, right of the close, minimize and zoom buttons.
 priv const BUTTONS_LEFT: f64 = 86.0
 priv const BUTTON: f64 = 30.0
@@ -45,8 +44,7 @@ priv struct Chrome {
     star: Obj,
     downloads: Obj,
     progress: Obj,
-    /// The tab list and the button below it.
-    sidebar: Obj,
+    /// The tabs and the New Tab button after them; see `shim/tabs.m`.
     tabs: Obj,
     /// Holds the active tab's web view.
     page: Obj,
@@ -104,6 +102,15 @@ priv fn button(icon: str, title: str, command: Command) -> Obj needs { Host } fa
     view
 }
 
+/// The same with its title beside the icon.
+priv fn labelled_button(icon: str, title: str, command: Command) -> Obj needs { Host } fails { std.Malformed } {
+    let view = Cocoa.labelled_button(Cocoa.button_class(), ns_string(title)?, symbol(icon, title)?, Events.target(), Runtime.sel(c"command:"))
+    Cocoa.set_bordered(view, false)
+    Cocoa.set_tag(view, tag_of(command).to_i64())
+    Cocoa.set_tool_tip(view, ns_string(title)?)
+    view
+}
+
 /// A rounded box to lay over the page.
 priv fn floating_box(width: f64, height: f64) -> Obj needs { Cocoa } {
     let view = fill(Cocoa.window_background(Cocoa.color_class()))
@@ -147,12 +154,8 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
 
     let page = Cocoa.new(Cocoa.view_class())
     place(root, page, Rect { x: SIDEBAR, y: 0.0, width: WIDTH - SIDEBAR, height: HEIGHT - TOOLBAR }, FREE_WIDTH | FREE_HEIGHT)
-    let tabs = Events.new_list(TAB_ROW)
-    let sidebar = Cocoa.new(Cocoa.view_class())
-    place(root, sidebar, Rect { x: 0.0, y: 0.0, width: SIDEBAR, height: HEIGHT - TOOLBAR }, FREE_RIGHT | FREE_HEIGHT)
-    place(sidebar, tabs, Rect { x: 0.0, y: 40.0, width: SIDEBAR, height: HEIGHT - TOOLBAR - 40.0 }, FREE_WIDTH | FREE_HEIGHT)
-    let add = button("plus", "New tab", .NewTab)?
-    place(sidebar, add, Rect { x: 8.0, y: 5.0, width: BUTTON, height: BUTTON }, FREE_RIGHT)
+    let tabs = Events.new_tabs(labelled_button("plus", "New Tab", .NewTab)?)
+    place(root, tabs, Rect { x: 0.0, y: 0.0, width: SIDEBAR, height: HEIGHT - TOOLBAR }, FREE_RIGHT | FREE_HEIGHT)
     let toolbar = Cocoa.new(Cocoa.view_class())
     place(root, toolbar, Rect { x: 0.0, y: HEIGHT - TOOLBAR, width: WIDTH, height: TOOLBAR }, FREE_WIDTH | FREE_BELOW)
 
@@ -204,7 +207,7 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
 
     Cocoa.center(window)
     Chrome {
-        window, toolbar, address, security, back, forward, reload, shield, star, downloads, progress, sidebar, tabs, page,
+        window, toolbar, address, security, back, forward, reload, shield, star, downloads, progress, tabs, page,
         panel, panel_field, panel_list, find, find_field, find_note,
     }
 }
@@ -249,7 +252,7 @@ priv fn show_progress(chrome: Chrome, loading: bool, fraction: f64) needs { Coco
 priv fn show_sidebar(chrome: Chrome, on: bool) needs { Cocoa } {
     let root = Cocoa.bounds(Cocoa.content_view(chrome.window))
     let left: f64 = if on { SIDEBAR } else { 0.0 }
-    Cocoa.set_hidden(chrome.sidebar, !on)
+    Cocoa.set_hidden(chrome.tabs, !on)
     Cocoa.set_frame(chrome.page, Rect { x: left, y: 0.0, width: root.width - left, height: root.height - TOOLBAR })
 }
 

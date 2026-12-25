@@ -43,6 +43,7 @@ Package {
             "appearanceNamed:",
             "bounds",
             "buttonWithImage:target:action:",
+            "buttonWithTitle:image:target:action:",
             "canGoBack",
             "canGoForward",
             "center",
@@ -153,6 +154,7 @@ Package {
             "vein_color",
             "vein_compile_rules",
             "vein_download_fraction",
+            "vein_drag_tab",
             "vein_event_detail",
             "vein_event_detail_size",
             "vein_event_kind",
@@ -167,12 +169,14 @@ Package {
             "vein_menu_text",
             "vein_new_address_field",
             "vein_new_list",
+            "vein_new_tabs",
             "vein_next_event",
             "vein_perform",
             "vein_press",
             "vein_prune_rules",
             "vein_run_script",
             "vein_set_rows",
+            "vein_set_tabs",
             "vein_snapshot",
             "vein_target",
             "vein_test_login",
@@ -182,7 +186,7 @@ Package {
             "windowNumber",
         ],
         macos: Link {
-            c_sources: ["shim/rules.m", "shim/events.m", "shim/pages.m", "shim/list.m", "shim/downloads.m", "shim/login.m", "shim/theme.m", "shim/testing.m"]
+            c_sources: ["shim/rules.m", "shim/events.m", "shim/pages.m", "shim/list.m", "shim/downloads.m", "shim/login.m", "shim/tabs.m", "shim/theme.m", "shim/testing.m"]
             c_flags: ["-fobjc-arc"]
             frameworks: ["AppKit", "WebKit"]
         }

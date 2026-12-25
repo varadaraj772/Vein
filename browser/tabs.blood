@@ -9,12 +9,6 @@ priv struct Closed {
 
 priv const CLOSED_KEPT: u64 = 20
 
-priv fn list_row(title: str, detail: str, flags: str) -> str {
-    let shown = records.cell(title)
-    let note = records.cell(detail)
-    "${shown}\t${note}\t${flags}\n"
-}
-
 /// What a tab is called: its title, or its address until it has one.
 priv fn tab_name(tab: Tab) -> str {
     if tab.title != "" { return tab.title.clone() }
@@ -24,9 +18,11 @@ priv fn tab_name(tab: Tab) -> str {
 priv fn show_tabs(b: Browser, window: u64) needs { Host } fails { std.Malformed } {
     let rows: str = ""
     for tab in b.windows[window].tabs {
-        rows.push(list_row(tab_name(tab), "", if is_asleep(tab) { "xd" } else { "x" }))
+        let title = records.cell(tab_name(tab))
+        let flags: str = if is_asleep(tab) { "d" } else { "" }
+        rows.push("${tab.id}\t${flags}\t${title}\n")
     }
-    Events.set_rows(b.windows[window].chrome.tabs, c_name(rows)?, b.windows[window].active.to_i64())
+    Events.set_tabs(b.windows[window].chrome.tabs, c_name(rows)?, b.windows[window].active.to_i64())
 }
 
 /// Brings a tab to the front of its window.

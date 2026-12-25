@@ -2,8 +2,6 @@
 // 0.0.22 cannot implement here (see rules.m). Blood gives this list plain rows; it reports clicks.
 #import "events.h"
 
-static NSPasteboardType const row_type = @"io.github.varadaraj772.vein.row";
-
 @interface VeinRow : NSTableRowView
 @end
 @implementation VeinRow
@@ -44,7 +42,6 @@ static NSPasteboardType const row_type = @"io.github.varadaraj772.vein.row";
     [self.table addTableColumn:[[NSTableColumn alloc] initWithIdentifier:@"row"]];
     self.table.dataSource = self;
     self.table.delegate = self;
-    [self.table registerForDraggedTypes:@[ row_type ]];
     self.table.target = self;
     self.table.action = @selector(clicked:);
     self.documentView = self.table;
@@ -69,19 +66,16 @@ static NSTextField *label(CGFloat size, NSColor *color, NSRect frame, NSAutoresi
     return field;
 }
 
-// A row is: title, detail, flags. Flags: "x" has a close button, "d" is dimmed.
+// A row is a title and a detail.
 - (NSView *)tableView:(NSTableView *)table viewForTableColumn:(NSTableColumn *)column row:(NSInteger)row
 {
     NSArray<NSString *> *cells = self.rows[row];
-    NSString *flags = cells[2];
-    BOOL closable = [flags containsString:@"x"];
-    BOOL dimmed = [flags containsString:@"d"];
     CGFloat width = column.width, height = table.rowHeight;
     NSTableCellView *cell = [[NSTableCellView alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
 
     CGFloat detail_width = cells[1].length ? width * 0.45 : 0;
-    CGFloat right = closable ? 34 : 14;
-    NSTextField *title = label(13, dimmed ? NSColor.tertiaryLabelColor : NSColor.labelColor,
+    CGFloat right = 14;
+    NSTextField *title = label(13, NSColor.labelColor,
                                NSMakeRect(14, (height - 17) / 2, width - 14 - right - detail_width, 17),
                                NSViewWidthSizable);
     title.stringValue = cells[0];
@@ -95,60 +89,14 @@ static NSTextField *label(CGFloat size, NSColor *color, NSRect frame, NSAutoresi
         detail.alignment = NSTextAlignmentRight;
         [cell addSubview:detail];
     }
-    if (closable) {
-        NSButton *close = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"xmark" accessibilityDescription:@"Close"]
-                                             target:self action:@selector(close:)];
-        close.bordered = NO;
-        close.imageScaling = NSImageScaleProportionallyDown;
-        close.contentTintColor = NSColor.tertiaryLabelColor;
-        close.frame = NSMakeRect(width - 30, (height - 12) / 2, 12, 12);
-        close.autoresizingMask = NSViewMinXMargin;
-        [cell addSubview:close];
-    }
     cell.toolTip = cells[0];
     return cell;
-}
-
-// MARK: Dragging a row to another place in the same list
-
-- (id<NSPasteboardWriting>)tableView:(NSTableView *)table pasteboardWriterForRow:(NSInteger)row
-{
-    if (![self.rows[row][2] containsString:@"x"]) {
-        return nil;
-    }
-    NSPasteboardItem *item = [NSPasteboardItem new];
-    [item setString:@(row).stringValue forType:row_type];
-    return item;
-}
-
-- (NSDragOperation)tableView:(NSTableView *)table validateDrop:(id<NSDraggingInfo>)info proposedRow:(NSInteger)row
-       proposedDropOperation:(NSTableViewDropOperation)operation
-{
-    return info.draggingSource == table && operation == NSTableViewDropAbove ? NSDragOperationMove : NSDragOperationNone;
-}
-
-- (BOOL)tableView:(NSTableView *)table acceptDrop:(id<NSDraggingInfo>)info row:(NSInteger)row
-    dropOperation:(NSTableViewDropOperation)operation
-{
-    NSInteger from = [info.draggingPasteboard stringForType:row_type].integerValue;
-    // `row` is a gap between rows; the row itself leaves one when it moves down.
-    NSInteger to = row > from ? row - 1 : row;
-    vein_push(VeinRowMoved, (__bridge void *)self, from, to, nil, nil);
-    return YES;
 }
 
 - (void)clicked:(id)sender
 {
     if (self.table.clickedRow >= 0) {
         vein_push(VeinRowClicked, (__bridge void *)self, self.table.clickedRow, 0, nil, nil);
-    }
-}
-
-- (void)close:(NSButton *)sender
-{
-    NSInteger row = [self.table rowForView:sender];
-    if (row >= 0) {
-        vein_push(VeinRowClosed, (__bridge void *)self, row, 0, nil, nil);
     }
 }
 
@@ -168,7 +116,7 @@ void vein_set_rows(void *handle, const char *text, int64_t selected)
         NSMutableArray *rows = [NSMutableArray new];
         for (NSString *line in [source componentsSeparatedByString:@"\n"]) {
             NSArray *cells = [line componentsSeparatedByString:@"\t"];
-            if (cells.count == 3) {
+            if (cells.count == 2) {
                 [rows addObject:cells];
             }
         }

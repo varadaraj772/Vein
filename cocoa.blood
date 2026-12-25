@@ -67,6 +67,9 @@ priv extern service Events {
     fn press(key: std.ffi.CStr, modifiers: u64) -> bool = "vein_press";
     fn new_list(row_height: f64) -> Obj = "vein_new_list";
     fn set_rows(list: Obj, rows: std.ffi.CStr, selected: i64) = "vein_set_rows";
+    fn new_tabs(add: Obj) -> Obj = "vein_new_tabs";
+    fn set_tabs(tabs: Obj, rows: std.ffi.CStr, selected: i64) = "vein_set_tabs";
+    fn drag_tab(tabs: Obj, from: u64, to: u64) -> bool = "vein_drag_tab";
     fn snapshot(window: Obj, view: Obj, path: std.ffi.CStr) = "vein_snapshot";
     fn run_script(view: Obj, code: std.ffi.CStr, label: i64) = "vein_run_script";
     fn clear_website_data() = "vein_clear_website_data";
@@ -151,6 +154,8 @@ priv extern service Cocoa {
     @objc("setToolTip:") fn set_tool_tip(view: Obj, text: Obj)
     @objc("buttonWithImage:target:action:")
     fn image_button(cls: Class, image: Obj, target: Obj, action: Sel) -> Obj
+    @objc("buttonWithTitle:image:target:action:")
+    fn labelled_button(cls: Class, title: Obj, image: Obj, target: Obj, action: Sel) -> Obj
     @objc("setImage:") fn set_image(button: Obj, image: Obj)
     @objc("setBordered:") fn set_bordered(control: Obj, bordered: bool)
     @objc("imageWithSystemSymbolName:accessibilityDescription:")

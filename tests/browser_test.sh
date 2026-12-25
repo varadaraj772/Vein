@@ -476,17 +476,30 @@ key cmd+ctrl+[
 report
 key cmd+ctrl+]
 report
-click New tab
+where New Tab
+click New Tab
 wait
+where New Tab
 report
 js innerWidth
 pause 5
 key cmd+ctrl+s
-js innerWidth"
+js innerWidth
+pause 5
+key cmd+ctrl+s
+drag 3 1
+pause 2
+report
+click Close Tab
+pause 2
+report"
     same "moved up" "$(tabs sidebar 1)" " start,*three, two"
     same "stops at the top" "$(tabs sidebar 2)" "*three, start, two"
     same "moved down" "$(tabs sidebar 3)" " start,*three, two"
-    same "the button under the tabs" "$(tabs sidebar 4)" " start, three, two,*New Tab"
+    same "the New Tab button" "$(tabs sidebar 4)" " start, three, two,*New Tab"
+    same "it stays right below the last tab" "$(middle sidebar 1) $(middle sidebar 2)" "158 192"
+    same "dragged" "$(tabs sidebar 5)" " start,*New Tab, three, two"
+    same "closed with its button" "$(tabs sidebar 6)" " start,*three, two"
     same "the page takes the room" "$(( $(line sidebar 2 'js: ') - $(line sidebar 1 'js: ') ))" 220
 }
 

@@ -9,6 +9,7 @@
 ///   wait         until the page has a title and has settled, for up to 20 seconds
 ///   pause N      let N tenths of a second pass
 ///   click HINT   press the button whose tool tip contains HINT
+///   drag N M     drag tab N to where tab M is, counted from 0
 ///   where HINT   print where that button is; "close" is the window's own
 ///   login N P    answer the next password prompt with name N and password P
 ///   look KIND    switch to light or dark mode
@@ -119,6 +120,11 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
             std.sys.Stdio.eprintln("vein: no button ${rest}")
             s.failed = true
         }
+    } else if word == "drag" {
+        let gap = rest.find(" ") ?? rest.len()
+        let from = std.num.parse_u64(rest[0..gap]) ?? 0
+        let to = std.num.parse_u64(rest[gap..rest.len()].trim()) ?? 0
+        if !Events.drag_tab(b.windows[window].chrome.tabs, from, to) { s.failed = true }
     } else if word == "where" {
         std.sys.Stdio.write_out("where: ${Events.frame_text(b.windows[window].chrome.window, c_name(rest)?) ?? ""}\n")?
     } else if word == "login" {
