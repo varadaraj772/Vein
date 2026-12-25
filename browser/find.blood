@@ -1,0 +1,57 @@
+/// Finding text in the page.
+namespace vein;
+
+priv const FIND_WIDTH: f64 = 310.0
+priv const FIND_HEIGHT: f64 = 40.0
+
+/// Opens the find box, or goes back to it.
+priv fn open_find(b: Browser, window: u64) needs { Host } {
+    let chrome = b.windows[window].chrome
+    let root = Cocoa.bounds(Cocoa.content_view(chrome.window))
+    // Added again each time, so it is above the page.
+    place(Cocoa.content_view(chrome.window), chrome.find, Rect {
+        x: root.width - FIND_WIDTH - 16.0,
+        y: root.height - TOOLBAR - FIND_HEIGHT - 12.0,
+        width: FIND_WIDTH,
+        height: FIND_HEIGHT,
+    }, FREE_LEFT | FREE_BELOW)
+    Cocoa.set_hidden(chrome.find, false)
+    Cocoa.select_text(chrome.find_field, .None)
+}
+
+priv fn find(b: Browser, window: u64, backwards: bool) needs { Host } fails { std.Malformed } {
+    let text = read_string(Cocoa.text(b.windows[window].chrome.find_field))
+    if text == "" { return Cocoa.set_text(b.windows[window].chrome.find_note, ns_string("")?) }
+    Events.find(b.windows[window].tabs[b.windows[window].active].view, c_name(text)?, backwards)
+}
+
+priv fn show_found(b: Browser, window: u64, found: bool) needs { Host } fails { std.Malformed } {
+    let note: str = if found { "" } else { "Not found" }
+    Cocoa.set_text(b.windows[window].chrome.find_note, ns_string(note)?)
+}
+
+/// Return finds the next match, Up and Down move between matches, Escape closes the box.
+priv fn find_key(b: Browser, window: u64, key: Key) needs { Host } fails { std.Malformed } {
+    match key {
+        .Return | .Down => find(b, window, false)?
+        .Up => find(b, window, true)?
+        .Escape => {
+            Cocoa.set_hidden(b.windows[window].chrome.find, true)
+            let view = b.windows[window].tabs[b.windows[window].active].view
+            let _ = Cocoa.make_first_responder(b.windows[window].chrome.window, view)
+        }
+    }
+}
+
+priv const ZOOM_STEPS: [f64; 13] = [0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+
+/// The next step above or below `factor`, or `factor` at the end of the scale.
+priv fn next_zoom(factor: f64, larger: bool) -> f64 {
+    let below = factor
+    for step in ZOOM_STEPS {
+        // A little slack, because WebKit may round what it was given.
+        if step < factor - 0.01 { below = step }
+        if larger && step > factor + 0.01 { return step }
+    }
+    if larger { factor } else { below }
+}

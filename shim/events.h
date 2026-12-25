@@ -17,6 +17,9 @@ enum {
     VeinViewClosed,        // source: view
     VeinRowClicked,        // source: list; number: row
     VeinRowClosed,         // source: list; number: row
+    VeinDownloadStarted,   // source: download; text: suggested name; detail: URL; token: its path
+    VeinDownloadEnded,     // source: download; number: 1 if it worked; text: why not
+    VeinFound,             // source: view; number: 1 if the text was found
     VeinScriptResult,      // source: view; number: what vein_run_script was given; text: the result
 };
 
@@ -40,3 +43,5 @@ void vein_push_once(uint32_t kind, const void *source);
 void vein_forget(const void *source);
 // Keeps `answer` until Blood calls vein_answer with the returned token.
 uint64_t vein_ask(void (^answer)(int64_t));
+// The same for an answer that is text, given with vein_answer_text.
+uint64_t vein_ask_text(void (^answer)(NSString *));

@@ -49,6 +49,10 @@ priv extern service Events {
     fn token() -> u64 = "vein_event_token";
     fn text() -> Option<str> = "vein_event_text";
     fn detail() -> Option<str> = "vein_event_detail";
+    fn answer_text(token: u64, answer: std.ffi.CStr) = "vein_answer_text";
+    fn download_fraction(download: Obj) -> f64 = "vein_download_fraction";
+    fn cancel_download(download: Obj) = "vein_cancel_download";
+    fn find(view: Obj, text: std.ffi.CStr, backwards: bool) = "vein_find";
     fn answer(token: u64, answer: i64) = "vein_answer";
     fn target() -> Obj = "vein_target";
     fn new_address_field() -> Obj = "vein_new_address_field";
@@ -82,6 +86,7 @@ priv extern service Cocoa {
     @objc_class("NSURLRequest") fn request_class() -> Class
     @objc_class("NSView") fn view_class() -> Class
     @objc_class("NSWindow") fn window_class() -> Class
+    @objc_class("NSWorkspace") fn workspace_class() -> Class
     @objc_class("WKWebView") fn web_view_class() -> Class
     @objc_class("WKWebViewConfiguration") fn web_config_class() -> Class
     @objc_class("WKWebsiteDataStore") fn data_store_class() -> Class
@@ -161,6 +166,11 @@ priv extern service Cocoa {
     @objc("colorWithSRGBRed:green:blue:alpha:")
     fn color(cls: Class, red: f64, green: f64, blue: f64, alpha: f64) -> Obj
 
+    // Other apps.
+    @objc("sharedWorkspace") fn shared_workspace(cls: Class) -> Obj
+    @objc("selectFile:inFileViewerRootedAtPath:") fn reveal(workspace: Obj, path: Obj, root: Obj) -> bool
+    @objc("openURL:") fn open_url(workspace: Obj, url: Obj) -> bool
+
     // Web views.
     @objc("initWithFrame:configuration:")
     fn init_web_view(view: Obj, move frame: Rect, config: Obj) -> Obj
@@ -179,6 +189,8 @@ priv extern service Cocoa {
     @objc("loadHTMLString:baseURL:") fn load_html(view: Obj, html: Obj, base: Option<Obj>) -> Option<Obj>
     @objc("interactionState") fn history_state(view: Obj) -> Option<Obj>
     @objc("setInteractionState:") fn set_history_state(view: Obj, state: Obj)
+    @objc("pageZoom") fn zoom(view: Obj) -> f64
+    @objc("setPageZoom:") fn set_zoom(view: Obj, factor: f64)
     @objc("reload") fn reload(view: Obj) -> Option<Obj>
     @objc("stopLoading") fn stop_loading(view: Obj)
     @objc("goBack") fn go_back(view: Obj) -> Option<Obj>

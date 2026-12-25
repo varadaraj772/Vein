@@ -105,9 +105,9 @@ const char *vein_event_detail(void) { return current.detail.UTF8String; }
 
 // MARK: Questions
 
-static NSMutableDictionary<NSNumber *, void (^)(int64_t)> *questions;
+static NSMutableDictionary<NSNumber *, void (^)(int64_t, NSString *)> *questions;
 
-uint64_t vein_ask(void (^answer)(int64_t))
+static uint64_t keep_question(void (^answer)(int64_t, NSString *))
 {
     static uint64_t last;
     if (!questions) {
@@ -117,14 +117,27 @@ uint64_t vein_ask(void (^answer)(int64_t))
     return last;
 }
 
-void vein_answer(uint64_t token, int64_t answer)
+static void reply(uint64_t token, int64_t number, NSString *text)
 {
-    void (^reply)(int64_t) = questions[@(token)];
+    void (^answer)(int64_t, NSString *) = questions[@(token)];
     [questions removeObjectForKey:@(token)];
-    if (reply) {
-        reply(answer);
+    if (answer) {
+        answer(number, text);
     }
 }
+
+uint64_t vein_ask(void (^answer)(int64_t))
+{
+    return keep_question(^(int64_t number, NSString *text) { answer(number); });
+}
+
+uint64_t vein_ask_text(void (^answer)(NSString *))
+{
+    return keep_question(^(int64_t number, NSString *text) { answer(text); });
+}
+
+void vein_answer(uint64_t token, int64_t answer) { reply(token, answer, nil); }
+void vein_answer_text(uint64_t token, const char *answer) { reply(token, 0, @(answer)); }
 
 // MARK: Controls and windows
 

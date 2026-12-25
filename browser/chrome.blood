@@ -13,8 +13,8 @@ priv const BUTTON: f64 = 30.0
 priv const FIRST_BUTTON: i64 = 1000
 priv const PROGRESS: f64 = 2.0
 priv const ADDRESS_LEFT: f64 = 228.0
-/// Room right of the address for the bookmark and blocking buttons.
-priv const ADDRESS_RIGHT: f64 = 76.0
+/// Room right of the address for the downloads, bookmark and blocking buttons.
+priv const ADDRESS_RIGHT: f64 = 106.0
 priv const SHIELD_ON: str = "shield.lefthalf.filled"
 priv const SHIELD_OFF: str = "shield.slash"
 
@@ -40,6 +40,7 @@ priv struct Chrome {
     reload: Obj,
     shield: Obj,
     star: Obj,
+    downloads: Obj,
     progress: Obj,
     tabs: Obj,
     /// Holds the active tab's web view.
@@ -48,6 +49,10 @@ priv struct Chrome {
     panel: Obj,
     panel_field: Obj,
     panel_list: Obj,
+    /// The find box; see `browser/find.blood`.
+    find: Obj,
+    find_field: Obj,
+    find_note: Obj,
 }
 
 priv fn red() -> Obj needs { Cocoa } { rgb(220, 31, 58) }
@@ -83,6 +88,16 @@ priv fn button(icon: str, title: str, command: Command) -> Obj needs { Host } fa
     Cocoa.set_bordered(view, false)
     Cocoa.set_tag(view, tag_of(command).to_i64())
     Cocoa.set_tool_tip(view, ns_string(title)?)
+    view
+}
+
+/// A rounded box to lay over the page.
+priv fn floating_box(width: f64, height: f64) -> Obj needs { Cocoa } {
+    let view = fill(Cocoa.window_background(Cocoa.color_class()))
+    Cocoa.set_corner_radius(view, 12.0)
+    Cocoa.set_border_width(view, 1.0)
+    Cocoa.set_border_color(view, Cocoa.separator_color(Cocoa.color_class()))
+    Cocoa.set_frame(view, Rect { x: 0.0, y: 0.0, width, height })
     view
 }
 
@@ -143,15 +158,15 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
     let star = button("star", "Add bookmark", .ToggleBookmark)?
     place(toolbar, star, Rect { x: WIDTH - 68.0, y: middle, width: BUTTON, height: BUTTON }, FREE_LEFT)
 
+    let downloads = button("arrow.down.circle", "Show downloads", .ShowDownloads)?
+    Cocoa.set_hidden(downloads, true)
+    place(toolbar, downloads, Rect { x: WIDTH - 98.0, y: middle, width: BUTTON, height: BUTTON }, FREE_LEFT)
+
     let progress = fill(red())
     Cocoa.set_hidden(progress, true)
     place(toolbar, progress, Rect { x: 0.0, y: 0.0, width: 0.0, height: PROGRESS }, FREE_RIGHT)
 
-    let panel = fill(Cocoa.window_background(Cocoa.color_class()))
-    Cocoa.set_corner_radius(panel, 12.0)
-    Cocoa.set_border_width(panel, 1.0)
-    Cocoa.set_border_color(panel, Cocoa.separator_color(Cocoa.color_class()))
-    Cocoa.set_frame(panel, Rect { x: 0.0, y: 0.0, width: PANEL_WIDTH, height: PANEL_HEIGHT })
+    let panel = floating_box(PANEL_WIDTH, PANEL_HEIGHT)
     let inside = Cocoa.content_view(panel)
     let panel_field = text_field("")?
     let panel_list = Events.new_list(PANEL_ROW)
@@ -159,10 +174,18 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
     place(inside, panel_field, Rect { x: 12.0, y: room.height - 38.0, width: room.width - 24.0, height: 26.0 }, FREE_WIDTH | FREE_BELOW)
     place(inside, panel_list, Rect { x: 0.0, y: 6.0, width: room.width, height: room.height - 50.0 }, FREE_WIDTH | FREE_HEIGHT)
 
+    let find = floating_box(FIND_WIDTH, FIND_HEIGHT)
+    let find_field = text_field("Find in page")?
+    let find_note = Cocoa.label(Cocoa.text_field_class(), ns_string("")?)
+    Cocoa.set_text_color(find_note, red())
+    Cocoa.set_font(find_note, Cocoa.system_font(Cocoa.font_class(), 11.0))
+    place(Cocoa.content_view(find), find_field, Rect { x: 8.0, y: 8.0, width: 214.0, height: 24.0 }, FREE_RIGHT)
+    place(Cocoa.content_view(find), find_note, Rect { x: 230.0, y: 12.0, width: 70.0, height: 16.0 }, FREE_RIGHT)
+
     Cocoa.center(window)
     Chrome {
-        window, toolbar, address, security, back, forward, reload, shield, star, progress, tabs, page,
-        panel, panel_field, panel_list,
+        window, toolbar, address, security, back, forward, reload, shield, star, downloads, progress, tabs, page,
+        panel, panel_field, panel_list, find, find_field, find_note,
     }
 }
 

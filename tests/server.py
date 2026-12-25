@@ -10,6 +10,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(302)
             self.send_header("Location", urllib.parse.unquote(self.path.split("?", 1)[1]))
             return self.end_headers()
+        if self.path.startswith("/file"):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Disposition", 'attachment; filename="../../notes.txt"')
+            self.end_headers()
+            return self.wfile.write(b"saved by the test")
         name = self.path.split("?")[0].strip("/") or "index"
         body = f"<!DOCTYPE html><title>{name}</title><h1>{name}</h1>"
         body += '<p id="words">The quick brown fox.</p><a id="next" href="/next">next</a>'

@@ -1,0 +1,26 @@
+namespace vein;
+
+test "a site cannot choose a folder, hide a file or disguise its kind" {
+    assert safe_name("report.pdf") == "report.pdf"
+    assert safe_name("../../.zshrc") == "-..-.zshrc"
+    assert safe_name("a/b:c\\d\n.txt") == "a-b-c-d-.txt"
+    assert safe_name(".profile") == "profile" && safe_name("...") == "download" && safe_name(" ") == "download"
+    assert safe_name("photo\u{202E}gpj.app") == "photogpj.app"
+    assert safe_name("Žlutý kůň.txt") == "Žlutý kůň.txt"
+}
+
+test "long names are cut but keep their ending" {
+    let name = safe_name("${std.text.repeat("é", 300)}.pdf")
+    assert name.len() <= NAME_LIMIT && name.ends_with(".pdf")
+}
+
+test "a second file of the same name gets a number" {
+    assert numbered("report.pdf", 2) == "report 2.pdf" && numbered("README", 3) == "README 3"
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/d")?
+        std.sys.write_text("/d/a.txt", "x")?
+        let running = Download { handle: Obj { raw: 1 }, path: "/d/a 2.txt", state: .Running }
+        assert free_path("/d", "a.txt", [running])? == "/d/a 3.txt"
+        assert free_path("/d", "b.txt", [])? == "/d/b.txt"
+    }
+}

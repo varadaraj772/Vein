@@ -2,11 +2,13 @@
 namespace vein;
 
 @derive(Copy, Eq)
-priv enum PanelMode { History, Bookmarks }
+priv enum PanelMode { History, Bookmarks, Downloads }
 
 /// What choosing a row does.
 priv enum Choice {
     Open { url: str },
+    /// Show the file in the Finder, or stop it if it is still coming.
+    Download { path: str },
 }
 
 priv struct Row { title: str, detail: str, choice: Choice }
@@ -51,11 +53,20 @@ priv fn bookmark_rows(mut rows: Vec<Row>, bookmarks: Vec<Bookmark>, query: str) 
     }
 }
 
-priv fn panel_rows(b: Browser, mode: PanelMode, query: str) -> Vec<Row> {
+/// Newest first.
+priv fn download_rows(mut rows: Vec<Row>, downloads: Vec<Download>, query: str) needs { Host } {
+    for i in 0..downloads.len() {
+        let download = downloads[downloads.len() - 1 - i]
+        add_match(mut rows, query, file_name(download.path), download_note(download), .Download { path: download.path.clone() })
+    }
+}
+
+priv fn panel_rows(b: Browser, mode: PanelMode, query: str) -> Vec<Row> needs { Host } {
     let rows: Vec<Row> = []
     match mode {
         .History => history_rows(mut rows, b.history, query)
         .Bookmarks => bookmark_rows(mut rows, b.bookmarks, query)
+        .Downloads => download_rows(mut rows, b.downloads, query)
     }
     rows
 }
@@ -64,6 +75,7 @@ priv fn panel_hint(mode: PanelMode) -> str {
     match mode {
         .History => "Search history"
         .Bookmarks => "Search bookmarks"
+        .Downloads => "Search downloads"
     }
 }
 
@@ -139,5 +151,6 @@ priv fn choose_row(mut b: Browser, window: u64, row: u64) needs { Host } fails {
     let at = Place { window, tab: b.windows[window].active }
     match choice {
         .Open { url } => load(mut b, at, url)?
+        .Download { path } => act_on_download(b, path)?
     }
 }

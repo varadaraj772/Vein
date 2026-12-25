@@ -21,6 +21,9 @@ priv enum Event {
     ViewClosed { view: Obj },
     RowClicked { list: Obj, row: u64 },
     RowClosed { list: Obj, row: u64 },
+    DownloadStarted { download: Obj, token: u64, name: str },
+    DownloadEnded { download: Obj, worked: bool },
+    Found { view: Obj, found: bool },
     ScriptResult { view: Obj, label: i64, text: str },
     Unknown,
 }
@@ -82,7 +85,10 @@ priv fn read_event() -> Event needs { Events } {
         13 => .ViewClosed { view: source }
         14 => .RowClicked { list: source, row: number.to_u64() }
         15 => .RowClosed { list: source, row: number.to_u64() }
-        16 => .ScriptResult { view: source, label: number, text }
+        16 => .DownloadStarted { download: source, token: Events.token(), name: text }
+        17 => .DownloadEnded { download: source, worked: number == 1 }
+        18 => .Found { view: source, found: number == 1 }
+        19 => .ScriptResult { view: source, label: number, text }
         _ => .Unknown
     }
 }

@@ -137,6 +137,7 @@ priv fn open_window(mut b: Browser, private: bool, url: str) needs { Host } fail
     b.current = window
     let at = Place { window, tab: 0 }
     select_tab(mut b, at)?
+    show_downloads(b)?
     if url == "" { show_start_page(mut b, at)? } else { load(mut b, at, url)? }
     if !b.options.hidden {
         Cocoa.make_key_and_order_front(b.windows[window].chrome.window, .None)

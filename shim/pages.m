@@ -34,6 +34,16 @@ void vein_close_view(void *handle)
     [view removeFromSuperview];
 }
 
+// Finds the next or previous match and scrolls to it. The answer comes back as an event.
+void vein_find(void *handle, const char *text, bool backwards)
+{
+    WKFindConfiguration *how = [WKFindConfiguration new];
+    how.backwards = backwards;
+    [(__bridge WKWebView *)handle findString:@(text) withConfiguration:how completionHandler:^(WKFindResult *result) {
+        vein_push(VeinFound, handle, result.matchFound, 0, nil, nil);
+    }];
+}
+
 // Removes cookies, caches and everything else sites have stored.
 void vein_clear_website_data(void)
 {

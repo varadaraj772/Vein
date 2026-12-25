@@ -288,7 +288,47 @@ pause 5"
     [ ! -e "$work/data-private/sites-off.txt" ] || fail "a private window's blocking choice was saved"
 }
 
-all="navigation tabs popups menus https history bookmarks private"
+check_find_and_zoom() {
+    drive find "key cmd+f
+find brown fox
+pause 5
+js getSelection().toString()
+report
+find purple fox
+pause 5
+report
+key cmd+=
+key cmd+=
+report
+key cmd+-
+report
+key cmd+0
+report"
+    same "found text is selected" "$(line find 1 'js: ')" "brown fox"
+    same "found" "$(line find 1 'find: ')" ""
+    same "not found" "$(line find 2 'find: ')" "Not found"
+    same "zoom" "$(sed -n 's/^zoom: //p' "$work/find.txt" | tr '\n' ' ')" "1.0 1.0 1.25 1.1 1.0 "
+}
+
+check_downloads() {
+    drive downloads "go $site/file
+pause 15
+report
+go $site/file
+pause 15
+key cmd+shift+j
+report
+press Escape
+click Show downloads"
+    folder="$work/data-downloads/downloads"
+    same "the page stays" "$(line downloads 1 'title: ')" start
+    same "saved, inside the folder" "$(cat "$folder/_.._notes.txt")" "saved by the test"
+    same "listed, newest first" "$(rows downloads 2)" "*_.._notes 2.txt, _.._notes.txt"
+    same "files" "$(ls "$folder" | wc -l | tr -d ' ')" 2
+    xattr "$folder/_.._notes.txt" | grep -q com.apple.quarantine || fail "a download is not quarantined"
+}
+
+all="navigation tabs popups menus https history bookmarks private find_and_zoom downloads"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

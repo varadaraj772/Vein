@@ -48,6 +48,7 @@ priv struct Browser {
     config: Obj,
     history: Vec<Visit>,
     bookmarks: Vec<Bookmark>,
+    downloads: Vec<Download> = [],
     windows: Vec<Window>,
     /// The window used last.
     current: u64 = 0,
@@ -259,6 +260,13 @@ priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std
         .ShowBookmarks => toggle_panel(mut b, at.window, .Bookmarks)?
         .ShowHistory => toggle_panel(mut b, at.window, .History)?
         .ClearHistory => forget_everything(mut b)?
+        .ShowDownloads => toggle_panel(mut b, at.window, .Downloads)?
+        .Find => open_find(b, at.window)
+        .FindNext => find(b, at.window, false)?
+        .FindPrevious => find(b, at.window, true)?
+        .ZoomIn => Cocoa.set_zoom(view, next_zoom(Cocoa.zoom(view), true))
+        .ZoomOut => Cocoa.set_zoom(view, next_zoom(Cocoa.zoom(view), false))
+        .ZoomReset => Cocoa.set_zoom(view, 1.0)
         .ToggleBlocking => toggle_blocking(mut b)?
     }
 }
@@ -280,6 +288,16 @@ priv fn address_key(mut b: Browser, window: u64, key: Key, text: str) needs { Ho
     refresh(b, window)?
 }
 
+/// A link such as `mailto:`, which another app handles if the user agrees.
+priv fn open_elsewhere(b: Browser, url: str, scheme: str) needs { Host } fails { std.Malformed } {
+    if b.options.hidden || scheme == "" || scheme == "file" || scheme == "javascript" { return }
+    let shown: str = if url.len() > 200 { url[0..url.floor_char_boundary(200)].clone() } else { url.clone() }
+    if !confirm(b, "Open this link in another app?", shown, "Open")? { return }
+    if Cocoa.url(Cocoa.url_class(), ns_string(url)?) is .Some(address) {
+        let _ = Cocoa.open_url(Cocoa.shared_workspace(Cocoa.workspace_class()), address)
+    }
+}
+
 /// Whether the page may go where it asks.
 priv fn decide(mut b: Browser, at: Place, request: Request) -> i64 needs { Host } fails { std.Malformed } {
     if request.own {
@@ -292,13 +310,17 @@ priv fn decide(mut b: Browser, at: Place, request: Request) -> i64 needs { Host 
         if tab.own_page && tab.warned != "" { accept_http(mut b, at)? }
         return CANCEL
     }
-    if request.download { return CANCEL }
     let scheme = scheme_of(request.url)
     if request.new_tab && (scheme == "https" || scheme == "http") {
         open_beside(mut b, at, request.url, false)?
         return CANCEL
     }
-    if !is_page_scheme(scheme) { return CANCEL }
+    if !is_page_scheme(scheme) {
+        if request.by_user { open_elsewhere(b, request.url, scheme)? }
+        return CANCEL
+    }
+    // A download over plain HTTP could be changed on the way, so it gets the same treatment.
+    if request.download && judge(request.url, true, b.windows[at.window].accepted, "") == Verdict.Allow { return DOWNLOAD }
     let tried = b.windows[at.window].tabs[at.tab].tried.clone()
     match judge(request.url, request.is_get, b.windows[at.window].accepted, tried) {
         .Allow => {
@@ -332,11 +354,13 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
             for w in 0..b.windows.len() {
                 if b.windows[w].chrome.address == field { return address_key(mut b, w, key, text)? }
                 if b.windows[w].chrome.panel_field == field { return panel_key(mut b, w, key)? }
+                if b.windows[w].chrome.find_field == field { return find_key(b, w, key)? }
             }
         }
         .FieldChanged { field, text } => {
             for w in 0..b.windows.len() {
                 if b.windows[w].chrome.panel_field == field { return search_panel(mut b, w, text)? }
+                if b.windows[w].chrome.find_field == field { return find(b, w, false)? }
             }
         }
         .WindowFocused { window } => {
@@ -395,6 +419,13 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
         }
         .ViewClosed { view } => {
             if find_tab(b, view) is .Some(at) { close_tab(mut b, at)? }
+        }
+        .DownloadStarted { download, token, name } => start_download(mut b, download, token, name)?
+        .DownloadEnded { download, worked } => {
+            end_download(mut b, download, worked)?
+        }
+        .Found { view, found } => {
+            if find_tab(b, view) is .Some(at) { show_found(b, at.window, found)? }
         }
         .ScriptResult { label, text, .. } => {
             if label == SCRIPT_STEP { std.sys.Stdio.write_out("js: ${text}\n")? }
