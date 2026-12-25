@@ -434,7 +434,33 @@ pause 5" --sleep-after 2
     same "typed text is still there" "$(line sleep 2 'js: ')$(line sleep 3 'js: ')" "note: not sent yet"
 }
 
-all="navigation tabs popups menus https history bookmarks private find_and_zoom downloads palette sidebar sleep"
+check_reader() {
+    drive reader "go $site/article
+wait
+key cmd+shift+r
+pause 10
+wait
+report
+js document.querySelectorAll('nav, script').length + ' ' + document.querySelectorAll('main p').length + ' ' + document.querySelector('main p a').href
+js document.body.innerText.includes('<b>') && getComputedStyle(document.body).backgroundColor
+pause 5
+key cmd+shift+r
+wait
+report
+js document.querySelectorAll('nav').length
+go $site/two
+wait
+key cmd+shift+r
+pause 5
+report"
+    same "keeps the address" "$(line reader 1 'url: ')" "$site/article"
+    same "only the article" "$(line reader 1 'js: ')" "0 2 $site/next"
+    same "in Vein's own style" "$(line reader 2 'js: ')" "rgb(10, 10, 10)"
+    same "back to the page" "$(line reader 3 'js: ') $(line reader 2 'url: ')" "1 $site/article"
+    same "no article" "$(line reader 3 'title: ')" two
+}
+
+all="reader navigation tabs popups menus https history bookmarks private find_and_zoom downloads palette sidebar sleep"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

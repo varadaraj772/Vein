@@ -1,0 +1,135 @@
+/// Reader mode: the page's article alone, as text, links and pictures that Vein lays out itself.
+namespace vein;
+
+/// Marks the article in a `ScriptResult`.
+priv const ARTICLE: i64 = 2
+
+/// Finds the article and describes it as JSON: a title, a byline and a list of blocks. A block has a
+/// kind, and either runs of text with their link, or a picture. No markup of the page's is kept.
+priv const FIND_ARTICLE: str = r#"
+(() => {
+  const SKIP = 'nav, aside, footer, form, script, style, noscript, button, iframe, svg, [aria-hidden="true"], [role="navigation"], [role="complementary"], [hidden]';
+  const BLOCKS = 'h1, h2, h3, h4, h5, h6, p, li, pre, blockquote, img, figcaption, td, dd, dt';
+  const LIMIT = 4000;
+  const words = node => (node.innerText || '').trim().length;
+  const paragraphs = [...document.querySelectorAll('p')].filter(p => !p.closest(SKIP) && words(p) > 40);
+  const scores = new Map();
+  for (const p of paragraphs) {
+    let share = words(p), up = p.parentElement;
+    for (let step = 0; up && step < 4; step++, up = up.parentElement, share *= 0.6) scores.set(up, (scores.get(up) || 0) + share);
+  }
+  let root = null, best = 0;
+  for (const [node, score] of scores) {
+    const bonus = node.matches('article, main, [role="main"]') ? 1.5 : 1;
+    if (score * bonus > best) { best = score * bonus; root = node; }
+  }
+  if (!root || best < 200) return '';
+  const runs = node => {
+    const out = [];
+    const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const text = walk.currentNode, holder = text.parentElement;
+      if (holder.closest(SKIP) || !holder.getClientRects().length) continue;
+      const nested = holder.closest('li, blockquote, td, dd');
+      if (nested && nested !== node && node.contains(nested)) continue;
+      const link = holder.closest('a[href]');
+      const href = link && /^https?:/.test(link.href) ? link.href : '';
+      const last = out[out.length - 1];
+      if (last && last.link === href) last.text += text.data; else out.push({ text: text.data, link: href });
+    }
+    return out;
+  };
+  const blocks = [];
+  for (const node of root.querySelectorAll(BLOCKS)) {
+    if (blocks.length >= LIMIT) break;
+    if (node.closest(SKIP)) continue;
+    const kind = node.tagName.toLowerCase();
+    if (kind === 'img') {
+      const source = node.currentSrc || node.src;
+      if (/^https:/.test(source) && node.width > 120 && node.height > 80) blocks.push({ kind, source, runs: [{ text: node.alt || '', link: '' }] });
+      continue;
+    }
+    if (node.parentElement.closest('p, li, pre, blockquote, figcaption, td, dd, dt') && kind !== 'li' && root.contains(node.parentElement.closest('p, li, pre, blockquote, figcaption, td, dd, dt'))) continue;
+    const text = runs(node);
+    if (text.some(run => run.text.trim())) blocks.push({ kind, source: '', runs: text });
+  }
+  const meta = name => document.querySelector(`meta[name="${name}"], meta[property="${name}"]`)?.content || '';
+  return JSON.stringify({ title: document.title, byline: meta('author'), blocks });
+})()
+"#
+
+@derive(std.Json)
+priv struct Run { text: str, link: str }
+
+@derive(std.Json)
+priv struct Block { kind: str, source: str, runs: Vec<Run> }
+
+@derive(std.Json)
+priv struct Article { title: str, byline: str, blocks: Vec<Block> }
+
+priv fn run_html(run: Run) -> str {
+    let text = escape_html(run.text)
+    let scheme = scheme_of(run.link)
+    if scheme != "https" && scheme != "http" { return text }
+    let link = escape_html(run.link)
+    "<a href=\"${link}\">${text}</a>"
+}
+
+/// The page supplied every string here, so all of it is escaped and only known kinds are used.
+priv fn block_html(block: Block) -> str {
+    let inside: str = ""
+    for run in block.runs {
+        inside.push(run_html(run))
+    }
+    if block.kind == "img" {
+        if scheme_of(block.source) != "https" { return "" }
+        let source = escape_html(block.source)
+        let about = if block.runs.is_empty() { "" } else { escape_html(block.runs[0].text) }
+        return "<img src=\"${source}\" alt=\"${about}\">"
+    }
+    let kept: Vec<str> = ["h1", "h2", "h3", "h4", "h5", "h6", "li", "pre", "blockquote"]
+    if kept.contains(block.kind) {
+        return "<${block.kind}>${inside}</${block.kind}>"
+    }
+    "<p>${inside}</p>"
+}
+
+priv fn article_html(article: Article) -> str {
+    let title = escape_html(article.title)
+    let body: str = "<h1>${title}</h1>"
+    if article.byline != "" {
+        let byline = escape_html(article.byline)
+        body.push("<p class=\"byline\">${byline}</p>")
+    }
+    for block in article.blocks {
+        body.push(block_html(block))
+    }
+    page_with(article.title, Look { style: READER_STYLE, policy: "img-src https:" }, body)
+}
+
+priv fn read_article(json: str) -> Option<Article> {
+    if json == "" { return .None }
+    try { .Some(std.json.decode<Article>(json)?) } catch { std.json.Bad { .. } => .None }
+}
+
+/// Turns reader mode on, or loads the page itself again: the reader took its place in the history.
+priv fn toggle_reader(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let url = b.windows[at.window].tabs[at.tab].url.clone()
+    if b.windows[at.window].tabs[at.tab].own_page {
+        if b.windows[at.window].tabs[at.tab].reading { load(mut b, at, url)? }
+        return
+    }
+    let tab = b.windows[at.window].tabs[at.tab]
+    if tab.url != BLANK { Events.run_script(tab.view, c_name(FIND_ARTICLE)?, ARTICLE) }
+}
+
+priv fn show_article(mut b: Browser, at: Place, json: str) needs { Host } fails { std.Malformed } {
+    let .Some(article) = read_article(json) else {
+        std.sys.Stdio.eprintln("vein: no article on this page")
+        if !b.options.hidden { show_message(b.app, "Nothing to read here", "Vein found no article on this page.")? }
+        return
+    }
+    let url = b.windows[at.window].tabs[at.tab].url.clone()
+    write_page(mut b, at, url, article_html(article))?
+    b.windows[at.window].tabs[at.tab].reading = true
+}

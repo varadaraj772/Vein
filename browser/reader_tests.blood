@@ -1,0 +1,27 @@
+namespace vein;
+
+test "an article cannot carry markup or scripts" {
+    let json: str = r#"{"title":"A <b>","byline":"\"x\"","blocks":[
+        {"kind":"p","source":"","runs":[{"text":"<script>x</script>","link":""},{"text":"go","link":"javascript:alert(1)"}]},
+        {"kind":"p onclick=x","source":"","runs":[{"text":"odd","link":"https://a.test/\"onclick=\"x"}]},
+        {"kind":"img","source":"http://a.test/x.png","runs":[]},
+        {"kind":"img","source":"https://a.test/x.png\" onerror=\"x","runs":[{"text":"<i>","link":""}]}]}"#
+    let .Some(article) = read_article(json) else { assert false; return }
+    let html = article_html(article)
+    assert !html.contains("<script") && !html.contains("javascript:") && !html.contains("<b>") && !html.contains("<i>")
+    assert !html.contains("\"onclick") && !html.contains("\" onerror") && !html.contains("<p onclick")
+    assert !html.contains("http://a.test/x.png")
+    assert html.contains("&lt;script&gt;x&lt;/script&gt;go")
+}
+
+test "headings, lists and links are kept" {
+    let json: str = r#"{"title":"T","byline":"","blocks":[
+        {"kind":"h2","source":"","runs":[{"text":"Part","link":""}]},
+        {"kind":"li","source":"","runs":[{"text":"see ","link":""},{"text":"this","link":"https://a.test/"}]}]}"#
+    let .Some(article) = read_article(json) else { assert false; return }
+    assert article_html(article).contains("<h2>Part</h2><li>see <a href=\"https://a.test/\">this</a></li>")
+}
+
+test "a page without an article gives none" {
+    assert read_article("").is_none() && read_article("null").is_none() && read_article("{").is_none()
+}

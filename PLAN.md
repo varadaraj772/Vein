@@ -15,14 +15,14 @@
 10. History, bookmarks, downloads, find in page, zoom and private windows.
 11. Command palette.
 12. Vertical tab sidebar that hides and reorders, and sleeping inactive tabs.
+13. Reader mode.
 
 ## Next
 
 A browser for daily use, in this order:
 
-1. Reader mode.
-2. Start page and theme.
-3. AI sidebar.
+1. Start page and theme.
+2. AI sidebar.
 
 ## Later
 

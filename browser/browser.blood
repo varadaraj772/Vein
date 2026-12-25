@@ -8,6 +8,8 @@ priv struct Tab {
     title: str,
     /// The page shown is one of Vein's, about `url`.
     own_page: bool = false,
+    /// That page is the reader's.
+    reading: bool = false,
     /// In the history without a title, because the page had none yet.
     untitled: bool = false,
     /// Names the tab, whatever happens to its view.
@@ -154,6 +156,7 @@ priv fn show_start_page(mut b: Browser, at: Place) needs { Host } fails { std.Ma
 /// Shows `html` as the page at `url`, so Back, Forward and Reload treat it as that page.
 priv fn write_page(mut b: Browser, at: Place, url: str, html: str) needs { Host } fails { std.Malformed } {
     b.windows[at.window].tabs[at.tab].url = url.clone()
+    b.windows[at.window].tabs[at.tab].reading = false
     Events.write_page(b.windows[at.window].tabs[at.tab].view, c_name(url)?, c_name(html)?)
 }
 
@@ -287,6 +290,7 @@ priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std
         }
         .MoveTabUp => if at.tab > 0 { move_tab(mut b, at, at.tab - 1)? }
         .MoveTabDown => move_tab(mut b, at, at.tab + 1)?
+        .ToggleReader => toggle_reader(mut b, at)?
         .ShowPalette => toggle_panel(mut b, at.window, .Everything)?
         .ShowDownloads => toggle_panel(mut b, at.window, .Downloads)?
         .Find => open_find(b, at.window)
@@ -477,7 +481,10 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
         .Found { view, found } => {
             if find_tab(b, view) is .Some(at) { show_found(b, at.window, found)? }
         }
-        .ScriptResult { label, text, .. } => {
+        .ScriptResult { view, label, text } => {
+            if label == ARTICLE {
+                if find_tab(b, view) is .Some(at) { show_article(mut b, at, text)? }
+            }
             if label == SCRIPT_STEP { std.sys.Stdio.write_out("js: ${text}\n")? }
         }
         .Unknown => {}

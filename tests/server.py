@@ -19,6 +19,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         name = self.path.split("?")[0].strip("/") or "index"
         body = f"<!DOCTYPE html><title>{name}</title><h1>{name}</h1>"
         body += '<p id="words">The quick brown fox.</p><a id="next" href="/next">next</a>'
+        if name == "article":
+            text = "Blood flows back to the heart through veins, slowly and at low pressure. " * 3
+            body = ("<!DOCTYPE html><title>On veins</title><nav><p>" + "Menu words that are long enough to count. " * 9
+                    + f"</p></nav><article><h1>On veins</h1><p>{text}<a href='/next'>More</a></p>"
+                    + f"<script>document.title += '!'</script><p>{text}&lt;b&gt;</p></article>")
         if name == "form":
             body += '<textarea id="note"></textarea>'
         if name == "popup":

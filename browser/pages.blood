@@ -5,22 +5,41 @@ priv fn escape_html(text: str) -> str {
     text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 }
 
+priv const PAGE_STYLE: str = """
+main { max-width: 560px; padding: 18vh 24px 48px; }
+h1 { font-size: 24px; font-weight: 600; margin: 0 0 12px; }
+p { color: #b0b0b0; overflow-wrap: anywhere; }
+.button { display: inline-block; margin-top: 12px; padding: 8px 16px; border: 1px solid #5a2a32; border-radius: 8px; text-decoration: none; }
+"""
+
+priv const READER_STYLE: str = """
+main { max-width: 680px; padding: 64px 24px 96px; font: 19px/1.65 ui-serif, Georgia, serif; }
+h1 { font-size: 36px; line-height: 1.2; }
+h2, h3, h4 { line-height: 1.3; margin-top: 1.8em; }
+.byline { color: #8f8f8f; font-size: 16px; }
+img { display: block; max-width: 100%; height: auto; margin: 1.5em auto; border-radius: 6px; background: #f4f4f4; }
+pre { overflow-x: auto; background: #161616; padding: 14px; border-radius: 8px; font: 14px/1.5 ui-monospace, monospace; }
+blockquote { margin: 1em 0; padding-left: 18px; border-left: 3px solid #dc1f3a; color: #c4c4c4; }
+"""
+
 /// `body` is HTML; anything from outside must already be escaped.
-priv fn page_html(title: str, body: str) -> str {
+priv fn page_html(title: str, body: str) -> str { page_with(title, Look { style: PAGE_STYLE, policy: "" }, body) }
+
+/// `policy` adds to what the page may load, which is otherwise nothing.
+priv struct Look { style: str, policy: str }
+
+priv fn page_with(title: str, look: Look, body: str) -> str {
     let safe_title = escape_html(title)
     """
 <!DOCTYPE html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; ${look.policy}">
 <meta name="viewport" content="width=device-width"><title>${safe_title}</title>
 <style>
 :root { color-scheme: dark; }
 body { margin: 0; min-height: 100vh; background: #0a0a0a; color: #ededed; font: 15px/1.55 -apple-system, sans-serif; }
-main { max-width: 560px; margin: 0 auto; padding: 18vh 24px 48px; }
-h1 { font-size: 24px; font-weight: 600; margin: 0 0 12px; }
-p { color: #b0b0b0; overflow-wrap: anywhere; }
+main { margin: 0 auto; }
 a { color: #ff5c73; }
-.button { display: inline-block; margin-top: 12px; padding: 8px 16px; border: 1px solid #5a2a32; border-radius: 8px; text-decoration: none; }
-</style></head><body><main>${body}</main></body></html>
+${look.style}</style></head><body><main>${body}</main></body></html>
 """
 }
 

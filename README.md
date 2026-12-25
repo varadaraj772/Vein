@@ -15,6 +15,7 @@ system `WKWebView`. It ships no browser engine of its own.
 - A command palette (Cmd-K) that finds open tabs, bookmarks, history and every command.
 - Tabs out of sight for 30 minutes sleep to free memory, and load again when chosen. A tab that plays
   media, uses the camera or microphone, or holds text you typed stays awake.
+- Reader mode (Cmd-Shift-R) shows an article without the page around it.
 - History, bookmarks, several windows, and private windows that save nothing. Find in page and zoom.
 - Downloads go to your Downloads folder, marked so macOS checks them. Vein never opens one.
 - Ads and trackers are blocked before the first page loads, using
