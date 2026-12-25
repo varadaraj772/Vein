@@ -64,6 +64,21 @@ bool vein_click(void *window_handle, const char *hint)
     return true;
 }
 
+// Where the button whose tool tip contains `hint` is, or the window's own close button: left, top, width
+// and height, from the window's top left corner. Empty if there is none.
+const char *vein_frame_text(void *window_handle, const char *hint)
+{
+    NSWindow *window = (__bridge NSWindow *)window_handle;
+    [window layoutIfNeeded];
+    NSView *found = strcmp(hint, "close") ? button_with_hint(window.contentView, @(hint))
+                                          : [window standardWindowButton:NSWindowCloseButton];
+    NSRect frame = [found convertRect:found.bounds toView:nil];
+    static NSString *kept;
+    kept = found ? [NSString stringWithFormat:@"%g %g %g %g", frame.origin.x, window.frame.size.height - NSMaxY(frame),
+                    frame.size.width, frame.size.height] : @"";
+    return kept.UTF8String;
+}
+
 // Has the control or page that holds the keyboard carry out a standard menu command.
 bool vein_perform(void *window_handle, const char *action)
 {

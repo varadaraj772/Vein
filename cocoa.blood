@@ -62,6 +62,7 @@ priv extern service Events {
     fn test_login(name: std.ffi.CStr, password: std.ffi.CStr) = "vein_test_login";
     fn menu_text() -> Option<str> = "vein_menu_text";
     fn click(window: Obj, hint: std.ffi.CStr) -> bool = "vein_click";
+    fn frame_text(window: Obj, hint: std.ffi.CStr) -> Option<str> = "vein_frame_text";
     fn perform(window: Obj, action: std.ffi.CStr) -> bool = "vein_perform";
     fn press(key: std.ffi.CStr, modifiers: u64) -> bool = "vein_press";
     fn new_list(row_height: f64) -> Obj = "vein_new_list";
@@ -88,6 +89,7 @@ priv extern service Cocoa {
     @objc_class("NSMenuItem") fn menu_item_class() -> Class
     @objc_class("NSString") fn string_class() -> Class
     @objc_class("NSTextField") fn text_field_class() -> Class
+    @objc_class("NSToolbar") fn toolbar_class() -> Class
     @objc_class("NSURL") fn url_class() -> Class
     @objc_class("NSURLRequest") fn request_class() -> Class
     @objc_class("NSView") fn view_class() -> Class
@@ -129,6 +131,8 @@ priv extern service Cocoa {
     @objc("setReleasedWhenClosed:") fn set_released_when_closed(window: Obj, released: bool)
     @objc("setTitlebarAppearsTransparent:") fn set_transparent_titlebar(window: Obj, on: bool)
     @objc("setTitleVisibility:") fn set_title_visibility(window: Obj, hidden: i64)
+    @objc("setToolbar:") fn set_toolbar(window: Obj, toolbar: Option<Obj>)
+    @objc("setToolbarStyle:") fn set_toolbar_style(window: Obj, style: i64)
     @objc("setMinSize:") fn set_min_size(window: Obj, move size: Size)
     @objc("windowNumber") fn window_number(window: Obj) -> i64
 

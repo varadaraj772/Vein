@@ -9,6 +9,7 @@
 ///   wait         until the page has a title and has settled, for up to 20 seconds
 ///   pause N      let N tenths of a second pass
 ///   click HINT   press the button whose tool tip contains HINT
+///   where HINT   print where that button is; "close" is the window's own
 ///   login N P    answer the next password prompt with name N and password P
 ///   look KIND    switch to light or dark mode
 ///   menus        print every menu item
@@ -118,6 +119,8 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
             std.sys.Stdio.eprintln("vein: no button ${rest}")
             s.failed = true
         }
+    } else if word == "where" {
+        std.sys.Stdio.write_out("where: ${Events.frame_text(b.windows[window].chrome.window, c_name(rest)?) ?? ""}\n")?
     } else if word == "login" {
         let gap = rest.find(" ") ?? rest.len()
         Events.test_login(c_name(rest[0..gap])?, c_name(rest[gap..rest.len()].trim())?)

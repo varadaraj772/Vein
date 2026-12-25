@@ -190,6 +190,10 @@ void *vein_target(void) { return (__bridge void *)vein_delegate(); }
     vein_push(VeinWindowClosed, (__bridge void *)note.object, 0, 0, nil, nil);
 }
 
+// In full screen macOS would draw the empty toolbar as a strip over the page.
+- (void)windowWillEnterFullScreen:(NSNotification *)note { ((NSWindow *)note.object).toolbar.visible = NO; }
+- (void)windowWillExitFullScreen:(NSNotification *)note { ((NSWindow *)note.object).toolbar.visible = YES; }
+
 - (void)windowDidBecomeKey:(NSNotification *)note
 {
     vein_push(VeinWindowFocused, (__bridge void *)note.object, 0, 0, nil, nil);

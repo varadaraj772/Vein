@@ -453,6 +453,15 @@ report"
     same "letters apart" "$(rows palette 8)" "*Reload Page, rldpg"
 }
 
+# middle NAME N: the height of the middle of the thing the Nth `where` found.
+middle() { line "$1" "$2" 'where: ' | awk '{ print $2 + $4 / 2 }'; }
+
+check_layout() {
+    drive layout "where close
+where Back"
+    same "the window's buttons line up with the toolbar's" "$(middle layout 1)" "$(middle layout 2)"
+}
+
 check_sidebar() {
     drive sidebar "key cmd+t
 go $site/two
@@ -676,7 +685,7 @@ pause 3"
     [ -z "$(ls "$work/data-changes/watched")" ] || fail "a page let go left something behind"
 }
 
-all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette sidebar sleep viewers save changes"
+all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette layout sidebar sleep viewers save changes"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &
