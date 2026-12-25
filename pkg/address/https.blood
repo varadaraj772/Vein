@@ -1,5 +1,5 @@
 /// HTTPS first: a page asked for over plain HTTP is tried over HTTPS, and plain HTTP needs the
-/// user's word, once per site until Vein quits.
+/// user's word, once per site and window.
 namespace address;
 
 @derive(Eq)

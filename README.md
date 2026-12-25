@@ -25,7 +25,7 @@ of its own.
 - If the block rules cannot be loaded, Vein loads nothing and says why.
 - Certificate checks are WebKit's defaults. Vein has no code that can override them.
 - HTTPS first. An `http://` address is tried over HTTPS; if that fails, a warning comes before plain
-  HTTP, once per site until you quit. Only this Mac (`localhost`) is exempt. The app bundle allows
+  HTTP, once per site and window. Only this Mac (`localhost`) is exempt. The app bundle allows
   plain HTTP for web views only, in `Info.plist`.
 
 ## Requirements
