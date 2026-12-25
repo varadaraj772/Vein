@@ -53,6 +53,13 @@ void vein_track_download(WKDownload *download)
     download.delegate = vein_delegate();
 }
 
+void vein_quarantine(NSURL *file)
+{
+    [file setResourceValue:@{ (NSString *)kLSQuarantineTypeKey: (NSString *)kLSQuarantineTypeWebDownload,
+                              (NSString *)kLSQuarantineAgentNameKey: @"Vein" }
+                    forKey:NSURLQuarantinePropertiesKey error:nil];
+}
+
 @implementation VeinDelegate (Downloads)
 
 - (void)webView:(WKWebView *)view decidePolicyForNavigationResponse:(WKNavigationResponse *)response
@@ -96,10 +103,7 @@ void vein_track_download(WKDownload *download)
     NSValue *key = [NSValue valueWithPointer:(__bridge void *)download];
     NSURL *file = destinations()[key];
     if (file && !failure) {
-        // So macOS checks the file before it is first opened, as for any browser's downloads.
-        [file setResourceValue:@{ (NSString *)kLSQuarantineTypeKey: (NSString *)kLSQuarantineTypeWebDownload,
-                                  (NSString *)kLSQuarantineAgentNameKey: @"Vein" }
-                        forKey:NSURLQuarantinePropertiesKey error:nil];
+        vein_quarantine(file);
     }
     [destinations() removeObjectForKey:key];
     vein_push(VeinDownloadEnded, (__bridge void *)download, failure ? 0 : 1, 0, failure, nil);

@@ -1014,11 +1014,11 @@ pause 5"
 check_save() {
     drive save "go $site/article
 wait
-key cmd+s
+key cmd+shift+s
 pause 5
 go $site/two
 wait
-key cmd+s
+key cmd+shift+s
 pause 5
 key cmd+shift+j
 report"
@@ -1029,6 +1029,42 @@ report"
     if grep -q "Menu words" "$file"; then fail "save: the menu was saved too"; fi
     grep -q "The quick brown fox" "$work/data-save/downloads/two.md" || fail "save: a page without an article"
     same "listed with downloads" "$(rows save 1)" "*two.md, On veins!.md"
+}
+
+check_paper() {
+    drive paper "go $site/framed
+wait
+key cmd+p
+pause 5
+print-to $work/page.pdf
+key cmd+p
+pause 15
+print-to $work/frame.pdf
+js frames[0].document.querySelector('button').click()
+pause 15
+go $site/article
+wait
+key cmd+s
+pause 10
+key cmd+k
+type save page as pdf
+press Return
+pause 10
+menus
+key cmd+shift+j
+report"
+    folder="$work/data-paper/downloads"
+    same "listed with downloads" "$(rows paper 1)" "*On veins!.pdf, On veins!.webarchive"
+    same "the archive's address" "$(plutil -extract WebMainResource.WebResourceURL raw "$folder/On veins!.webarchive")" "$site/article"
+    for file in "$folder/On veins!.pdf" "$folder/On veins!.webarchive"; do
+        xattr "$file" | grep -q com.apple.quarantine || fail "$file is not marked as downloaded"
+    done
+    words() { osascript -l JavaScript -e 'ObjC.import("PDFKit"); function run(a) { return $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(a[0])).string.js }' "$1" | tr '\r\n' '  '; }
+    case "$(words "$folder/On veins!.pdf")" in *"Blood flows back to the heart"*) ;; *) fail "the PDF has no text" ;; esac
+    case "$(words "$work/page.pdf")" in *framed*) ;; *) fail "the page was not printed" ;; esac
+    # A page that prints only its frame, such as an invoice.
+    case "$(words "$work/frame.pdf")" in *framed*) fail "more than the frame was printed" ;; *"Total due"*) ;; *) fail "the frame was not printed" ;; esac
+    same "one way into full screen" "$(grep -c 'Enter Full Screen' "$work/paper.txt")" 1
 }
 
 check_changes() {
@@ -1072,7 +1108,7 @@ pause 3"
     [ -z "$(ls "$work/data-changes/watched")" ] || fail "a page let go left something behind"
 }
 
-all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout settings clearing search tab_menu page_menu icons move_tab links_from_apps restore tabs_on_top sidebar sleep viewers save changes"
+all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout settings clearing search tab_menu page_menu icons move_tab links_from_apps restore tabs_on_top sidebar sleep viewers save paper changes"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

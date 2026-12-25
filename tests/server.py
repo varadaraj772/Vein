@@ -76,6 +76,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if name == "named":
             body = (f'<link rel="icon" sizes="32x32" href="http://localhost:{server.server_port}/icon-elsewhere">'
                     '<link rel="shortcut icon" href="/icon-named">' + body)
+        if name == "invoice":
+            body = "<title>invoice</title><p>Total due</p><button onclick='print()'>Print</button>"
+        if name == "framed":
+            body += '<iframe src="/invoice"></iframe>'
         if name == "menus":
             body = ("<title>menus</title><body style='margin:0;font-size:60px'><div style='height:100px'><a href='/next'>LINKLINK</a></div>"
                     "<div style='height:100px'><img src='/icon.svg'></div><div style='height:100px'><a href='/two'><img src='/icon.svg?linked'></a></div>"

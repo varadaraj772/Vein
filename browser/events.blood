@@ -41,6 +41,9 @@ priv enum Event {
     TabCommand { tag: u64 },
     /// Chosen from the menu of a page; `what` comes from the page.
     PageCommand { view: Obj, tag: u64, what: str },
+    /// The page wants to print; must be answered.
+    PrintAsked { view: Obj, token: u64 },
+    PageSaved { path: str, worked: bool },
     Unknown,
 }
 
@@ -122,6 +125,8 @@ priv fn read_event() -> Event needs { Events } {
         26 => .TabMenu { list: source, row: number.to_u64() }
         27 => .TabCommand { tag: number.to_u64() }
         28 => .PageCommand { view: source, tag: number.to_u64(), what: text }
+        29 => .PrintAsked { view: source, token: Events.token() }
+        30 => .PageSaved { path: text, worked: number == 1 }
         _ => .Unknown
     }
 }

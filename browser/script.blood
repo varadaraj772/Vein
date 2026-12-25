@@ -18,6 +18,7 @@
 ///   icons        print the color of each tab's icon
 ///   items        print what is in that menu
 ///   set HINT = VALUE   change something in Settings, found by its tool tip
+///   print-to FILE   print into this PDF file from now on
 ///   login N P    answer the next password prompt with name N and password P
 ///   resize W H   make the window that size
 ///   look KIND    switch to light or dark mode
@@ -169,6 +170,8 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
     } else if word == "login" {
         let gap = rest.find(" ") ?? rest.len()
         Events.test_login(c_name(rest[0..gap])?, c_name(rest[gap..rest.len()].trim())?)
+    } else if word == "print-to" {
+        Events.test_print(c_name(rest)?)
     } else if word == "resize" {
         let gap = rest.find(" ") ?? rest.len()
         let width = std.num.parse_u64(rest[0..gap]) ?? 0

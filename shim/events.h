@@ -30,6 +30,8 @@ enum {
     VeinTabMenu,           // source: tab list; number: row
     VeinTabCommand,        // number: tag of a command for the tab whose menu was open
     VeinPageCommand,       // source: view; number: tag; text: the address or words it is about
+    VeinPrintAsked,        // source: view; token: 0 no, 1 print
+    VeinPageSaved,         // source: view; number: 1 if it worked; text: the file
 };
 
 // VeinNavigate flags.
@@ -62,5 +64,7 @@ uint64_t vein_ask_text(void (^answer)(NSString *));
 // Keeps a menu that a hidden run opened, to choose from.
 void vein_keep_menu(NSMenu *menu);
 void vein_track_download(WKDownload *download);
+// Has macOS check the file before it is first opened, as for any browser's downloads.
+void vein_quarantine(NSURL *file);
 // What hidden test runs answer the next password prompt with; nil otherwise.
 NSURLCredential *vein_take_test_login(void);

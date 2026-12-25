@@ -394,7 +394,10 @@ priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std
         .MoveTabUp => if at.tab > 0 { move_tab(mut b, at, at.tab - 1)? }
         .MoveTabDown => move_tab(mut b, at, at.tab + 1)?
         .ToggleReader => toggle_reader(mut b, at)?
+        .SavePage => save_page(mut b, at, false)?
+        .SavePdf => save_page(mut b, at, true)?
         .SaveMarkdown => save_markdown(mut b, at)?
+        .Print => Events.print(view)
         .WatchPage => toggle_watching(mut b, at)?
         .ShowChanges => show_changes(mut b, at)?
         .ShowPalette => toggle_panel(mut b, at.window, .Everything)?
@@ -651,6 +654,12 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
         .PageCommand { view, tag, what } => {
             if find_tab(b, view) is .Some(at) { run_page_action(mut b, at, tag, what)? }
         }
+        .PrintAsked { view, token } => {
+            // Only from the tab in front: the sheet would seem to come from that one.
+            let front = if find_tab(b, view) is .Some(at) { is_active(b, at) } else { false }
+            Events.answer(token, if front { ALLOW } else { CANCEL })
+        }
+        .PageSaved { path, worked } => page_saved(mut b, path, worked)?
         .Unknown => {}
     }
 }

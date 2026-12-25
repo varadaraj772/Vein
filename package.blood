@@ -232,10 +232,12 @@ Package {
             "vein_perform",
             "vein_pop_up",
             "vein_press",
+            "vein_print",
             "vein_prune_rules",
             "vein_right_click",
             "vein_run_async",
             "vein_run_script",
+            "vein_save_page",
             "vein_save_url",
             "vein_set_control",
             "vein_set_muted",
@@ -247,6 +249,7 @@ Package {
             "vein_snapshot",
             "vein_target",
             "vein_test_login",
+            "vein_test_print",
             "vein_watch_clicks",
             "vein_watch_view",
             "vein_write_page",
@@ -257,7 +260,7 @@ Package {
             "wrappingLabelWithString:",
         ],
         macos: Link {
-            c_sources: ["shim/rules.m", "shim/events.m", "shim/page_menu.m", "shim/pages.m", "shim/list.m", "shim/downloads.m", "shim/login.m", "shim/menus.m", "shim/system.m", "shim/tabs.m", "shim/theme.m", "shim/testing.m"]
+            c_sources: ["shim/rules.m", "shim/events.m", "shim/page_menu.m", "shim/paper.m", "shim/pages.m", "shim/list.m", "shim/downloads.m", "shim/login.m", "shim/menus.m", "shim/system.m", "shim/tabs.m", "shim/theme.m", "shim/testing.m"]
             c_flags: ["-fobjc-arc"]
             frameworks: ["AppKit", "WebKit"]
         }

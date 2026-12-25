@@ -25,7 +25,8 @@ const char *vein_menu_text(void)
     NSMutableString *out = [NSMutableString new];
     for (NSMenuItem *menu in NSApp.mainMenu.itemArray) {
         for (NSMenuItem *item in menu.submenu.itemArray) {
-            if (!item.isSeparatorItem) {
+            // macOS keeps hidden copies of some items, for their second shortcut.
+            if (!item.isSeparatorItem && !item.hidden) {
                 [out appendFormat:@"menu: %@ > %@ %@ %lx+%@\n", menu.submenu.title, item.title,
                     NSStringFromSelector(item.action), item.keyEquivalentModifierMask >> 17, item.keyEquivalent];
             }
