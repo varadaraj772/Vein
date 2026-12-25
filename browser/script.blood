@@ -13,6 +13,7 @@
 ///   where HINT   print where that button is; "close" is the window's own
 ///   choose ITEM  choose ITEM from the menu that was just opened
 ///   items        print what is in that menu
+///   set HINT = VALUE   change something in Settings, found by its tool tip
 ///   login N P    answer the next password prompt with name N and password P
 ///   resize W H   make the window that size
 ///   look KIND    switch to light or dark mode
@@ -121,9 +122,7 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
         let key: Key = if rest == "Return" { .Return } else if rest == "Escape" { .Escape } else if rest == "Up" { .Up } else { .Down }
         panel_key(mut b, window, key)?
     } else if word == "click" {
-        let settings: Option<Obj> = if b.settings_window is .Some(shown) { .Some(shown.window) } else { .None }
-        let in_settings = if settings is .Some(open) { Events.click(open, c_name(rest)?) } else { false }
-        if !in_settings && !Events.click(b.windows[window].chrome.window, c_name(rest)?) {
+        if !Events.click(b.windows[window].chrome.window, c_name(rest)?) {
             std.sys.Stdio.eprintln("vein: no button ${rest}")
             s.failed = true
         }
@@ -134,6 +133,14 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
         }
     } else if word == "items" {
         std.sys.Stdio.write_out("items: ${Events.menu_titles() ?? ""}\n")?
+    } else if word == "set" {
+        let gap = rest.find(" = ") ?? rest.len()
+        let value: str = if gap < rest.len() { rest[gap + 3..rest.len()] } else { "" }
+        let changed = if b.settings_window is .Some(shown) { Events.set_control(shown.window, c_name(rest[0..gap])?, c_name(value)?) } else { false }
+        if !changed {
+            std.sys.Stdio.eprintln("vein: could not set ${rest}")
+            s.failed = true
+        }
     } else if word == "drag" {
         let gap = rest.find(" ") ?? rest.len()
         let from = std.num.parse_u64(rest[0..gap]) ?? 0
@@ -150,7 +157,7 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
         let height = std.num.parse_u64(rest[gap..rest.len()].trim()) ?? 0
         Cocoa.set_content_size(b.windows[window].chrome.window, Size { width: width.to_f64(), height: height.to_f64() })
     } else if word == "look" {
-        set_look(b.app, rest == "dark")?
+        set_theme(b.app, if rest == "dark" { .Dark } else { .Light })?
     } else if word == "menus" {
         std.sys.Stdio.write_out(Events.menu_text() ?? "")?
     } else if word == "perform" {

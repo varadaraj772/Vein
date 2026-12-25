@@ -75,7 +75,14 @@ priv extern service Events {
     fn drag_tab(tabs: Obj, from: u64, to: u64) -> bool = "vein_drag_tab";
     fn snapshot(window: Obj, view: Obj, path: std.ffi.CStr) = "vein_snapshot";
     fn run_script(view: Obj, code: std.ffi.CStr, label: i64) = "vein_run_script";
-    fn clear_website_data() = "vein_clear_website_data";
+    fn clear_website_data(store: Obj, what: i64) = "vein_clear_website_data";
+    fn can_be_default() -> bool = "vein_can_be_default";
+    fn is_default_browser() -> bool = "vein_is_default_browser";
+    fn become_default_browser() = "vein_become_default_browser";
+    fn choose_folder(window: Obj, tag: i64) = "vein_choose_folder";
+    fn beep() = "vein_beep";
+    fn licenses() -> Option<str> = "vein_licenses";
+    fn set_control(window: Obj, hint: std.ffi.CStr, value: std.ffi.CStr) -> bool = "vein_set_control";
     fn color(kind: u32) -> Obj = "vein_color";
     fn write_page(view: Obj, url: std.ffi.CStr, html: std.ffi.CStr) = "vein_write_page";
     fn watch_view(view: Obj) = "vein_watch_view";
@@ -93,7 +100,10 @@ priv extern service Cocoa {
     @objc_class("NSImage") fn image_class() -> Class
     @objc_class("NSMenu") fn menu_class() -> Class
     @objc_class("NSMenuItem") fn menu_item_class() -> Class
+    @objc_class("NSPopUpButton") fn pop_up_class() -> Class
     @objc_class("NSString") fn string_class() -> Class
+    @objc_class("NSTabView") fn tab_view_class() -> Class
+    @objc_class("NSTabViewItem") fn tab_item_class() -> Class
     @objc_class("NSTextField") fn text_field_class() -> Class
     @objc_class("NSToolbar") fn toolbar_class() -> Class
     @objc_class("NSURL") fn url_class() -> Class
@@ -115,7 +125,7 @@ priv extern service Cocoa {
     @objc("setMainMenu:") fn set_main_menu(app: Obj, menu: Obj)
     @objc("setWindowsMenu:") fn set_windows_menu(app: Obj, menu: Obj)
     @objc("appearanceNamed:") fn appearance(cls: Class, name: Obj) -> Obj
-    @objc("setAppearance:") fn set_appearance(object: Obj, appearance: Obj)
+    @objc("setAppearance:") fn set_appearance(object: Obj, appearance: Option<Obj>)
     @objc("activate") fn activate(app: Obj)
     @objc("initWithTitle:") fn init_menu(menu: Obj, title: Obj) -> Obj
     @objc("addItem:") fn add_item(menu: Obj, item: Obj)
@@ -179,6 +189,18 @@ priv extern service Cocoa {
     fn labelled_button(cls: Class, title: Obj, image: Obj, target: Obj, action: Sel) -> Obj
     @objc("checkboxWithTitle:target:action:")
     fn checkbox(cls: Class, title: Obj, target: Obj, action: Sel) -> Obj
+    @objc("buttonWithTitle:target:action:")
+    fn text_button(cls: Class, title: Obj, target: Obj, action: Sel) -> Obj
+    @objc("initWithFrame:pullsDown:") fn init_pop_up(view: Obj, move frame: Rect, pulls_down: bool) -> Obj
+    @objc("addItemWithTitle:") fn add_choice(view: Obj, title: Obj)
+    @objc("removeAllItems") fn remove_choices(view: Obj)
+    @objc("selectItemAtIndex:") fn choose_index(view: Obj, index: i64)
+    @objc("indexOfSelectedItem") fn chosen_index(view: Obj) -> i64
+    @objc("setLabel:") fn set_label(item: Obj, text: Obj)
+    @objc("setView:") fn set_view(item: Obj, view: Obj)
+    @objc("addTabViewItem:") fn add_tab_item(tabs: Obj, item: Obj)
+    @objc("cell") fn cell(control: Obj) -> Obj
+    @objc("setSendsActionOnEndEditing:") fn set_sends_on_end(cell: Obj, on: bool)
     @objc("setState:") fn set_state(button: Obj, state: i64)
     @objc("setImage:") fn set_image(button: Obj, image: Obj)
     @objc("setContentTintColor:") fn set_tint(button: Obj, color: Obj)
@@ -193,6 +215,7 @@ priv extern service Cocoa {
     @objc("setPlaceholderString:") fn set_placeholder(field: Obj, text: Obj)
     @objc("selectText:") fn select_text(field: Obj, sender: Option<Obj>)
     @objc("currentEditor") fn current_editor(field: Obj) -> Option<Obj>
+    @objc("wrappingLabelWithString:") fn wrapping_label(cls: Class, text: Obj) -> Obj
     @objc("labelWithString:") fn label(cls: Class, text: Obj) -> Obj
     @objc("setFont:") fn set_font(control: Obj, font: Obj)
     @objc("systemFontOfSize:") fn system_font(cls: Class, size: f64) -> Obj
@@ -227,6 +250,7 @@ priv extern service Cocoa {
     @objc("addContentRuleList:") fn add_rule_list(controller: Obj, list: Obj)
     @objc("removeAllContentRuleLists") fn remove_all_rule_lists(controller: Obj)
     @objc("nonPersistentDataStore") fn non_persistent_data_store(cls: Class) -> Obj
+    @objc("websiteDataStore") fn data_store(config: Obj) -> Obj
     @objc("setWebsiteDataStore:") fn set_data_store(config: Obj, store: Obj)
     @objc("setApplicationNameForUserAgent:") fn set_user_agent_name(config: Obj, name: Obj)
     @objc("preferences") fn preferences(config: Obj) -> Obj

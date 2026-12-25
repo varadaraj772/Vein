@@ -470,7 +470,7 @@ choose History
 report
 choose Bookmarks
 choose Settings…
-click Show tabs on top
+set Where tabs are shown = On top
 pause 2
 js innerWidth
 choose New Private Window
@@ -499,10 +499,124 @@ wait
 report"
     same "a page from this Mac" "$(line layout 1 'sign: ')" "This page comes from this Mac"
     same "the address is centered, and 720 wide at most" "$(line layout 3 'where: ' | cut -d' ' -f1) $(line layout 4 'where: ' | cut -d' ' -f1)" "246 446"
-    same "it keeps clear of the buttons" "$(line layout 5 'where: ' | cut -d' ' -f1)" 194
+    same "it keeps clear of the buttons" "$(line layout 5 'where: ' | cut -d' ' -f1)" 224
     same "no page, no promise" "$(line layout 2 'sign: ')" "Search or enter address"
     same "Vein's own page" "$(line layout 3 'sign: ')" "Vein made this page"
     same "the window's buttons line up with the toolbar's" "$(middle layout 1)" "$(middle layout 2)"
+}
+
+# again NAME STEPS: opens the data left by drive NAME, with no address, as when Vein is started by hand.
+again() {
+    status=0
+    "$work/vein" --data-dir "$work/data-$1" --script "$2" >"$work/$1-again.txt" 2>&1 || status=$?
+    [ "$status" -eq 0 ] || { fail "$1 again: exit $status"; cat "$work/$1-again.txt"; }
+}
+
+check_settings() {
+    drive settings "key cmd+,
+set The size pages = 125%
+set Light or dark = Dark
+set download folder
+set The address of another = http://spy.test/?q=%s
+set The search engine = Bing
+set When unused tabs = Never
+set The page a new window = $site/two
+pause 3
+report
+js matchMedia('(prefers-color-scheme: dark)').matches
+click Home
+wait
+report
+set Show the licenses
+wait
+report"
+    same "settings are saved" "$(tr '\n' ',' <"$work/data-settings/settings.txt")" \
+        "tabs side,theme dark,zoom 125,search https://www.bing.com/search?q=%s,home $site/two,restore yes,downloads ,blocking yes,sleep 0,"
+    same "zoom" "$(line settings 1 'zoom: ')" 1.25
+    same "theme" "$(line settings 1 'js: ')" 1
+    same "Home" "$(line settings 2 'title: ')" two
+    same "licenses" "$(line settings 3 'title: ')" Licenses
+    rm "$work/data-settings/tabs.tsv"
+    again settings "wait
+report"
+    same "the homepage opens" "$(line settings-again 1 'title: ') $(line settings-again 1 'zoom: ')" "two 1.25"
+}
+
+check_clearing() {
+    drive clearing "js document.cookie = 'seen=yes; path=/; max-age=9999'
+key cmd+,
+set Clear the cache
+pause 5
+js 'cookie:' + document.cookie
+set Clear cookies
+pause 10
+js 'cookie:' + document.cookie
+key cmd+y
+report
+press Escape
+set Clear history
+pause 2
+key cmd+y
+report"
+    same "clearing the cache keeps you signed in" "$(line clearing 2 'js: ')" "cookie:seen=yes"
+    same "cookies are gone" "$(line clearing 3 'js: ')" "cookie:"
+    same "history is still there, and then gone" "$(rows clearing 1) $(rows clearing 2)" "*start "
+    same "from the file too" "$(cat "$work/data-clearing/history.tsv")" ""
+}
+
+check_search() {
+    drive search "key cmd+t
+report
+key cmd+,
+set The address of another = $site/find?a=%s&b=1
+go two words
+wait
+report
+key cmd+t
+pause 5
+js document.querySelector('input').placeholder
+js document.querySelector('input').value = 'c&d e' ; 1
+js document.querySelector('form').requestSubmit() ; 1
+pause 5
+wait
+report
+key cmd+t
+pause 5
+js document.querySelector('input').value = '127.0.0.1:$port/next' ; document.querySelector('form').requestSubmit() ; 1
+pause 5
+wait
+report"
+    same "the start page" "$(line search 1 'title: ')" "New Tab"
+    same "search from the address bar" "$(line search 2 'url: ')" "$site/find?a=two%20words&b=1"
+    same "the start page names the engine" "$(line search 1 'js: ')" "Search with 127.0.0.1 or enter an address"
+    same "search from the start page" "$(line search 3 'url: ')" "$site/find?a=c%26d%20e&b=1"
+    same "an address typed there" "$(line search 4 'title: ')" next
+}
+
+check_restore() {
+    drive restore "go $site/two
+wait
+key cmd+t
+go $site/three
+wait
+key cmd+1
+key cmd+shift+n
+pause 3
+go $site/secret
+wait
+pause 15"
+    if grep -q secret "$work/data-restore/tabs.tsv"; then fail "a private tab was written down"; fi
+    again restore "wait
+report
+key cmd+2
+wait
+report
+key cmd+,
+set Open the tabs
+pause 3"
+    same "the tabs are back, and only the one in front is loaded" "$(tabs restore-again 1)" "*two,~three"
+    same "the other loads when chosen" "$(line restore-again 2 'title: ') $(tabs restore-again 2)" "three  two,*three"
+    same "nothing is kept when that is switched off" "$(cat "$work/data-restore/tabs.tsv")" ""
 }
 
 check_tabs_on_top() {
@@ -524,16 +638,16 @@ key cmd+,
 key cmd+n
 pause 5
 where New Tab
-click Show tabs on top
+set Where tabs are shown = At the side
 pause 2
 where New Tab
-click Show tabs on top"
+set Where tabs are shown = On top"
     set -- $(line top 1 'js: ') $(line top 2 'js: ')
     same "the page gets the side and gives up a strip" "$(($3 - $1)) $(($2 - $4))" "220 36"
     same "New Tab follows the last tab" "$(line top 1 'where: ' | cut -d' ' -f1,2) $(line top 2 'where: ' | cut -d' ' -f1,2)" "460 44 682 44"
     same "dragged sideways" "$(tabs top 1)" "*New Tab, start, two"
     same "a new window has them on top too" "$(line top 3 'where: ' | cut -d' ' -f1,2)" "238 44"
-    same "the box in Settings moves them back" "$(line top 4 'where: ' | cut -d' ' -f1,2)" "14 74"
+    same "the choice in Settings moves them back" "$(line top 4 'where: ' | cut -d' ' -f1,2)" "14 74"
     status=0
     "$work/vein" --data-dir "$work/data-top" --url "$site/start" --script "wait
 where New Tab
@@ -779,7 +893,7 @@ pause 3"
     [ -z "$(ls "$work/data-changes/watched")" ] || fail "a page let go left something behind"
 }
 
-all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout tabs_on_top sidebar sleep viewers save changes"
+all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout settings clearing search restore tabs_on_top sidebar sleep viewers save changes"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

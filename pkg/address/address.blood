@@ -4,14 +4,6 @@ namespace address;
 /// No address longer than this, in bytes, is loaded or shown.
 pub const URL_LIMIT: u64 = 65536
 
-pub const SEARCH_URL: str = "https://duckduckgo.com/?q="
-
-priv fn search_url(words: str) -> str {
-    let out: str = SEARCH_URL
-    std.url.encode_component(mut out, words)
-    out
-}
-
 /// This Mac itself, where plain HTTP crosses no network.
 pub fn is_loopback(host: str) -> bool {
     host == "localhost" || host.ends_with(".localhost") || host == "[::1]" || is_ipv4(host) && host.starts_with("127.")
@@ -52,22 +44,22 @@ priv fn typed_host(text: str) -> str {
 
 /// Web addresses as they are, bare site names over HTTPS (HTTP on this Mac), and everything else,
 /// `javascript:` included, as a search.
-pub fn resolve_input(typed: str) -> str {
+pub fn resolve_input(typed: str, engine: str) -> str {
     let text = typed.trim()
     if text == "" || text.len() > URL_LIMIT { return "" }
     if text.starts_with("https://") || text.starts_with("http://") {
-        return try { std.url.parse(text)?.href() } catch { std.Malformed { .. } => search_url(text) }
+        return try { std.url.parse(text)?.href() } catch { std.Malformed { .. } => search_url(text, engine) }
     }
-    if has_space(text) { return search_url(text) }
+    if has_space(text) { return search_url(text, engine) }
     let guess: str = "https://"
     guess.push(text)
-    let url = try { std.url.parse(guess)? } catch { std.Malformed { .. } => { return search_url(text) } }
+    let url = try { std.url.parse(guess)? } catch { std.Malformed { .. } => { return search_url(text, engine) } }
     // The parser reads "42" and "3.14" as IPv4 addresses; only four numbers are meant as one.
-    if !looks_like_site(url) || is_ipv4(url.host) && !is_ipv4(typed_host(text)) { return search_url(text) }
+    if !looks_like_site(url) || is_ipv4(url.host) && !is_ipv4(typed_host(text)) { return search_url(text, engine) }
     if !is_loopback(url.host) { return url.href() }
     let local: str = "http://"
     local.push(text)
-    try { std.url.parse(local)?.href() } catch { std.Malformed { .. } => search_url(text) }
+    try { std.url.parse(local)?.href() } catch { std.Malformed { .. } => search_url(text, engine) }
 }
 
 priv fn parse_url(url: str) -> Option<std.url.Url> {

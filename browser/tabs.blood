@@ -70,7 +70,7 @@ priv fn insert_tab(mut b: Browser, at: Place, view: Obj, url: str, front: bool) 
 /// A new, empty tab, ready for typing.
 priv fn new_tab(mut b: Browser, window: u64) needs { Host } fails { std.Malformed } {
     let at = Place { window, tab: b.windows[window].tabs.len() }
-    insert_tab(mut b, at, new_view(b.windows[window].config), BLANK, true)?
+    insert_tab(mut b, at, new_view(b.windows[window].config, default_zoom(b)), BLANK, true)?
     show_start_page(mut b, at)?
     Cocoa.select_text(b.windows[window].chrome.address, .None)
 }
@@ -78,7 +78,7 @@ priv fn new_tab(mut b: Browser, window: u64) needs { Host } fails { std.Malforme
 /// Opens a link beside the tab it came from.
 priv fn open_beside(mut b: Browser, from: Place, url: str, front: bool) needs { Host } fails { std.Malformed } {
     let at = Place { window: from.window, tab: from.tab + 1 }
-    insert_tab(mut b, at, new_view(b.windows[from.window].config), url, front)?
+    insert_tab(mut b, at, new_view(b.windows[from.window].config, default_zoom(b)), url, front)?
     load(mut b, at, url)?
 }
 
@@ -116,7 +116,7 @@ priv fn remember_closed(mut b: Browser, window: u64, tab: Tab) needs { Host } {
 priv fn reopen_tab(mut b: Browser, window: u64) needs { Host } fails { std.Malformed } {
     let closed = b.windows[window].closed.pop() ?? { return }
     let at = Place { window, tab: b.windows[window].tabs.len() }
-    let view = new_view(b.windows[window].config)
+    let view = new_view(b.windows[window].config, default_zoom(b))
     insert_tab(mut b, at, view, closed.url, true)?
     match closed.history {
         .Some(state) => {
@@ -134,25 +134,34 @@ priv fn go_to_tab(mut b: Browser, window: u64, n: u64) needs { Host } fails { st
     if tab < count { select_tab(mut b, Place { window, tab })? }
 }
 
-/// Opens a window on `url`, or on the start page if it is empty.
+/// Opens a window on `url`, or if that is empty on the homepage. A private one opens on the start page.
 priv fn open_window(mut b: Browser, private: bool, url: str) needs { Host } fails { std.Malformed } {
+    let first: str = if url == "" && !private { b.settings.home.clone() } else { url.clone() }
     let config = if private { web_config(b.blocking, false)? } else { b.config }
-    let chrome = build_chrome(private)?
-    let view = new_view(config)
-    let window = b.windows.len()
-    let tab = new_tab_record(mut b, view, BLANK)
-    b.windows.push(Window { chrome, private, config, own_sites: b.sites.clone(), tabs: [tab], active: 0 })
-    b.current = window
-    lay_out(b, window)
+    let tab = new_tab_record(mut b, new_view(config, default_zoom(b)), BLANK)
+    let window = add_window(mut b, private, config, [tab])?
     let at = Place { window, tab: 0 }
     select_tab(mut b, at)?
+    if first == "" { show_start_page(mut b, at)? } else { load(mut b, at, first)? }
+    show_window(b, window)
+    if first == "" { Cocoa.select_text(b.windows[window].chrome.address, .None) }
+}
+
+/// A window with `tabs`, still unseen and with none of them in front. Returns its place.
+priv fn add_window(mut b: Browser, private: bool, config: Obj, move tabs: Vec<Tab>) -> u64 needs { Host } fails { std.Malformed } {
+    let chrome = build_chrome(private)?
+    let window = b.windows.len()
+    b.windows.push(Window { chrome, private, config, own_sites: b.sites.clone(), tabs, active: 0 })
+    b.current = window
+    lay_out(b, window)
     show_downloads(b)?
-    if url == "" { show_start_page(mut b, at)? } else { load(mut b, at, url)? }
-    if !b.options.hidden {
-        Cocoa.make_key_and_order_front(b.windows[window].chrome.window, .None)
-        Cocoa.activate(b.app)
-    }
-    if url == "" { Cocoa.select_text(b.windows[window].chrome.address, .None) }
+    window
+}
+
+priv fn show_window(b: Browser, window: u64) needs { Host } {
+    if b.options.hidden { return }
+    Cocoa.make_key_and_order_front(b.windows[window].chrome.window, .None)
+    Cocoa.activate(b.app)
 }
 
 /// The window is closing: lets go of its tabs, and ends Vein with the last window.

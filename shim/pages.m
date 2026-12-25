@@ -66,11 +66,17 @@ void vein_find(void *handle, const char *text, bool backwards)
     }];
 }
 
-// Removes cookies, caches and everything else sites have stored.
-void vein_clear_website_data(void)
+// Removes what sites have stored: 0 everything, 1 cookies and site data, 2 the cache.
+void vein_clear_website_data(void *store, int64_t what)
 {
-    [WKWebsiteDataStore.defaultDataStore removeDataOfTypes:WKWebsiteDataStore.allWebsiteDataTypes
-                                             modifiedSince:NSDate.distantPast completionHandler:^{}];
+    NSSet *caches = [NSSet setWithArray:@[ WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache, WKWebsiteDataTypeFetchCache ]];
+    NSMutableSet *types = [WKWebsiteDataStore.allWebsiteDataTypes mutableCopy];
+    if (what == 1) {
+        [types minusSet:caches];
+    } else if (what == 2) {
+        [types intersectSet:caches];
+    }
+    [(__bridge WKWebsiteDataStore *)store removeDataOfTypes:types modifiedSince:NSDate.distantPast completionHandler:^{}];
 }
 
 // Marks the request behind a page Vein writes. A page's own navigations always have timeout 0, so

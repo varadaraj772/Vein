@@ -1,0 +1,22 @@
+namespace address;
+
+test "every engine takes words, and only as words" {
+    for engine in engines() {
+        assert is_search(engine.template) && engine_name(engine.template) == engine.name
+        assert search_url("a&b=c d", engine.template).ends_with("q=a%26b%3Dc%20d")
+    }
+}
+
+test "an engine must be encrypted and keep the words out of its name" {
+    assert is_search("https://find.test/%s") && is_search("http://localhost:8080/?q=%s&lang=en")
+    assert !is_search("http://find.test/?q=%s") && !is_search("https://%s.test/") && !is_search("https://find.test%s")
+    assert !is_search("https://find.test/") && !is_search("https://a:b@find.test/?q=%s") && !is_search("https://find.test/%s%s")
+    assert !is_search("javascript:%s") && !is_search("") && !is_search("%s")
+    assert search_url("x", "http://find.test/?q=%s") == "https://duckduckgo.com/?q=x"
+    assert search_url("x", "http://localhost:8080/?q=%s&lang=en") == "http://localhost:8080/?q=x&lang=en"
+}
+
+test "the box on the start page" {
+    assert typed_on_start("vein:search?q=blood+a%26b%20%2B") == Option.Some("blood a&b +")
+    assert typed_on_start("vein:proceed") == Option<str>.None && typed_on_start("vein:search?q=%zz").is_none()
+}

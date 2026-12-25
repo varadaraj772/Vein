@@ -1,0 +1,63 @@
+/// The tabs that are open, kept to open them again next time. Private windows are never among them.
+namespace records;
+
+@derive(Eq)
+pub struct OpenTab { pub url: str, pub title: str, pub pinned: bool }
+
+@derive(Eq)
+pub struct OpenWindow { pub active: u64, pub tabs: Vec<OpenTab> }
+
+pub const WINDOWS_KEPT: u64 = 50
+/// In all windows together.
+pub const TABS_KEPT: u64 = 1000
+
+priv fn can_reopen(url: str) -> bool {
+    let scheme = address.scheme_of(url)
+    can_keep(url) && (scheme == "https" || scheme == "http")
+}
+
+/// A line for each window, with the place of the tab in front, and then one for each of its tabs. Pages
+/// that cannot be opened again are left out, and so are windows left empty.
+pub fn open_tabs_text(windows: Vec<OpenWindow>) -> str {
+    let out: str = ""
+    for window in windows {
+        let lines: str = ""
+        let active: u64 = 0
+        let kept: u64 = 0
+        for i in 0..window.tabs.len() {
+            let tab = window.tabs[i]
+            if i == window.active { active = kept }
+            if !can_reopen(tab.url) { continue }
+            let title = cell(tab.title)
+            let pin: str = if tab.pinned { "pinned" } else { "" }
+            lines.push("tab\t${tab.url}\t${title}\t${pin}\n")
+            kept += 1
+        }
+        if kept == 0 { continue }
+        out.push("window\t${std.num.min(active, kept - 1)}\n")
+        out.push(lines)
+    }
+    out
+}
+
+pub fn parse_open_tabs(text: str) -> Vec<OpenWindow> {
+    let windows: Vec<OpenWindow> = []
+    let count: u64 = 0
+    for line in text.lines() {
+        let cells = line.split("\t")
+        if cells.len() == 2 && cells[0] == "window" {
+            if windows.len() == WINDOWS_KEPT { break }
+            windows.push(OpenWindow { active: std.num.parse_u64(cells[1]) ?? 0, tabs: [] })
+        } else if cells.len() == 4 && cells[0] == "tab" && !windows.is_empty() && can_reopen(cells[1]) {
+            if count == TABS_KEPT { break }
+            count += 1
+            let last = windows.len() - 1
+            windows[last].tabs.push(OpenTab { url: cells[1].clone(), title: cell(cells[2]), pinned: cells[3] == "pinned" })
+        }
+    }
+    windows.retain { window => !window.tabs.is_empty() }
+    for window in mut windows {
+        window.active = std.num.min(window.active, window.tabs.len() - 1)
+    }
+    windows
+}

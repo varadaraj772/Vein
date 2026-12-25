@@ -141,8 +141,9 @@ priv fn everything_rows(b: Browser, query: str) -> Vec<Row> {
         if known.insert(found.row.detail.clone()) { all.push(found.clone()) }
     }
     let rows = sorted(move all, ROWS_SHOWN)
-    let url = address.resolve_input(query)
-    let detail: str = if url.starts_with(address.SEARCH_URL) { "Search the web" } else { "Open this address" }
+    let url = address.resolve_input(query, b.settings.search)
+    let engine = address.engine_name(b.settings.search)
+    let detail: str = if url == address.search_url(query.trim(), b.settings.search) { "Search with ${engine}" } else { "Open this address" }
     rows.push(Row { title: query.trim(), detail, choice: .Open { url } })
     rows
 }

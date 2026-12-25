@@ -47,6 +47,9 @@ pub enum Keeper {
 /// Who remembers that blocking was switched off for a site in this window.
 pub fn choice_keeper(private: bool) -> Keeper { if private { .Window } else { .Everyone } }
 
+/// Whether the window's tabs are written down, to open them again next time.
+pub fn keeps_tabs(private: bool) -> bool { !private }
+
 /// Whether the page's text may be kept on disk, to say later what changed.
 pub fn keeps_snapshot(visit: Visit) -> bool { keeps_visit(visit) }
 

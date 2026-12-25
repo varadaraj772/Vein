@@ -6,3 +6,7 @@ EasyPrivacy, snapshot of 2026-12-24. The lists in filterlists/, and the converte
 filterlists/rules.json.gz (modified from the originals, and built into the binary), are used under
 the Creative Commons Attribution-ShareAlike 3.0 Unported license (filterlists/LICENSE). They are
 not covered by the Apache License.
+
+This product includes the Blood runtime, standard library and packages (fuzzy, csv, md, ansi, yaml,
+mermaid, color and xml), Copyright 2026 Anomaly, under the MIT License
+(packaging/licenses/blood.txt).

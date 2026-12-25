@@ -1,61 +1,330 @@
-/// The settings file, and the small window that changes it.
+/// The Settings window, and what happens when something in it changes.
 namespace vein;
 
 /// Titled and closable.
 priv const SETTINGS_STYLE: u64 = 3
-priv const SETTINGS_WIDTH: f64 = 420.0
-priv const SETTINGS_HEIGHT: f64 = 110.0
+priv const SETTINGS_WIDTH: f64 = 600.0
+priv const SETTINGS_HEIGHT: f64 = 400.0
+/// Where controls start; their names end left of it.
+priv const CONTROLS: f64 = 190.0
+priv const CONTROL_WIDTH: f64 = 350.0
 
-/// The window is kept once made.
-@derive(Copy)
-priv struct SettingsWindow { window: Obj, tabs_on_top: Obj }
+/// What a control in the window stands for. Its place in `all_controls`, counted from 1, is its tag.
+@derive(Copy, Eq)
+priv enum Control { MakeDefault, Home, Restore, Folder, Licenses, Theme, TabPlace, Zoom, Sleep, Engine, Custom, Blocking, Exceptions, Unblock, ClearHistory, ClearSites, ClearCache }
+
+priv fn all_controls() -> Vec<Control> {
+    [.MakeDefault, .Home, .Restore, .Folder, .Licenses, .Theme, .TabPlace, .Zoom, .Sleep, .Engine, .Custom, .Blocking, .Exceptions, .Unblock, .ClearHistory, .ClearSites, .ClearCache]
+}
+
+priv fn control_tag(control: Control) -> i64 {
+    let all = all_controls()
+    for i in 0..all.len() {
+        if all[i] == control { return i.to_i64() + 1 }
+    }
+    0
+}
+
+/// The window, kept once made, and its controls in the order of `all_controls`.
+priv struct SettingsWindow { window: Obj, controls: Vec<Obj>, folder: Obj }
+
+priv const ZOOMS: [u64; 9] = [75, 80, 90, 100, 110, 125, 150, 175, 200]
+/// Minutes; 0 is never.
+priv const SLEEPS: [u64; 6] = [5, 15, 30, 60, 240, 0]
+
+priv fn zoom_name(percent: u64) -> str { "${percent}%" }
+
+priv fn sleep_name(minutes: u64) -> str {
+    if minutes == 0 { return "Never" }
+    if minutes < 60 { return "After ${minutes} minutes" }
+    let hours = minutes / 60
+    if hours == 1 { "After an hour" } else { "After ${hours} hours" }
+}
 
 priv fn load_settings(directory: str) -> records.Settings needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     records.parse_settings(read_own(directory, "settings.txt")?)
 }
 
+/// Lays controls out from the top of a page of the window.
+priv struct Form { page: Obj, controls: Vec<Obj>, y: f64 }
+
+priv fn put(mut form: Form, name: str, control: Obj, hint: str, width: f64) needs { Host } fails { std.Malformed } {
+    form.y -= 36.0
+    if name != "" {
+        let label = Cocoa.label(Cocoa.text_field_class(), ns_string(name)?)
+        Cocoa.set_alignment(label, RIGHT_ALIGNED)
+        place(form.page, label, Rect { x: 10.0, y: form.y + 3.0, width: CONTROLS - 18.0, height: 18.0 }, FREE_RIGHT)
+    }
+    Cocoa.set_tool_tip(control, ns_string(hint)?)
+    place(form.page, control, Rect { x: CONTROLS, y: form.y, width, height: 25.0 }, FREE_RIGHT)
+    form.controls.push(control)
+}
+
+/// Small print under the last control.
+priv fn note(mut form: Form, text: str) needs { Host } fails { std.Malformed } {
+    let label = Cocoa.wrapping_label(Cocoa.text_field_class(), ns_string(text)?)
+    Cocoa.set_font(label, Cocoa.system_font(Cocoa.font_class(), 11.0))
+    Cocoa.set_text_color(label, Cocoa.secondary_label_color(Cocoa.color_class()))
+    form.y -= 32.0
+    place(form.page, label, Rect { x: CONTROLS + 2.0, y: form.y, width: CONTROL_WIDTH, height: 30.0 }, FREE_RIGHT)
+}
+
+/// Wires a control up to report as `control`.
+priv fn wired(view: Obj, control: Control) -> Obj needs { Host } {
+    Cocoa.set_target(view, Events.target())
+    Cocoa.set_action(view, Runtime.sel(c"setting:"))
+    Cocoa.set_tag(view, control_tag(control))
+    view
+}
+
+priv fn check_box(title: str, control: Control) -> Obj needs { Host } fails { std.Malformed } {
+    wired(Cocoa.checkbox(Cocoa.button_class(), ns_string(title)?, Events.target(), Runtime.sel(c"setting:")), control)
+}
+
+priv fn push_button(title: str, control: Control) -> Obj needs { Host } fails { std.Malformed } {
+    wired(Cocoa.text_button(Cocoa.button_class(), ns_string(title)?, Events.target(), Runtime.sel(c"setting:")), control)
+}
+
+priv fn pop_up(names: Vec<str>, control: Control) -> Obj needs { Host } fails { std.Malformed } {
+    let view = Cocoa.init_pop_up(Cocoa.alloc(Cocoa.pop_up_class()), Rect { x: 0.0, y: 0.0, width: 200.0, height: 25.0 }, false)
+    for name in names {
+        Cocoa.add_choice(view, ns_string(name)?)
+    }
+    wired(view, control)
+}
+
+/// A field that reports when Return is pressed or it is left.
+priv fn entry(hint: str, control: Control) -> Obj needs { Host } fails { std.Malformed } {
+    let view = Cocoa.new(Cocoa.text_field_class())
+    Cocoa.set_placeholder(view, ns_string(hint)?)
+    Cocoa.set_single_line(view, true)
+    Cocoa.set_line_break(view, 4)
+    Cocoa.set_bezel_style(view, 1)
+    Cocoa.set_sends_on_end(Cocoa.cell(view), true)
+    wired(view, control)
+}
+
+priv fn add_page(tabs: Obj, name: str, move controls: Vec<Obj>) -> Form needs { Host } fails { std.Malformed } {
+    let page = Cocoa.new(Cocoa.view_class())
+    Cocoa.set_frame(page, Rect { x: 0.0, y: 0.0, width: SETTINGS_WIDTH - 20.0, height: SETTINGS_HEIGHT - 50.0 })
+    let item = Cocoa.new(Cocoa.tab_item_class())
+    Cocoa.set_label(item, ns_string(name)?)
+    Cocoa.set_view(item, page)
+    Cocoa.add_tab_item(tabs, item)
+    Form { page, controls, y: SETTINGS_HEIGHT - 60.0 }
+}
+
 priv fn build_settings() -> SettingsWindow needs { Host } fails { std.Malformed } {
-    let window = Cocoa.init_window(
-        Cocoa.alloc(Cocoa.window_class()),
-        Rect { x: 0.0, y: 0.0, width: SETTINGS_WIDTH, height: SETTINGS_HEIGHT },
-        SETTINGS_STYLE,
-        BACKING_BUFFERED,
-        false,
-    )
+    let size = Rect { x: 0.0, y: 0.0, width: SETTINGS_WIDTH, height: SETTINGS_HEIGHT }
+    let window = Cocoa.init_window(Cocoa.alloc(Cocoa.window_class()), size, SETTINGS_STYLE, BACKING_BUFFERED, false)
     Cocoa.set_released_when_closed(window, false)
     Cocoa.set_title(window, ns_string("Settings")?)
-    let root = Cocoa.content_view(window)
-    let tabs_on_top = Cocoa.checkbox(Cocoa.button_class(), ns_string("Show tabs on top of the page")?, Events.target(), Runtime.sel(c"command:"))
-    Cocoa.set_tag(tabs_on_top, tag_of(.MoveTabBar).to_i64())
-    Cocoa.set_tool_tip(tabs_on_top, ns_string("Show tabs on top of the page")?)
-    place(root, tabs_on_top, Rect { x: 24.0, y: 62.0, width: SETTINGS_WIDTH - 48.0, height: 22.0 }, FREE_RIGHT)
-    let note = Cocoa.label(Cocoa.text_field_class(), ns_string("When off, they are at the side. Shortcut: ⌥⌘S")?)
-    Cocoa.set_font(note, Cocoa.system_font(Cocoa.font_class(), 11.0))
-    Cocoa.set_text_color(note, Cocoa.secondary_label_color(Cocoa.color_class()))
-    place(root, note, Rect { x: 44.0, y: 40.0, width: SETTINGS_WIDTH - 68.0, height: 16.0 }, FREE_RIGHT)
+    let tabs = Cocoa.new(Cocoa.tab_view_class())
+    place(Cocoa.content_view(window), tabs, Rect { x: 0.0, y: 4.0, width: SETTINGS_WIDTH, height: SETTINGS_HEIGHT - 10.0 }, FREE_WIDTH | FREE_HEIGHT)
+
+    let controls: Vec<Obj> = []
+    let form = add_page(tabs, "General", move controls)?
+    put(mut form, "Default browser:", push_button("Make Vein the Default…", .MakeDefault)?, "Ask macOS to open web links in Vein", 200.0)?
+    put(mut form, "Homepage:", entry("Vein's start page", .Home)?, "The page a new window opens with", CONTROL_WIDTH)?
+    put(mut form, "When Vein opens:", check_box("Open the tabs from last time", .Restore)?, "Open the tabs from last time", CONTROL_WIDTH)?
+    note(mut form, "Private windows are never opened again.")?
+    put(mut form, "Save downloads in:", push_button("Choose…", .Folder)?, "Choose the download folder", 100.0)?
+    let folder = Cocoa.label(Cocoa.text_field_class(), ns_string("")?)
+    Cocoa.set_line_break(folder, 5)
+    place(form.page, folder, Rect { x: CONTROLS + 106.0, y: form.y + 4.0, width: CONTROL_WIDTH - 106.0, height: 17.0 }, FREE_RIGHT)
+    put(mut form, "About Vein:", push_button("Show Licenses", .Licenses)?, "Show the licenses of what Vein is made of", 140.0)?
+
+    controls = std.mem.replace(mut form.controls, [])
+    form = add_page(tabs, "Tabs and Look", move controls)?
+    put(mut form, "Theme:", pop_up(["Same as this Mac", "Light", "Dark"], .Theme)?, "Light or dark", 200.0)?
+    put(mut form, "Tabs:", pop_up(["At the side", "On top"], .TabPlace)?, "Where tabs are shown", 200.0)?
+    note(mut form, "⌥⌘S moves them.")?
+    let sizes: Vec<str> = []
+    for percent in ZOOMS {
+        sizes.push(zoom_name(percent))
+    }
+    put(mut form, "Page zoom:", pop_up(sizes, .Zoom)?, "The size pages open at", 200.0)?
+    let waits: Vec<str> = []
+    for minutes in SLEEPS {
+        waits.push(sleep_name(minutes))
+    }
+    put(mut form, "Put unused tabs to sleep:", pop_up(waits, .Sleep)?, "When unused tabs give their memory back", 200.0)?
+    note(mut form, "A sleeping tab gives its memory back, and loads again when you return to it.")?
+
+    controls = std.mem.replace(mut form.controls, [])
+    form = add_page(tabs, "Search", move controls)?
+    let names: Vec<str> = []
+    for engine in address.engines() {
+        names.push(engine.name.clone())
+    }
+    names.push("Another")
+    put(mut form, "Search with:", pop_up(names, .Engine)?, "The search engine", 200.0)?
+    put(mut form, "Address:", entry("https://example.com/?q=%s", .Custom)?, "The address of another search engine", CONTROL_WIDTH)?
+    note(mut form, "%s stands for the words. Vein sends nothing until you press Return.")?
+
+    controls = std.mem.replace(mut form.controls, [])
+    form = add_page(tabs, "Privacy", move controls)?
+    put(mut form, "Ad blocking:", check_box("Block ads and trackers", .Blocking)?, "Block ads and trackers", CONTROL_WIDTH)?
+    put(mut form, "Not blocked on:", pop_up([], .Exceptions)?, "Sites where blocking is off", CONTROL_WIDTH)?
+    put(mut form, "", push_button("Block on This Site Again", .Unblock)?, "Turn blocking back on for the chosen site", 200.0)?
+    note(mut form, "The shield in the toolbar turns blocking off for the site you are on.")?
+    put(mut form, "Clear:", push_button("History…", .ClearHistory)?, "Clear history", 200.0)?
+    put(mut form, "", push_button("Cookies and Site Data…", .ClearSites)?, "Clear cookies and site data", 200.0)?
+    put(mut form, "", push_button("Cache", .ClearCache)?, "Clear the cache", 200.0)?
+
     Cocoa.center(window)
-    SettingsWindow { window, tabs_on_top }
+    SettingsWindow { window, controls: form.controls, folder }
 }
 
 priv fn show_settings(mut b: Browser) needs { Host } fails { std.Malformed } {
-    let shown = match b.settings_window {
-        .Some(made) => made
-        .None => build_settings()?
-    }
-    b.settings_window = .Some(shown)
-    Cocoa.set_state(shown.tabs_on_top, if b.settings.tabs_on_top { 1 } else { 0 })
-    if !b.options.hidden { Cocoa.make_key_and_order_front(shown.window, .None) }
+    if b.settings_window is .None { b.settings_window = .Some(build_settings()?) }
+    fill_settings(b)?
+    if b.settings_window is .Some(shown) && !b.options.hidden { Cocoa.make_key_and_order_front(shown.window, .None) }
 }
 
-/// Puts the tabs of every window on top, or back at the side, and remembers it.
-priv fn move_tab_bar(mut b: Browser) needs { Host } fails { std.sys.IoError } {
-    b.settings.tabs_on_top = !b.settings.tabs_on_top
-    std.sys.write_text("${b.directory}/settings.txt", records.settings_text(b.settings))?
-    if b.settings_window is .Some(shown) { Cocoa.set_state(shown.tabs_on_top, if b.settings.tabs_on_top { 1 } else { 0 }) }
+priv fn position(of: u64, all: [u64]) -> i64 {
+    for i in 0..all.len() {
+        if all[i] == of { return i.to_i64() }
+    }
+    -1
+}
+
+/// Shows the settings as they are.
+priv fn fill_settings(b: Browser) needs { Host } fails { std.Malformed } {
+    let .Some(shown) = b.settings_window else { return }
+    let settings = b.settings
+    let all = all_controls()
+    for i in 0..all.len() {
+        let view = shown.controls[i]
+        match all[i] {
+            .MakeDefault => {
+                let already = Events.is_default_browser()
+                Cocoa.set_title(view, ns_string(if already { "Vein Is the Default" } else { "Make Vein the Default…" })?)
+                Cocoa.set_enabled(view, !already && Events.can_be_default())
+            }
+            .Home => Cocoa.set_text(view, ns_string(settings.home)?)
+            .Restore => Cocoa.set_state(view, if settings.restore { 1 } else { 0 })
+            .Theme => Cocoa.choose_index(view, match settings.theme { .System => 0, .Light => 1, .Dark => 2 })
+            .TabPlace => Cocoa.choose_index(view, if settings.tabs_on_top { 1 } else { 0 })
+            .Zoom => Cocoa.choose_index(view, position(settings.zoom, ZOOMS))
+            .Sleep => Cocoa.choose_index(view, position(settings.sleep, SLEEPS))
+            .Engine => Cocoa.choose_index(view, engine_index(settings.search))
+            .Custom => {
+                let own = engine_index(settings.search) == address.engines().len().to_i64()
+                Cocoa.set_text(view, ns_string(if own { settings.search } else { "" })?)
+            }
+            .Blocking => Cocoa.set_state(view, if settings.blocking { 1 } else { 0 })
+            .Exceptions => {
+                Cocoa.remove_choices(view)
+                for site in b.sites {
+                    Cocoa.add_choice(view, ns_string(site)?)
+                }
+                Cocoa.set_enabled(view, !b.sites.is_empty())
+            }
+            .Unblock => Cocoa.set_enabled(view, !b.sites.is_empty())
+            .Folder | .Licenses | .ClearHistory | .ClearSites | .ClearCache => {}
+        }
+    }
+    Cocoa.set_text(shown.folder, ns_string(downloads_folder(b)?)?)
+}
+
+/// The place of the engine in the list; one the user added comes last.
+priv fn engine_index(search: str) -> i64 {
+    let all = address.engines()
+    for i in 0..all.len() {
+        if all[i].template == search { return i.to_i64() }
+    }
+    all.len().to_i64()
+}
+
+/// The control with `tag` changed: `number` is its state or place in its list, `text` what it says.
+priv fn setting_changed(mut b: Browser, tag: u64, number: u64, text: str) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let all = all_controls()
+    // 0: macOS has answered whether Vein becomes the default.
+    if tag == 0 { return fill_settings(b)? }
+    if tag > all.len() { return }
+    let yes: str = if number == 1 { "yes" } else { "no" }
+    match all[tag - 1] {
+        .MakeDefault => if !b.options.hidden { Events.become_default_browser() }
+        .Home => {
+            let home: str = if text.trim() == "" { "" } else { address.resolve_input(text, address.DEFAULT_SEARCH) }
+            change(mut b, "home", home)?
+        }
+        .Restore => change(mut b, "restore", yes)?
+        .Folder => {
+            if text == "" { choose_folder(b) } else { change(mut b, "downloads", text)? }
+        }
+        .Licenses => show_licenses(mut b)?
+        .Theme => change(mut b, "theme", if number == 1 { "light" } else if number == 2 { "dark" } else { "system" })?
+        .TabPlace => change(mut b, "tabs", if number == 1 { "top" } else { "side" })?
+        .Zoom => if number < ZOOMS.len() { change(mut b, "zoom", "${ZOOMS[number]}")? }
+        .Sleep => if number < SLEEPS.len() { change(mut b, "sleep", "${SLEEPS[number]}")? }
+        .Engine => {
+            let engines = address.engines()
+            if number < engines.len() { change(mut b, "search", engines[number].template)? } else { ask_for_engine(b) }
+        }
+        .Custom => if text != "" { change(mut b, "search", text.trim())? }
+        .Blocking => change(mut b, "blocking", yes)?
+        .Exceptions => {}
+        .Unblock => if number_of_site(b) is .Some(site) { change_exceptions(mut b, records.toggled(b.sites, site))? }
+        .ClearHistory => forget_history(mut b)?
+        .ClearSites => forget_sites(b)?
+        .ClearCache => Events.clear_website_data(Cocoa.data_store(b.config), CLEAR_CACHE)
+    }
+}
+
+/// The site chosen in the list of exceptions.
+priv fn number_of_site(b: Browser) -> Option<str> needs { Host } {
+    let .Some(shown) = b.settings_window else { return .None }
+    let chosen = Cocoa.chosen_index(shown.controls[control_tag(.Exceptions).to_u64() - 1])
+    if chosen < 0 || chosen.to_u64() >= b.sites.len() { return .None }
+    .Some(b.sites[chosen.to_u64()].clone())
+}
+
+/// "Another" was chosen: the address is still to be typed.
+priv fn ask_for_engine(b: Browser) needs { Host } {
+    if b.settings_window is .Some(shown) { Cocoa.select_text(shown.controls[control_tag(.Custom).to_u64() - 1], .None) }
+}
+
+priv fn choose_folder(b: Browser) needs { Host } {
+    if b.settings_window is .Some(shown) { Events.choose_folder(shown.window, control_tag(.Folder)) }
+}
+
+/// Changes one setting, saves it and acts on it. A value it cannot have is put back.
+priv fn change(mut b: Browser, name: str, value: str) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let old_zoom = b.settings.zoom
+    if records.change_setting(mut b.settings, name, value) {
+        std.sys.write_text("${b.directory}/settings.txt", records.settings_text(b.settings))?
+        if name == "theme" { set_theme(b.app, b.settings.theme)? }
+        if name == "tabs" { place_all_tabs(mut b) }
+        if name == "zoom" { zoom_all(b, old_zoom) }
+        if name == "blocking" { reload_blocking(mut b)? }
+    } else if !b.options.hidden {
+        Events.beep()
+    }
+    fill_settings(b)?
+}
+
+/// Lays out every window again after the tabs changed sides.
+priv fn place_all_tabs(mut b: Browser) needs { Host } {
     for w in 0..b.windows.len() {
         // Whoever moves the tabs wants to see them.
         b.windows[w].tabs_shown = true
         lay_out(b, w)
+    }
+}
+
+priv fn default_zoom(b: Browser) -> f64 { b.settings.zoom.to_f64() / 100.0 }
+
+/// Pages still at the old size get the new one; those the user zoomed keep theirs.
+priv fn zoom_all(b: Browser, old: u64) needs { Host } {
+    let before = old.to_f64() / 100.0
+    for window in b.windows {
+        for tab in window.tabs {
+            if is_asleep(tab) { continue }
+            let now = Cocoa.zoom(tab.view)
+            if now > before - 0.01 && now < before + 0.01 { Cocoa.set_zoom(tab.view, default_zoom(b)) }
+        }
     }
 }
 

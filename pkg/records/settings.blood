@@ -1,21 +1,82 @@
 /// What the user chose in Settings.
 namespace records;
 
-@derive(Copy)
+@derive(Copy, Eq)
+pub enum Theme { System, Light, Dark }
+
+@derive(Eq)
 pub struct Settings {
     /// Above the page instead of beside it.
     pub tabs_on_top: bool = false,
+    pub theme: Theme = .System,
+    /// The size of pages, in percent.
+    pub zoom: u64 = 100,
+    /// The search engine; see `address.is_search`.
+    pub search: str = address.DEFAULT_SEARCH,
+    /// The page a window opens with; empty means the start page.
+    pub home: str = "",
+    /// Open the tabs from last time.
+    pub restore: bool = true,
+    /// Where downloads go; empty means the user's Downloads folder.
+    pub downloads: str = "",
+    pub blocking: bool = true,
+    /// Minutes out of sight before a tab sleeps; 0 means never.
+    pub sleep: u64 = 30,
 }
 
-/// One setting per line. Anything unknown is skipped, so the setting keeps its default.
+/// One setting per line, its name and then its value. Anything unknown or out of bounds is skipped, so
+/// that setting keeps its default.
 pub fn parse_settings(text: str) -> Settings {
     let settings = Settings {}
     for line in text.lines() {
-        if line == "tabs top" { settings.tabs_on_top = true }
+        let gap = line.find(" ") ?? { continue }
+        let name: str = line[0..gap].clone()
+        let value: str = line[gap + 1..line.len()].clone()
+        let _ = change_setting(mut settings, name, value)
     }
     settings
 }
 
+/// Returns whether `value` was one the setting can have.
+pub fn change_setting(mut settings: Settings, name: str, value: str) -> bool {
+    if name == "tabs" && (value == "top" || value == "side") {
+        settings.tabs_on_top = value == "top"
+    } else if name == "theme" && (value == "system" || value == "light" || value == "dark") {
+        settings.theme = if value == "light" { .Light } else if value == "dark" { .Dark } else { .System }
+    } else if name == "zoom" {
+        let percent = std.num.parse_u64(value) ?? { return false }
+        if percent < 50 || percent > 300 { return false }
+        settings.zoom = percent
+    } else if name == "search" {
+        if !address.is_search(value) || !can_keep(value) { return false }
+        settings.search = value.clone()
+    } else if name == "home" {
+        let scheme = address.scheme_of(value)
+        if value != "" && (!can_keep(value) || scheme != "https" && scheme != "http") { return false }
+        settings.home = value.clone()
+    } else if name == "downloads" {
+        if value != "" && (!value.starts_with("/") || value.len() > 1000 || cell(value) != value) { return false }
+        settings.downloads = value.clone()
+    } else if name == "sleep" {
+        let minutes = std.num.parse_u64(value) ?? { return false }
+        if minutes > 1440 { return false }
+        settings.sleep = minutes
+    } else if name == "restore" && (value == "yes" || value == "no") {
+        settings.restore = value == "yes"
+    } else if name == "blocking" && (value == "yes" || value == "no") {
+        settings.blocking = value == "yes"
+    } else {
+        return false
+    }
+    true
+}
+
+priv fn yes_or_no(on: bool) -> str { if on { "yes" } else { "no" } }
+
 pub fn settings_text(settings: Settings) -> str {
-    if settings.tabs_on_top { "tabs top\n" } else { "tabs side\n" }
+    let tabs: str = if settings.tabs_on_top { "top" } else { "side" }
+    let theme: str = match settings.theme { .System => "system", .Light => "light", .Dark => "dark" }
+    let restore = yes_or_no(settings.restore)
+    let blocking = yes_or_no(settings.blocking)
+    "tabs ${tabs}\ntheme ${theme}\nzoom ${settings.zoom}\nsearch ${settings.search}\nhome ${settings.home}\nrestore ${restore}\ndownloads ${settings.downloads}\nblocking ${blocking}\nsleep ${settings.sleep}\n"
 }

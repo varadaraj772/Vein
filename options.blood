@@ -1,13 +1,12 @@
 /// Command-line options.
 namespace vein;
 
-priv const HOME_URL: str = "https://example.com"
-
 priv struct Options {
     /// Run without ever appearing on screen.
     hidden: bool,
     /// Steps to run while hidden, then exit; see `browser/script.blood`.
     script: str,
+    /// Empty means what the user chose in Settings.
     url: str,
     /// Where compiled rules and settings are kept; empty means the user's Library folder.
     data_dir: str,
@@ -17,8 +16,8 @@ priv struct Options {
     sites_off: Vec<str>,
     /// Feed WebKit an invalid rule list, to exercise the failure path.
     bad_rules: bool,
-    /// Seconds out of sight before a tab sleeps.
-    sleep_after: u64,
+    /// Seconds out of sight before a tab sleeps, instead of the setting.
+    sleep_after: Option<u64>,
 }
 
 /// Loads the page and says what happened.
@@ -30,12 +29,12 @@ priv fn parse_options(args: Vec<str>) -> Options fails { std.Malformed } {
     let options = Options {
         hidden: false,
         script: "",
-        url: HOME_URL,
+        url: "",
         data_dir: "",
         filters: "",
         sites_off: [],
         bad_rules: false,
-        sleep_after: SLEEP_AFTER,
+        sleep_after: .None,
     }
     loop (i: u64 = 0) {
         if i >= args.len() { break }
@@ -57,7 +56,7 @@ priv fn parse_options(args: Vec<str>) -> Options fails { std.Malformed } {
             options.hidden = true
             options.script = value.clone()
         } else if arg == "--sleep-after" {
-            options.sleep_after = std.num.parse_u64(value) ?? { fail std.Malformed { at: i } }
+            options.sleep_after = .Some(std.num.parse_u64(value) ?? { fail std.Malformed { at: i } })
         } else if arg == "--data-dir" {
             options.data_dir = value.clone()
         } else if arg == "--filters" {

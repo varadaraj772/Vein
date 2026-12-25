@@ -32,6 +32,8 @@ priv enum Event {
     TabIdle { view: Obj },
     RowMoved { list: Obj, row: u64, to: u64 },
     ScriptResult { view: Obj, label: i64, text: str },
+    /// Something in the Settings window; see `browser/settings.blood`.
+    SettingChanged { tag: u64, number: u64, text: str },
     Unknown,
 }
 
@@ -108,6 +110,7 @@ priv fn read_event() -> Event needs { Events } {
         21 => .ScriptResult { view: source, label: number, text }
         22 => .LoginAsked { view: source, login: LoginRequest { token: Events.token(), server: text, failures: number } }
         23 => .PageType { view: source, mime: text }
+        24 => .SettingChanged { tag: number.to_u64(), number: Events.token(), text }
         _ => .Unknown
     }
 }

@@ -1,7 +1,21 @@
 namespace records;
 
-test "settings read back, and damage means the defaults" {
-    assert parse_settings(settings_text(Settings { tabs_on_top: true })).tabs_on_top
-    assert !parse_settings(settings_text(Settings {})).tabs_on_top
-    assert !parse_settings("").tabs_on_top && !parse_settings("tabs topmost\n\0tabs top").tabs_on_top
+test "damage means the defaults" {
+    assert parse_settings("") == Settings {}
+    assert parse_settings("tabs topmost\n\0tabs top\nzoom 1\nzoom 9999\nsleep -1\ntheme\nblocking off") == Settings {}
+    assert parse_settings("search http://spy.test/?q=%s\nhome javascript:alert(1)\ndownloads ../x") == Settings {}
+    assert parse_settings("tabs top\nnonsense\nzoom 125").zoom == 125
+}
+
+test "settings always read back as themselves" {
+    verify.property(.{ name: "settings", trials: 3000 }) { mut t =>
+        let settings = Settings { tabs_on_top: t.bool(), restore: t.bool(), blocking: t.bool() }
+        let names: Vec<str> = ["theme", "zoom", "search", "home", "downloads", "sleep"]
+        let values: Vec<str> = ["dark", "light", "80", "0", "https://find.test/?q=%s", "https://a.test/", "/tmp/a b", ""]
+        for _ in 0..6 {
+            let value = if t.bool() { values[t.pick(values.len())].clone() } else { any_text(mut t) }
+            let _ = change_setting(mut settings, names[t.pick(names.len())], value)
+        }
+        parse_settings(settings_text(settings)) == settings
+    }
 }

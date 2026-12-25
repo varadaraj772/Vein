@@ -81,6 +81,36 @@ const char *vein_frame_text(void *window_handle, const char *hint)
     return kept.UTF8String;
 }
 
+// Sets the control whose tool tip contains `hint`, as the user would: a choice by its name, a field by
+// its text. Buttons are only pressed.
+bool vein_set_control(void *window_handle, const char *hint, const char *value)
+{
+    NSTabView *pages = ((__bridge NSWindow *)window_handle).contentView.subviews.firstObject;
+    for (NSTabViewItem *page in pages.tabViewItems) {
+        [pages selectTabViewItem:page];
+        NSControl *control = (NSControl *)view_with_hint(page.view, @(hint), NSControl.class);
+        if (!control) {
+            continue;
+        }
+        if (!control.enabled) {
+            return false;
+        }
+        if ([control isKindOfClass:NSPopUpButton.class]) {
+            [(NSPopUpButton *)control selectItemWithTitle:@(value)];
+            if (!((NSPopUpButton *)control).selectedItem) {
+                return false;
+            }
+        } else if ([control isKindOfClass:NSButton.class]) {
+            [(NSButton *)control performClick:nil];
+            return true;
+        } else {
+            control.stringValue = @(value);
+        }
+        return [NSApp sendAction:control.action to:control.target from:control];
+    }
+    return false;
+}
+
 // Has the control or page that holds the keyboard carry out a standard menu command.
 bool vein_perform(void *window_handle, const char *action)
 {

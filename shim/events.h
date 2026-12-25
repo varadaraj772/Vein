@@ -25,6 +25,7 @@ enum {
     VeinScriptResult,      // source: view; number: what vein_run_script was given; text: the result
     VeinLoginAsked,        // source: view; number: refusals so far; text: server; token: the prompt's words
     VeinPageType,          // source: view; text: the MIME type of the page about to be shown
+    VeinSettingChanged,    // source: window; number: the control's tag; token: its state or place; text: what it says
 };
 
 // VeinNavigate flags.

@@ -25,19 +25,21 @@ priv fn web_config(blocking: Blocking, keep_data: bool) -> Obj needs { Host } fa
     config
 }
 
-priv fn prepare_view(view: Obj) needs { Cocoa } {
+/// `zoom` is the size its pages open at; 1 is actual size.
+priv fn prepare_view(view: Obj, zoom: f64) needs { Cocoa } {
+    Cocoa.set_zoom(view, zoom)
     Cocoa.set_swipe_enabled(view, true)
     Cocoa.set_magnification_enabled(view, true)
 }
 
-priv fn new_view(config: Obj) -> Obj needs { Host } {
+priv fn new_view(config: Obj, zoom: f64) -> Obj needs { Host } {
     let view = Cocoa.init_web_view(
         Cocoa.alloc(Cocoa.web_view_class()),
         Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT - TOOLBAR },
         config,
     )
     Events.watch_view(view)
-    prepare_view(view)
+    prepare_view(view, zoom)
     view
 }
 

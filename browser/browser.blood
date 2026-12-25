@@ -76,6 +76,8 @@ priv struct Browser {
     windows: Vec<Window>,
     settings: records.Settings,
     settings_window: Option<SettingsWindow> = .None,
+    /// What the file of open tabs holds.
+    saved_tabs: str = "",
     /// The window used last.
     current: u64 = 0,
     /// Set when Vein must stop.
@@ -149,7 +151,7 @@ priv fn refresh(b: Browser, window: u64) needs { Host } fails { std.Malformed } 
         let shown: str = if url == BLANK { "" } else { url }
         Cocoa.set_text(chrome.address, ns_string(shown)?)
     }
-    show_shield(chrome, address.host_of(url), sites_in(b, window))?
+    show_shield(chrome, address.host_of(url), sites_in(b, window), b.settings.blocking)?
     show_star(chrome, url, records.is_bookmarked(b.bookmarks, url))?
     show_safety(chrome, address.safety_of(address.Shown {
         url: url.clone(),
@@ -169,7 +171,8 @@ priv fn load(mut b: Browser, at: Place, url: str) needs { Host } fails { std.Mal
 
 priv fn show_start_page(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
     b.windows[at.window].tabs[at.tab].url = BLANK
-    let _ = Cocoa.load_html(b.windows[at.window].tabs[at.tab].view, ns_string(if b.windows[at.window].private { pages.private_start_page() } else { pages.start_page() })?, .None)
+    let engine = address.engine_name(b.settings.search)
+    let _ = Cocoa.load_html(b.windows[at.window].tabs[at.tab].view, ns_string(if b.windows[at.window].private { pages.private_start_page(engine) } else { pages.start_page(engine) })?, .None)
 }
 
 /// Shows `html` as the page at `url`, so Back, Forward and Reload treat it as that page.
@@ -214,6 +217,7 @@ priv fn load_failed(mut b: Browser, at: Place, url: str, code: i64, message: str
 /// Turns blocking on or off for the current site and reloads. A private window keeps the choice to
 /// itself, so no trace of the site is left.
 priv fn toggle_blocking(mut b: Browser) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    if !b.settings.blocking { return }
     let at = active_place(b)
     let host = address.host_of(b.windows[at.window].tabs[at.tab].url)
     if !address.is_domain(host) {
@@ -222,31 +226,62 @@ priv fn toggle_blocking(mut b: Browser) needs { Host } fails { std.sys.IoError, 
     }
     let sites = records.toggled(sites_in(b, at.window), host)
     let state: str = if records.is_off(sites, host) { "off" } else { "on" }
-    let loaded = match session.choice_keeper(b.windows[at.window].private) {
-        .Everyone => {
-            save_sites(b.directory, sites)?
-            load_blocking("${b.directory}/rules", b.custom, sites)?
-        }
-        .Window => load_private_blocking(b.directory, b.custom, sites)?
+    match session.choice_keeper(b.windows[at.window].private) {
+        .Everyone => change_exceptions(mut b, sites)?
+        .Window => block_privately(mut b, b.windows[at.window].config, sites)?
     }
+    if b.exit is .Some(_) { return }
+    std.sys.Stdio.eprintln("vein: blocking is now ${state} for ${host}")
+    let _ = Cocoa.reload(b.windows[at.window].tabs[at.tab].view)
+    refresh(b, at.window)?
+}
+
+/// Changes the sites where windows that are not private block nothing.
+priv fn change_exceptions(mut b: Browser, sites: Vec<str>) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    save_sites(b.directory, sites)?
+    b.sites = sites.clone()
+    block_everywhere(mut b)?
+    fill_settings(b)?
+}
+
+/// Gives the windows that are not private the rules they should have now.
+priv fn block_everywhere(mut b: Browser) needs { Host } fails { std.Malformed } {
+    let loaded = if b.settings.blocking { load_blocking("${b.directory}/rules", b.custom, b.sites)? } else { Result<Blocking, str>.Ok(Blocking { lists: [] }) }
     match loaded {
-        .Err(reason) => {
-            refuse_to_browse(b.app, reason, !b.options.hidden)?
-            b.exit = .Some(2)
-        }
+        .Err(reason) => stop_browsing(mut b, reason)?
         .Ok(blocking) => {
-            replace_rules(b.windows[at.window].config, blocking)
-            if b.windows[at.window].private {
-                b.windows[at.window].own_sites = sites
-            } else {
-                b.sites = sites
-                b.blocking = blocking
-            }
-            std.sys.Stdio.eprintln("vein: blocking is now ${state} for ${host}")
-            let _ = Cocoa.reload(b.windows[at.window].tabs[at.tab].view)
-            refresh(b, at.window)?
+            replace_rules(b.config, blocking)
+            b.blocking = blocking
         }
     }
+}
+
+/// The same for the private windows that share `config`.
+priv fn block_privately(mut b: Browser, config: Obj, sites: Vec<str>) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let loaded = if b.settings.blocking { load_private_blocking(b.directory, b.custom, sites)? } else { Result<Blocking, str>.Ok(Blocking { lists: [] }) }
+    match loaded {
+        .Err(reason) => stop_browsing(mut b, reason)?
+        .Ok(blocking) => {
+            replace_rules(config, blocking)
+            for w in 0..b.windows.len() {
+                if b.windows[w].config == config { b.windows[w].own_sites = sites.clone() }
+            }
+        }
+    }
+}
+
+/// Blocking was switched on or off for good; loaded pages follow when they are next loaded.
+priv fn reload_blocking(mut b: Browser) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    block_everywhere(mut b)?
+    for w in 0..b.windows.len() {
+        if b.windows[w].private { block_privately(mut b, b.windows[w].config, b.windows[w].own_sites.clone())? }
+        refresh(b, w)?
+    }
+}
+
+priv fn stop_browsing(mut b: Browser, reason: str) needs { Host } fails { std.Malformed } {
+    refuse_to_browse(b.app, reason, !b.options.hidden)?
+    b.exit = .Some(2)
 }
 
 /// The sites where this window blocks nothing.
@@ -266,11 +301,35 @@ priv fn bookmark_page(mut b: Browser, at: Place) needs { Host } fails { std.sys.
     refresh(b, at.window)?
 }
 
+/// What `Events.clear_website_data` removes.
+priv const CLEAR_ALL: i64 = 0
+priv const CLEAR_SITES: i64 = 1
+priv const CLEAR_CACHE: i64 = 2
+
 priv fn forget_everything(mut b: Browser) needs { Host } fails { std.sys.IoError, std.Malformed } {
     if !confirm(b, "Clear history and website data?", "This removes your history and signs you out of every site. Bookmarks and watched pages stay.", "Clear")? { return }
     b.history = []
     clear_history(b.directory)?
-    Events.clear_website_data()
+    Events.clear_website_data(Cocoa.data_store(b.config), CLEAR_ALL)
+}
+
+priv fn forget_history(mut b: Browser) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    if !confirm(b, "Clear history?", "This forgets every page you visited. Bookmarks and watched pages stay.", "Clear")? { return }
+    b.history = []
+    clear_history(b.directory)?
+}
+
+priv fn forget_sites(b: Browser) needs { Host } fails { std.Malformed } {
+    if !confirm(b, "Clear cookies and site data?", "This signs you out of every site.", "Clear")? { return }
+    Events.clear_website_data(Cocoa.data_store(b.config), CLEAR_SITES)
+}
+
+/// Opens the licenses of Vein and of what is built into it.
+priv fn show_licenses(mut b: Browser) needs { Host } fails { std.Malformed } {
+    let window = b.current
+    new_tab(mut b, window)?
+    let html = pages.licenses_page(Events.licenses() ?? "")
+    let _ = Cocoa.load_html(b.windows[window].tabs[b.windows[window].active].view, ns_string(html)?, .None)
 }
 
 /// Remembers a page that finished loading.
@@ -304,6 +363,7 @@ priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std
         .Forward => { let _ = Cocoa.go_forward(view) }
         .Reload => { let _ = Cocoa.reload(view) }
         .Stop => Cocoa.stop_loading(view)
+        .GoHome => go_home(mut b, at)?
         .NewTab => new_tab(mut b, at.window)?
         .CloseTab => close_tab(mut b, at)?
         .ReopenTab => reopen_tab(mut b, at.window)?
@@ -323,7 +383,7 @@ priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std
             b.windows[at.window].tabs_shown = !b.windows[at.window].tabs_shown
             lay_out(b, at.window)
         }
-        .MoveTabBar => move_tab_bar(mut b)?
+        .MoveTabBar => change(mut b, "tabs", if b.settings.tabs_on_top { "side" } else { "top" })?
         .ShowSettings => show_settings(mut b)?
         .MoveTabUp => if at.tab > 0 { move_tab(mut b, at, at.tab - 1)? }
         .MoveTabDown => move_tab(mut b, at, at.tab + 1)?
@@ -338,7 +398,7 @@ priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std
         .FindPrevious => find(b, at.window, true)?
         .ZoomIn => Cocoa.set_zoom(view, next_zoom(Cocoa.zoom(view), true))
         .ZoomOut => Cocoa.set_zoom(view, next_zoom(Cocoa.zoom(view), false))
-        .ZoomReset => Cocoa.set_zoom(view, 1.0)
+        .ZoomReset => Cocoa.set_zoom(view, default_zoom(b))
         .ToggleBlocking => toggle_blocking(mut b)?
     }
 }
@@ -348,16 +408,25 @@ priv fn address_key(mut b: Browser, window: u64, key: Key, text: str) needs { Ho
     if key != .Return && key != .Escape { return }
     let at = Place { window, tab: b.windows[window].active }
     let _ = Cocoa.make_first_responder(b.windows[window].chrome.window, b.windows[window].tabs[at.tab].view)
-    let url = address.resolve_input(text)
-    if key == .Return && url != "" {
-        if address.scheme_of(url) == "https" && !text.contains("://") {
-            try_https(mut b, at, address.with_scheme(url, "http"), url, false)?
-        } else {
-            b.windows[window].tabs[at.tab].tried = ""
-            load(mut b, at, url)?
-        }
-    }
+    if key == .Return { open_typed(mut b, at, text)? }
     refresh(b, window)?
+}
+
+/// Loads what the user typed: an address, or words to search for.
+priv fn open_typed(mut b: Browser, at: Place, text: str) needs { Host } fails { std.Malformed } {
+    let url = address.resolve_input(text, b.settings.search)
+    if url == "" { return }
+    if address.scheme_of(url) == "https" && !text.contains("://") {
+        return try_https(mut b, at, address.with_scheme(url, "http"), url, false)?
+    }
+    b.windows[at.window].tabs[at.tab].tried = ""
+    load(mut b, at, url)?
+}
+
+priv fn go_home(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    if b.settings.home == "" { return show_start_page(mut b, at)? }
+    let home = b.settings.home.clone()
+    load(mut b, at, home)?
 }
 
 /// A link such as `mailto:`, which another app handles if the user agrees.
@@ -380,6 +449,12 @@ priv fn decide(mut b: Browser, at: Place, request: Request) -> i64 needs { Host 
         // Only Vein's own warning page has this button.
         let tab = b.windows[at.window].tabs[at.tab]
         if tab.own_page && tab.warned != "" { accept_http(mut b, at)? }
+        return CANCEL
+    }
+    if address.typed_on_start(request.url) is .Some(typed) {
+        // Only a start page has this box. A page can write in an empty tab it opened, but not search from it.
+        let tab = b.windows[at.window].tabs[at.tab]
+        if tab.url == BLANK && !tab.linked { open_typed(mut b, at, typed)? }
         return CANCEL
     }
     let scheme = address.scheme_of(request.url)
@@ -518,7 +593,7 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
             if find_tab(b, view) is .Some(at) { page_crashed(mut b, at)? }
         }
         .ViewOpened { view, opener } => {
-            prepare_view(view)
+            prepare_view(view, default_zoom(b))
             match find_tab(b, opener) {
                 .Some(at) => {
                     let beside = Place { window: at.window, tab: at.tab + 1 }
@@ -554,6 +629,7 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
             }
             if label == SCRIPT_STEP { std.sys.Stdio.write_out("js: ${text}\n")? }
         }
+        .SettingChanged { tag, number, text } => setting_changed(mut b, tag, number, text)?
         .Unknown => {}
     }
 }

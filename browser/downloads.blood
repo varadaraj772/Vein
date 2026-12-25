@@ -37,6 +37,7 @@ priv fn free_path(folder: str, name: str, downloads: Vec<Download>) -> str needs
 }
 
 priv fn downloads_folder(b: Browser) -> str needs { std.sys.Env } fails { std.Malformed } {
+    if b.settings.downloads != "" { return b.settings.downloads.clone() }
     if b.options.hidden { return "${b.directory}/downloads" }
     let .Some(home) = std.sys.Env.var("HOME") else { fail std.Malformed { at: 0 } }
     "${home}/Downloads"

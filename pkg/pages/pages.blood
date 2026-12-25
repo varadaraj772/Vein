@@ -57,13 +57,14 @@ blockquote { margin: 1em 0; padding-left: 18px; border-left: 3px solid #dc1f3a; 
 priv fn page_html(title: str, body: str) -> str { page_with(title, Look { style: PAGE_STYLE, policy: "" }, body) }
 
 /// `policy` adds to what the page may load, which is otherwise nothing.
-priv struct Look { style: str, policy: str }
+/// `form` is where a form may send, which is otherwise nowhere.
+priv struct Look { style: str, policy: str, form: str = "'none'" }
 
 priv fn page_with(title: str, look: Look, body: str) -> str {
     let safe_title = escape_html(title)
     """
 <!DOCTYPE html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; ${look.policy}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action ${look.form}; ${look.policy}">
 <meta name="viewport" content="width=device-width"><title>${safe_title}</title>
 <style>
 :root { color-scheme: light dark; }
@@ -74,11 +75,36 @@ ${look.style}</style></head><body><main>${body}</main></body></html>
 """
 }
 
-pub fn start_page() -> str { page_html("New Tab", "") }
+priv const START_STYLE: str = """
+main { max-width: 560px; padding: 22vh 24px 48px; text-align: center; }
+h1 { font-size: 34px; font-weight: 600; letter-spacing: -0.5px; margin: 0 0 24px; color: light-dark(#dc1f3a, #ff5c73); }
+p { color: light-dark(#5a5456, #b0b0b0); }
+input { box-sizing: border-box; width: 100%; padding: 12px 18px; font: inherit; font-size: 16px; color: inherit; border: 1px solid light-dark(#ddd7d9, #3a3235); border-radius: 12px; background: light-dark(#ffffff, #1a1617); }
+input:focus { outline: 2px solid light-dark(#dc1f3a, #ff5c73); outline-offset: -1px; }
+"""
+
+/// The box on the start page. It only sends when Return is pressed, and only to Vein.
+priv fn search_box(engine: str) -> str {
+    let name = escape_html(engine)
+    "<form action=\"${address.START_SEARCH}\"><input name=\"q\" type=\"text\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"Search with ${name} or enter an address\" aria-label=\"Search\"></form>"
+}
+
+/// WebKit holds the results Vein loads to this policy as well, as if the form had been sent on.
+priv const START_FORM: str = "vein: https: http:"
+
+/// `engine` is the name of the search engine.
+pub fn start_page(engine: str) -> str {
+    page_with("New Tab", Look { style: START_STYLE, policy: "", form: START_FORM }, "<h1>Vein</h1>${search_box(engine)}")
+}
 
 /// The same in a private window, with what that does and does not hide.
-pub fn private_start_page() -> str {
-    page_html("New Tab", "<h1>Private window</h1><p>Vein keeps no history, cookies or cache from this window, and forgets the rest when it closes. Bookmarks you add and files you download stay.</p><p>Websites, your employer and your internet provider can still see what you do.</p>")
+pub fn private_start_page(engine: str) -> str {
+    page_with("New Tab", Look { style: START_STYLE, policy: "", form: START_FORM }, "<h1>Private window</h1>${search_box(engine)}<p>Vein keeps no history, cookies or cache from this window, and forgets the rest when it closes. Bookmarks you add and files you download stay.</p><p>Websites, your employer and your internet provider can still see what you do.</p>")
+}
+
+pub fn licenses_page(text: str) -> str {
+    let safe = escape_html(text)
+    page_with("Licenses", Look { style: "main { max-width: 760px; padding: 48px 24px; } pre { font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; }", policy: "" }, "<h1>Licenses</h1><pre>${safe}</pre>")
 }
 
 pub fn crash_page() -> str {

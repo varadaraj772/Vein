@@ -1,0 +1,63 @@
+/// Search engines: an address with `%s` where the words go.
+namespace address;
+
+@derive(Eq)
+pub struct Engine { pub name: str, pub template: str }
+
+pub const DEFAULT_SEARCH: str = "https://duckduckgo.com/?q=%s"
+
+pub fn engines() -> Vec<Engine> {
+    [
+        Engine { name: "DuckDuckGo", template: DEFAULT_SEARCH },
+        Engine { name: "Google", template: "https://www.google.com/search?q=%s" },
+        Engine { name: "Bing", template: "https://www.bing.com/search?q=%s" },
+        Engine { name: "Brave", template: "https://search.brave.com/search?q=%s" },
+    ]
+}
+
+/// What an engine is called: its own name, or the host of one the user added.
+pub fn engine_name(template: str) -> str {
+    for engine in engines() {
+        if engine.template == template { return engine.name.clone() }
+    }
+    host_of(template)
+}
+
+/// Whether words may be sent to `template`: over HTTPS, or to this Mac, and after the site's name, so
+/// they cannot change where they go.
+pub fn is_search(template: str) -> bool {
+    if template.len() > 1000 || has_login(template) || template.contains(" ") { return false }
+    let words = template.find("%s") ?? { return false }
+    if template[words + 2..template.len()].contains("%s") { return false }
+    let scheme = scheme_of(template)
+    let host = host_of(template)
+    if host == "" || scheme != "https" && !(scheme == "http" && is_loopback(host)) { return false }
+    let start = (template.find("//") ?? { return false }) + 2
+    let end = template[start..template.len()].find("/") ?? { return false }
+    start + end < words
+}
+
+/// The address of the results for `words`. An unusable template falls back to the default.
+pub fn search_url(words: str, template: str) -> str {
+    let used: str = if is_search(template) { template } else { DEFAULT_SEARCH }
+    let at = used.find("%s") ?? used.len()
+    let out: str = used[0..at].clone()
+    std.url.encode_component(mut out, words)
+    if at + 2 < used.len() { out.push(used[at + 2..used.len()]) }
+    out
+}
+
+/// Where the box on Vein's start page sends what was typed. Only Vein answers this address.
+pub const START_SEARCH: str = "vein:search"
+
+/// What was typed into that box, or `None` if `url` did not come from it.
+pub fn typed_on_start(url: str) -> Option<str> {
+    if !url.starts_with("vein:search?q=") || url.len() > URL_LIMIT { return .None }
+    let out: str = ""
+    let coded: str = url[14..url.len()].clone()
+    let typed = coded.replace("+", " ")
+    try {
+        std.url.decode_component(typed, mut out)?
+        .Some(out)
+    } catch { std.Malformed { .. } => .None }
+}

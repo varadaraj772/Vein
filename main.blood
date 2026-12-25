@@ -1,6 +1,6 @@
 /// Vein: starting up, and the loop that runs until the last window closes.
 ///
-/// Ads and trackers are blocked before the first page loads. Certificate checks are WebKit's
+/// Ads and trackers are blocked before the first page loads, unless the user turned that off. Certificate checks are WebKit's
 /// defaults: Vein passes every certificate challenge straight back (`shim/login.m`).
 namespace vein;
 
@@ -17,14 +17,25 @@ priv fn data_directory(chosen: str) -> str needs { std.sys.Env } fails { std.Mal
 /// Handles events until something sets `exit`, which becomes the exit status.
 priv fn run(mut b: Browser) -> u8 needs { Host } fails { std.sys.IoError, std.Malformed } {
     let script = parse_script(b.options.script)
+    // Whether something happened since the open tabs were last looked at.
+    let changed = false
+    let saved = now_seconds()
     loop {
         let pool = Runtime.pool_push()
         defer Runtime.pool_pop(pool)
-        let waiting = Events.next(if b.options.hidden { TICK } else { 60.0 })
+        let waiting = Events.next(if b.options.hidden { TICK } else if changed { SAVE_AFTER } else { 60.0 })
         if waiting {
             handle(mut b, read_event())?
-        } else if b.options.hidden {
-            advance(mut b, mut script)?
+            changed = true
+            // A page that is never quiet must not keep them from being saved.
+            if now_seconds() - saved >= SAVE_AT_LEAST {
+                save_tabs(mut b)?
+                saved = now_seconds()
+            }
+        } else {
+            save_tabs(mut b)?
+            changed = false
+            if b.options.hidden { advance(mut b, mut script)? }
         }
         check_sleep(mut b)?
         if b.exit is .Some(status) { return status }
@@ -46,11 +57,15 @@ priv fn browse(move options: Options) -> u8 needs { Host } fails { std.sys.IoErr
     }
     let custom: Option<str> = if options.filters == "" { .None } else { .Some(read_filters(options.filters)?) }
 
+    let settings = load_settings(directory)?
+    set_theme(app, settings.theme)?
     let loaded: Result<Blocking, str> = if options.bad_rules {
         match compile("${directory}/rules", "bad", "[]")? {
             .Ok(list) => .Ok(Blocking { lists: [list] })
             .Err(reason) => .Err(reason.clone())
         }
+    } else if !settings.blocking {
+        .Ok(Blocking { lists: [] })
     } else {
         load_blocking("${directory}/rules", custom, sites)?
     }
@@ -65,9 +80,8 @@ priv fn browse(move options: Options) -> u8 needs { Host } fails { std.sys.IoErr
             let url = options.url.clone()
             let history = load_history(directory)?
             let bookmarks = load_bookmarks(directory)?
-            let settings = load_settings(directory)?
             let b = Browser { app, options, directory, custom, sites, blocking, config, history, bookmarks, settings, windows: [] }
-            open_window(mut b, false, url)?
+            if url != "" || !restore_tabs(mut b)? { open_window(mut b, false, url)? }
             run(mut b)?
         }
     }

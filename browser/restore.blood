@@ -1,0 +1,48 @@
+/// Keeping the open tabs in a file, and opening them again. Private windows are never in it.
+namespace vein;
+
+/// The longest the file may lag behind, in seconds. Quitting does not wait for Vein to write.
+priv const SAVE_AFTER: f64 = 1.0
+priv const SAVE_AT_LEAST: i64 = 5
+
+priv fn open_windows(b: Browser) -> Vec<records.OpenWindow> {
+    let windows: Vec<records.OpenWindow> = []
+    for window in b.windows {
+        if !session.keeps_tabs(window.private) { continue }
+        let tabs: Vec<records.OpenTab> = []
+        for tab in window.tabs {
+            tabs.push(records.OpenTab { url: tab.url.clone(), title: tab.title.clone(), pinned: false })
+        }
+        windows.push(records.OpenWindow { active: window.active, tabs })
+    }
+    windows
+}
+
+/// Writes the open tabs down if they changed. Called when nothing else is waiting. With no window left
+/// the file stays, so closing the last one is no different from quitting.
+priv fn save_tabs(mut b: Browser) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if b.windows.is_empty() { return }
+    let text: str = if b.settings.restore { records.open_tabs_text(open_windows(b)) } else { "" }
+    if text == b.saved_tabs { return }
+    std.sys.Fs.write_atomic("${b.directory}/tabs.tsv", std.bytes.of_str(text))?
+    b.saved_tabs = text
+}
+
+/// Opens the windows from last time, and returns whether there were any. Only the tabs in front load;
+/// the others sleep until they are chosen.
+priv fn restore_tabs(mut b: Browser) -> bool needs { Host } fails { std.sys.IoError, std.Malformed } {
+    if !b.settings.restore { return false }
+    let windows = records.parse_open_tabs(read_own(b.directory, "tabs.tsv")?)
+    for saved in windows {
+        let tabs: Vec<Tab> = []
+        for tab in saved.tabs {
+            let made = new_tab_record(mut b, NO_VIEW, tab.url)
+            made.title = tab.title.clone()
+            tabs.push(made)
+        }
+        let window = add_window(mut b, false, b.config, tabs)?
+        select_tab(mut b, Place { window, tab: saved.active })?
+        show_window(b, window)
+    }
+    !windows.is_empty()
+}

@@ -15,7 +15,7 @@ priv fn any_address(mut t: std.Tape) -> str {
 
 test "whatever is typed becomes a web address or nothing" {
     verify.property(.{ name: "typed", trials: 3000 }) { mut t =>
-        let url = resolve_input(any_address(mut t))
+        let url = resolve_input(any_address(mut t), DEFAULT_SEARCH)
         url == "" || scheme_of(url) == "https" || scheme_of(url) == "http"
     }
 }
@@ -41,5 +41,5 @@ test "the lock is only for a page that came encrypted" {
 
 test "a very long address is not loaded" {
     let long = std.text.repeat("a", URL_LIMIT)
-    assert resolve_input("https://a.test/${long}") == ""
+    assert resolve_input("https://a.test/${long}", DEFAULT_SEARCH) == ""
 }

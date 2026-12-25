@@ -1,0 +1,33 @@
+namespace records;
+
+test "windows and tabs come back in order" {
+    let tabs: Vec<OpenTab> = [
+        OpenTab { url: "https://a.test/", title: "a\tb", pinned: true },
+        OpenTab { url: "about:blank", title: "New Tab", pinned: false },
+        OpenTab { url: "http://b.test/x", title: "", pinned: false },
+    ]
+    let empty: Vec<OpenTab> = [OpenTab { url: "about:blank", title: "", pinned: false }]
+    let windows: Vec<OpenWindow> = [OpenWindow { active: 2, tabs }, OpenWindow { active: 0, tabs: empty }]
+    let read = parse_open_tabs(open_tabs_text(windows))
+    assert read.len() == 1 && read[0].active == 1 && read[0].tabs.len() == 2
+    assert read[0].tabs[0] == OpenTab { url: "https://a.test/", title: "a b", pinned: true }
+    assert read[0].tabs[1].url == "http://b.test/x"
+}
+
+test "a damaged file gives only pages that can be opened, and a tab in front" {
+    verify.property(.{ name: "open tabs", trials: 3000 }) { mut t =>
+        let starts: Vec<str> = ["window\t", "tab\t", "tab\thttps://a.test/\t", "\tpinned\n", "\n", "\t"]
+        let text: str = ""
+        for _ in 0..t.uint_span(0, 12) {
+            text.push(if t.bool() { starts[t.pick(starts.len())].clone() } else { any_text(mut t) })
+        }
+        let sound = true
+        for window in parse_open_tabs(text) {
+            if window.active >= window.tabs.len() { sound = false }
+            for tab in window.tabs {
+                if !can_reopen(tab.url) || cell(tab.title) != tab.title { sound = false }
+            }
+        }
+        sound
+    }
+}
