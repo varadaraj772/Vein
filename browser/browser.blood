@@ -28,6 +28,10 @@ priv struct Tab {
     asked_plain: bool = false,
     /// The HTTP address that Vein's warning page is about.
     warned: str = "",
+    /// What the server said the page is, such as `text/csv`.
+    mime: str = "",
+    /// The address of the file being laid out.
+    viewing: str = "",
     /// A server waiting for the user to sign in, until the tab is in front.
     login: Option<Login> = .None,
 }
@@ -454,10 +458,14 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
                 page_changed(mut b, at)?
             }
         }
+        .PageType { view, mime } => {
+            if find_tab(b, view) is .Some(at) { b.windows[at.window].tabs[at.tab].mime = mime }
+        }
         .PageFinished { view } => {
             if find_tab(b, view) is .Some(at) {
                 page_changed(mut b, at)?
                 record_visit(mut b, at)?
+                view_file(mut b, at)?
             }
         }
         .PageChanged { view } => {
@@ -510,6 +518,9 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
         .ScriptResult { view, label, text } => {
             if label == ARTICLE {
                 if find_tab(b, view) is .Some(at) { show_article(mut b, at, text)? }
+            }
+            if label == FILE_TEXT {
+                if find_tab(b, view) is .Some(at) { show_file(mut b, at, text)? }
             }
             if label == SCRIPT_STEP { std.sys.Stdio.write_out("js: ${text}\n")? }
         }

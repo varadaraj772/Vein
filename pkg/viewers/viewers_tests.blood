@@ -1,0 +1,59 @@
+namespace viewers;
+
+test "the server's word decides, and then the name" {
+    assert kind_of("text/csv", "https://a.test/export?x") == .Some(.Csv)
+    assert kind_of("text/plain", "https://a.test/b/README.MD?raw=1") == .Some(.Markdown)
+    assert kind_of("text/plain", "https://a.test/x.yml") == .Some(.Yaml) && kind_of("text/plain", "https://a.test/x.mmd") == .Some(.Mermaid)
+    assert kind_of("text/plain", "https://a.test/notes") is .None && kind_of("text/plain", "https://a.test/x.csv/") is .None
+    assert kind_of("text/html", "https://a.test/README.md") is .None && kind_of("", "") is .None
+}
+
+test "a table has a head, quoted cells and any separator" {
+    let html = csv_view("a,b\n\"x, <i>\",\"say \"\"hi\"\"\"\n", ',').html
+    assert html == "<table><tr><th>a</th><th>b</th></tr><tr><td>x, &lt;i&gt;</td><td>say &quot;hi&quot;</td></tr></table>"
+    assert separator_in("a;b\n1,5;2") == ';' && separator_in("a\tb") == '\t' && separator_in("a") == ','
+    assert csv_view("a\n\"b", ',').note == "Line 2: a quote is never closed"
+}
+
+test "a long table shows its first rows" {
+    let view = csv_view(std.text.repeat("1,2\n", 6000), ',')
+    assert view.note == "6000 rows, 2 columns; the first 5000 are shown" && view.html.split("<tr>").len() == 5001
+}
+
+test "Markdown has tables, tasks and anchors, and no HTML of its own" {
+    let html = markdown_view("# Set up\n\n- [x] done\n\n|a|b|\n|-|-|\n|1|2|\n\n<script>x</script>\n\n[go](javascript:x) [ok](docs/a.md)").html
+    assert html.contains("id=\"set-up\"") && html.contains("<table>") && html.contains("checkbox") && html.contains("href=\"docs/a.md\"")
+    assert !html.contains("<script") && !html.contains("javascript:")
+}
+
+test "diagrams are drawn, alone and inside Markdown" {
+    let source = "flowchart LR\n  A[Start & go] -->|\"yes\"| B{<b>End</b>}\n"
+    let alone = mermaid_view(source)
+    assert alone.html.contains("<svg") && alone.html.contains("Start &amp; go") && !alone.html.contains("<b>")
+    let inside = markdown_view("before\n\n```mermaid\n${source}```\n\nafter\n\n```mermaid\nsequenceDiagram\n```\n").html
+    assert inside.split("<svg").len() == 2 && inside.contains("before") && inside.contains("after") && inside.contains("sequenceDiagram")
+    assert mermaid_view("sequenceDiagram\nA->>B: x").note.starts_with("Vein draws flowcharts only")
+}
+
+test "YAML is a tree, and aliases stay aliases" {
+    let html = yaml_view("name: Vein\nport: 80\non: true\nnone: ~\nquoted: \"80\"\nlist: &l\n  - a\n  - {b: <c>}\nagain: *l\n").html
+    assert html.contains("<code>name</code>: <span>Vein</span>") && html.contains("<b>80</b>") && html.contains("<b>true</b>")
+    assert html.contains("<i>null</i>") && html.contains("<span>80</span>") && html.contains("<i>&amp;l</i>") && html.contains("<i>*l</i>")
+    assert html.contains("<span>&lt;c&gt;</span>")
+    assert yaml_view("a: 1\n---\nb: 2\n").note == "YAML, 2 documents"
+    assert yaml_view("a: [1").note.starts_with("Line ")
+}
+
+test "files made to grow are refused or stay small" {
+    let laughs: str = "a0: &a0 [x]\n"
+    for i in 1u64..60 {
+        let before = i - 1
+        laughs.push("a${i}: &a${i} [*a${before},*a${before},*a${before},*a${before}]\n")
+    }
+    assert yaml_view(laughs).html.len() < 100000
+    let links = std.text.repeat("[a] ", 100000)
+    let address = std.text.repeat("x", 1000000)
+    assert markdown_view("${links}\n\n[a]: /${address}\n").note.starts_with("Its links")
+    assert !yaml_view(std.text.repeat("[", 100000)).html.contains("<ul>")
+    assert yaml_view(std.text.repeat("- ", 100000)).note.starts_with("Line ")
+}

@@ -4,7 +4,7 @@ Package {
     version: "0.1.0"
     entry: "vein.main"
     caps: [.Clock, .Env, .Fs, .Stdio]
-    deps: [Dep { name: "address" }, Dep { name: "filters" }, Dep { name: "records" }, Dep { name: "pages" }, Dep { name: "session" }, Dep { name: "search" }]
+    deps: [Dep { name: "address" }, Dep { name: "filters" }, Dep { name: "records" }, Dep { name: "pages" }, Dep { name: "session" }, Dep { name: "search" }, Dep { name: "viewers" }]
     ffi: Ffi {
         // Every Objective-C class, selector and C function the bindings in cocoa.blood may use.
         // Generated from cocoa.blood by scripts/ffi-symbols.sh.

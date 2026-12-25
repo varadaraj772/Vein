@@ -20,7 +20,7 @@ blocking on by default.
 ## Phase 2: developer features
 
 - [x] Cmd-K fuzzy search over tabs, history, bookmarks and actions
-- [ ] Viewers for CSV, Markdown, YAML and Mermaid, with "show raw"
+- [x] Viewers for CSV, Markdown, YAML and Mermaid, with "show raw"
 - [ ] Save page as Markdown
 - [ ] "What changed?" for chosen pages: local snapshots, never from private windows
 - [x] Sleeping inactive tabs
@@ -47,6 +47,8 @@ blocking on by default.
 - Update the bundled lists regularly; they ask to be refreshed every 4 days.
 - Convert more filters: `domain=` filters that also cover frames are skipped today.
 - Element hiding.
+- Viewers for files sent as `application/yaml`, which WebKit downloads, and for Mermaid diagrams other than
+  flowcharts, which Blood's `mermaid` cannot draw.
 - A start page and a theme that match the icon.
 - Developer ID signing and notarization for the `.app`.
 

@@ -1,0 +1,48 @@
+/// Which files Vein lays out itself, and the page for each.
+namespace viewers;
+
+@derive(Copy, Eq, Show)
+pub enum Kind { Csv, Tsv, Markdown, Yaml, Mermaid }
+
+/// A file laid out: HTML, and a few words about it.
+priv struct View { html: str, note: str }
+
+priv fn kind_of_ending(ending: str) -> Option<Kind> {
+    if ending == "csv" { return .Some(.Csv) }
+    if ending == "tsv" || ending == "tab" { return .Some(.Tsv) }
+    if ending == "md" || ending == "markdown" || ending == "mdown" { return .Some(.Markdown) }
+    if ending == "yaml" || ending == "yml" { return .Some(.Yaml) }
+    if ending == "mmd" || ending == "mermaid" { return .Some(.Mermaid) }
+    .None
+}
+
+/// The viewer for a file sent as `mime` from `url`. Many servers send every such file as plain text;
+/// then its name decides. Whatever a server calls HTML stays a web page.
+pub fn kind_of(mime: str, url: str) -> Option<Kind> {
+    if mime == "text/csv" { return .Some(.Csv) }
+    if mime == "text/tab-separated-values" { return .Some(.Tsv) }
+    if mime == "text/markdown" || mime == "text/x-markdown" { return .Some(.Markdown) }
+    if mime == "text/yaml" || mime == "text/x-yaml" { return .Some(.Yaml) }
+    if mime == "text/vnd.mermaid" { return .Some(.Mermaid) }
+    if mime != "text/plain" { return .None }
+    let name = std.text.lower(address.file_name(url))
+    let dot = std.text.rfind(name, ".") ?? { return .None }
+    kind_of_ending(name[dot + 1..name.len()].clone())
+}
+
+/// The page for a file's `text`. A file that cannot be read is shown as it is, with the reason.
+pub fn page(kind: Kind, url: str, text: str) -> str {
+    let view = match kind {
+        .Csv => csv_view(text, separator_in(text))
+        .Tsv => csv_view(text, '\t')
+        .Markdown => markdown_view(text)
+        .Yaml => yaml_view(text)
+        .Mermaid => mermaid_view(text)
+    }
+    pages.file_page(address.file_name(url), pages.FileView { html: view.html, note: view.note, raw: text.clone() })
+}
+
+priv fn unreadable(text: str, reason: str) -> View {
+    let safe = pages.escape_html(text)
+    View { html: "<pre>${safe}</pre>", note: reason.clone() }
+}

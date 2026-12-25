@@ -17,6 +17,8 @@ of its own.
   their letters: `npw` finds New Private Window. `'exact`, `^start`, `end$` and `!not` work too.
 - Tabs out of sight for 30 minutes sleep to free memory, and load again when chosen. A tab that plays
   media, uses the camera or microphone, or holds text you typed stays awake.
+- CSV, TSV, Markdown, YAML and Mermaid files open laid out, with a "Show raw" switch. Mermaid diagrams
+  are drawn inside Markdown too; only flowcharts for now.
 - Reader mode (Cmd-Shift-R) shows an article without the page around it.
 - History, bookmarks, several windows, and private windows that save nothing. Find in page and zoom.
 - Downloads go to your Downloads folder, marked so macOS checks them. Vein never opens one.
@@ -126,6 +128,7 @@ before it exists. WebKit enforces them.
 | `pkg/records/` | History, bookmarks and sites as text; safe file names |
 | `pkg/pages/` | The pages Vein writes itself, reader mode included |
 | `pkg/search/` | Fuzzy search for the command palette and lists |
+| `pkg/viewers/` | CSV, Markdown, YAML and Mermaid files as pages |
 | `pkg/session/` | Rules for tabs and private windows, with their model check |
 | `tools/convert.blood` | Regenerates the bundled rules |
 | `filterlists/` | EasyList and EasyPrivacy, their license and the converted rules |

@@ -118,3 +118,11 @@ pub fn is_domain(s: str) -> bool {
     }
     !s.is_empty() && !s.starts_with(".") && !s.ends_with(".")
 }
+
+/// The last part of an address's path, or its host if the path is bare.
+pub fn file_name(url: str) -> str {
+    let .Some(parsed) = parse_url(url) else { return "" }
+    let slash = std.text.rfind(parsed.path, "/") ?? { return parsed.host.clone() }
+    if slash + 1 == parsed.path.len() { return parsed.host.clone() }
+    parsed.path[slash + 1..parsed.path.len()].clone()
+}

@@ -1,0 +1,32 @@
+/// Data files shown as pages. WebKit loads the file as text; Vein reads that and writes its own page in
+/// its place, so nothing is fetched twice.
+namespace vein;
+
+/// Marks the file's text in a `ScriptResult`.
+priv const FILE_TEXT: i64 = 3
+
+/// The text WebKit shows for a plain file, or "" if it is too long to lay out.
+priv const READ_FILE: str = """
+(() => {
+  const text = document.querySelector('pre')?.textContent ?? '';
+  return text.length > 2000000 ? '' : text;
+})()
+"""
+
+/// Starts laying out the page that finished loading, if it is a file Vein has a viewer for.
+priv fn view_file(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let tab = b.windows[at.window].tabs[at.tab]
+    if tab.own_page || viewers.kind_of(tab.mime, tab.url) is .None { return }
+    let url = tab.url.clone()
+    Events.run_script(tab.view, c_name(READ_FILE)?, FILE_TEXT)
+    b.windows[at.window].tabs[at.tab].viewing = url
+}
+
+priv fn show_file(mut b: Browser, at: Place, text: str) needs { Host } fails { std.Malformed } {
+    let url = std.mem.replace(mut b.windows[at.window].tabs[at.tab].viewing, "")
+    let tab = b.windows[at.window].tabs[at.tab]
+    // The tab may have moved on since.
+    if text == "" || tab.own_page || tab.url != url { return }
+    let .Some(kind) = viewers.kind_of(tab.mime, url) else { return }
+    write_page(mut b, at, url, viewers.page(kind, url, text))?
+}

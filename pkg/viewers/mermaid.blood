@@ -1,0 +1,23 @@
+/// Diagrams, drawn as pictures without scripts. `mermaid` draws flowcharts only.
+namespace viewers;
+
+priv fn style() -> mermaid.Style { mermaid.Style { max_width: 1000.0, ..mermaid.Style.dark() } }
+
+priv fn draw(source: str) -> Option<str> {
+    let view = mermaid_view(source)
+    if view.note == DRAWN { .Some(view.html) } else { .None }
+}
+
+priv const DRAWN: str = "Flowchart"
+
+priv fn mermaid_view(text: str) -> View {
+    try {
+        let picture = mermaid.render_svg_bare(text, style())?
+        View { html: "<div class=\"diagram\">${picture}</div>", note: DRAWN }
+    } catch {
+        mermaid.Error.Empty => unreadable(text, "The diagram is empty")
+        mermaid.Error.UnsupportedDiagram { header, .. } => unreadable(text, "Vein draws flowcharts only, not ${header}")
+        mermaid.Error.Syntax { line, message, .. } => unreadable(text, "Line ${line}: ${message}")
+        mermaid.Error.LimitExceeded { .. } => unreadable(text, "The diagram is too large to draw")
+    }
+}

@@ -9,6 +9,19 @@ import base64, http.server, socket, ssl, sys, threading, urllib.parse
 LOGIN = "Basic " + base64.b64encode(b"me:hunter2").decode()
 
 
+# Name: type and text.
+FILES = {
+    "people.csv": ("text/csv", 'name,town\nAda,"London, UK"\nAlan,<b>Wilmslow</b>\n'),
+    "README.md": ("text/plain", "# Set up\n\nSee [the end](#the-end) and [next](/next).\n\n|a|b|\n|-|-|\n|1|2|\n\n```mermaid\n"
+                  "flowchart LR\n  A[Start] --> B{Ready?}\n  B -->|yes| C[Go]\n```\n\n## The end\n\n- [x] done\n"),
+    "config.yaml": ("text/yaml", "service: web\nport: 8080\nhosts:\n  - a.test\n  - b.test\n"),
+    "flow.mmd": ("text/plain", "flowchart TD\n  A[Client] --> B[(Cache)]\n  B --> C{Hit?}\n  C -->|no| D[Server]\n"),
+    "broken.yml": ("text/plain", "a: [1\nb: 2\n"),
+    "page.md": ("text/html", "<title>a web page</title><p>served as HTML</p>"),
+    "notes.txt": ("text/plain", "a,b\n1,2\n"),
+}
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         secure = isinstance(self.connection, ssl.SSLSocket)
@@ -31,6 +44,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Disposition", 'attachment; filename="../../notes.txt"')
             self.end_headers()
             return self.wfile.write(b"saved by the test")
+        if self.path.startswith("/data/"):
+            kind, text = FILES[self.path.removeprefix("/data/")]
+            self.send_response(200)
+            self.send_header("Content-Type", kind + "; charset=utf-8")
+            self.end_headers()
+            return self.wfile.write(text.encode())
         name = self.path.split("?")[0].strip("/") or "index"
         body = f"<!DOCTYPE html><title>{name}</title><h1>{name}</h1>"
         body += '<p id="words">The quick brown fox.</p><a id="next" href="/next">next</a>'

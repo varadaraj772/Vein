@@ -1,0 +1,67 @@
+/// Markdown as GitHub writes it, with its Mermaid diagrams drawn.
+namespace viewers;
+
+/// The longest page made, in bytes.
+priv const PAGE_LIMIT: u64 = 67108864
+priv const DIAGRAMS_DRAWN: u64 = 50
+
+/// Many short links can share one very long address, and each is written out in full. This is more
+/// than they can come to: the longest paragraph that could hold an address, once for every bracket.
+priv fn link_text(text: str) -> u64 {
+    let brackets: u64 = 0
+    for i in 0..text.len() {
+        if text.byte(i) == '[' { brackets += 1 }
+    }
+    let longest: u64 = 0
+    let length: u64 = 0
+    let defines = false
+    for line in text.lines() {
+        if line.trim() == "" {
+            length = 0
+            defines = false
+            continue
+        }
+        length += line.len() + 1
+        if line.contains("]:") { defines = true }
+        if defines { longest = std.num.max(longest, length) }
+    }
+    brackets * longest
+}
+
+priv fn markdown_view(text: str) -> View {
+    if link_text(text) > PAGE_LIMIT { return unreadable(text, "Its links are too long to lay out") }
+    // Raw HTML in the file is shown as text.
+    let html = md.to_html_with(text, md.Options { flavor: .Gfm, heading_ids: true })
+    let drawn = with_diagrams(html)
+    View { html: "<div class=\"markdown\">${drawn}</div>", note: "Markdown" }
+}
+
+priv const DIAGRAM: str = "<pre><code class=\"language-mermaid\">"
+priv const DIAGRAM_END: str = "</code></pre>"
+
+/// Draws the Mermaid code blocks in `html`. One that cannot be drawn stays as code.
+priv fn with_diagrams(html: str) -> str {
+    let parts = html.split(DIAGRAM)
+    let out: str = parts[0].clone()
+    for i in 1..parts.len() {
+        let end = parts[i].find(DIAGRAM_END) ?? parts[i].len()
+        let source = unescaped(parts[i][0..end].clone())
+        let drawn: Option<str> = if i <= DIAGRAMS_DRAWN { draw(source) } else { .None }
+        match drawn {
+            .Some(picture) => {
+                out.push(picture)
+                out.push(parts[i][std.num.min(end + DIAGRAM_END.len(), parts[i].len())..parts[i].len()])
+            }
+            .None => {
+                out.push(DIAGRAM)
+                out.push(parts[i])
+            }
+        }
+    }
+    out
+}
+
+/// Undoes what `md` did to the text of a code block.
+priv fn unescaped(html: str) -> str {
+    html.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+}

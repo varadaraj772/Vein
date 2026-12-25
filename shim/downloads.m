@@ -57,8 +57,11 @@ void vein_cancel_download(void *handle)
         NSString *disposition = [(NSHTTPURLResponse *)response.response valueForHTTPHeaderField:@"Content-Disposition"];
         attachment = [disposition.lowercaseString hasPrefix:@"attachment"];
     }
-    decide(attachment || !response.canShowMIMEType ? WKNavigationResponsePolicyDownload
-                                                   : WKNavigationResponsePolicyAllow);
+    BOOL shown = !attachment && response.canShowMIMEType;
+    if (shown && response.isForMainFrame) {
+        vein_push(VeinPageType, (__bridge void *)view, 0, 0, response.response.MIMEType.lowercaseString, nil);
+    }
+    decide(shown ? WKNavigationResponsePolicyAllow : WKNavigationResponsePolicyDownload);
 }
 
 - (void)webView:(WKWebView *)view navigationAction:(WKNavigationAction *)action didBecomeDownload:(WKDownload *)download

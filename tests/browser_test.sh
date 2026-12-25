@@ -546,7 +546,71 @@ report"
     same "no article" "$(line reader 3 'title: ')" two
 }
 
-all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette sidebar sleep"
+check_viewers() {
+    seen="getComputedStyle(document.querySelector('.view')).display + ' ' + getComputedStyle(document.querySelector('.raw')).display"
+    drive viewer-csv "go $site/data/people.csv
+wait
+report
+js [...document.querySelectorAll('th, td')].map(cell => cell.textContent).join('|')
+js $seen
+js document.querySelector('.switch').click()
+js $seen
+js document.querySelector('.raw').textContent.split('\\n')[1]
+go $site/two
+wait
+key cmd+[
+wait
+report
+key cmd+r
+wait
+js document.querySelectorAll('td').length
+report
+pause 3"
+    same "keeps the address" "$(line viewer-csv 1 'url: ') $(line viewer-csv 1 'title: ')" "$site/data/people.csv people.csv"
+    same "cells" "$(line viewer-csv 1 'js: ')" "name|town|Ada|London, UK|Alan|<b>Wilmslow</b>"
+    same "table first" "$(line viewer-csv 2 'js: ')" "block none"
+    same "then raw" "$(line viewer-csv 4 'js: ')" "none block"
+    same "as it came" "$(line viewer-csv 5 'js: ')" 'Ada,"London, UK"'
+    same "after going back" "$(line viewer-csv 2 'title: ')" people.csv
+    same "after reloading" "$(line viewer-csv 6 'js: ')" 4
+
+    drive viewer-md "go $site/data/README.md
+wait
+js document.querySelectorAll('svg, table, input:checked').length + ' ' + document.querySelector('h2').id
+js document.querySelectorAll('.view a')[0].click()
+pause 5
+js location.hash + ' ' + (scrollY > 0 || document.documentElement.scrollHeight <= innerHeight)
+js document.querySelectorAll('.view a')[1].click()
+wait
+report"
+    same "Markdown" "$(line viewer-md 1 'js: ')" "3 the-end"
+    same "links inside the file" "$(line viewer-md 3 'js: ')" "#the-end true"
+    same "links out of it" "$(line viewer-md 1 'title: ')" next
+
+    drive viewer-rest "go $site/data/config.yaml
+wait
+js document.querySelectorAll('details').length + ' ' + document.querySelector('.tree b').textContent
+go $site/data/flow.mmd
+wait
+js document.querySelectorAll('svg').length
+go $site/data/broken.yml
+wait
+js document.querySelector('header span').textContent.startsWith('Line ') + ' ' + document.querySelector('.view').textContent.includes('a: [1')
+go $site/data/page.md
+wait
+report
+go $site/data/notes.txt
+pause 12
+js document.querySelectorAll('header').length + ' ' + document.contentType
+pause 5"
+    same "YAML" "$(line viewer-rest 1 'js: ')" "1 8080"
+    same "Mermaid" "$(line viewer-rest 2 'js: ')" 1
+    same "a broken file" "$(line viewer-rest 3 'js: ')" "true true"
+    same "HTML stays a page" "$(line viewer-rest 1 'title: ')" "a web page"
+    same "other text stays text" "$(line viewer-rest 4 'js: ')" "0 text/plain"
+}
+
+all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette sidebar sleep viewers"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

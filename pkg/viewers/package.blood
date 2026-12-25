@@ -1,0 +1,15 @@
+/// Data files as pages: CSV, Markdown, YAML and Mermaid. Computes only: no files, no network, no C.
+Package {
+    name: "viewers"
+    src: "."
+    caps: []
+    deps: [
+        Dep { name: "address" }
+        Dep { name: "pages" }
+        Dep { name: "csv", source: .Blood, caps: [] }
+        Dep { name: "md", source: .Blood, caps: [] }
+        Dep { name: "yaml", source: .Blood, caps: [] }
+        Dep { name: "mermaid", source: .Blood, caps: [] }
+    ]
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

@@ -1,0 +1,108 @@
+/// YAML as a tree that folds.
+namespace viewers;
+
+priv const NODES_READ: u64 = 200000
+/// Deeper than this WebKit stops nesting too.
+priv const DEPTH_READ: u64 = 100
+
+priv fn yaml_view(text: str) -> View {
+    try { tree(text)? } catch { yaml.Error { line, msg, .. } => unreadable(text, "Line ${line}: ${msg}") }
+}
+
+priv fn tree(text: str) -> View fails { yaml.Error } {
+    let options = yaml.Options { max_nodes: NODES_READ, max_depth: DEPTH_READ, max_input_bytes: pages.ARTICLE_LIMIT, ..yaml.Options.default() }
+    let doc = yaml.parse_all_with(text, options)?
+    let html: str = "<div class=\"tree\">"
+    let count = doc.doc_count()
+    for i in 0..count {
+        if i > 0 { html.push("<hr>") }
+        if doc.doc_root(i) is .Some(root) { html.push(node_html(doc, root)) }
+    }
+    html.push("</div>")
+    View { html, note: if count == 1 { "YAML" } else { "YAML, ${count} documents" } }
+}
+
+priv fn bytes_html(bytes: [u8]) -> str { pages.escape_html(std.text.from_utf8_lossy(bytes)) }
+
+priv fn node_html(doc: yaml.Doc, id: yaml.NodeId) -> str {
+    match doc.kind(id) {
+        .Map => map_html(doc, id)
+        .Seq => list_html(doc, id)
+        _ => scalar_html(doc, id)
+    }
+}
+
+/// An alias is shown as one, not replaced: a few aliases to aliases can stand for millions of nodes.
+priv fn scalar_html(doc: yaml.Doc, id: yaml.NodeId) -> str {
+    if doc.alias_name(id) is .Some(name) {
+        let shown = bytes_html(name)
+        return "<i>*${shown}</i>"
+    }
+    let text = bytes_html(doc.as_bytes(id))
+    let plain = doc.scalar_style(id) == .Plain
+    if plain && doc.is_null(id) { return "<i>null</i>" }
+    if plain && (doc.as_bool(id).is_some() || doc.as_f64(id).is_some()) { return "<b>${text}</b>" }
+    "<span>${text}</span>"
+}
+
+/// `&name` and `!tag`, if the node has them.
+priv fn marks_html(doc: yaml.Doc, id: yaml.NodeId) -> str {
+    let out: str = ""
+    if doc.anchor(id) is .Some(name) {
+        let shown = bytes_html(name)
+        out.push(" <i>&amp;${shown}</i>")
+    }
+    if doc.tag(id) is .Some(tag) {
+        let shown = bytes_html(tag)
+        out.push(" <i>${shown}</i>")
+    }
+    out
+}
+
+/// One entry: on one line, or folding if there is more inside.
+priv fn entry_html(doc: yaml.Doc, label: str, value: yaml.NodeId) -> str {
+    let marks = marks_html(doc, value)
+    let inside = node_html(doc, value)
+    let kind = doc.kind(value)
+    if (kind == .Map || kind == .Seq) && doc.child_count(value) > 0 {
+        return "<li><details open><summary>${label}${marks}</summary>${inside}</details></li>"
+    }
+    "<li>${label}${marks} ${inside}</li>"
+}
+
+priv fn map_html(doc: yaml.Doc, id: yaml.NodeId) -> str {
+    let next = doc.first_child(id)
+    if next is .None { return "{}" }
+    let out: str = "<ul>"
+    loop {
+        let .Some(key) = next else { break }
+        let .Some(value) = doc.next_child(id, key) else { break }
+        let kind = doc.kind(key)
+        let name: str = if kind == .Map || kind == .Seq { node_html(doc, key) } else { scalar_text(doc, key) }
+        out.push(entry_html(doc, "<code>${name}</code>:", value))
+        next = doc.next_child(id, value)
+    }
+    out.push("</ul>")
+    out
+}
+
+priv fn scalar_text(doc: yaml.Doc, id: yaml.NodeId) -> str {
+    if doc.alias_name(id) is .Some(name) {
+        let shown = bytes_html(name)
+        return "*${shown}"
+    }
+    bytes_html(doc.as_bytes(id))
+}
+
+priv fn list_html(doc: yaml.Doc, id: yaml.NodeId) -> str {
+    let next = doc.first_child(id)
+    if next is .None { return "[]" }
+    let out: str = "<ul>"
+    loop {
+        let .Some(item) = next else { break }
+        out.push(entry_html(doc, "–", item))
+        next = doc.next_child(id, item)
+    }
+    out.push("</ul>")
+    out
+}

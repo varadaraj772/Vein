@@ -1,0 +1,47 @@
+/// Files made of the pieces that could break out of a page or a parser.
+namespace viewers;
+
+priv fn any_file(mut t: std.Tape) -> str {
+    let pieces: Vec<str> = [
+        "<script>", "</pre>", "</table>", "<img src=x onerror=x>", "\"", "'", "&", "&lt;", ",", ";", "\t", "\n", "\n\n", "  ", "- ", ": ", "# ",
+        "|", "|-|-|\n", "[a](javascript:x)", "[a](https://a.test/\"x)", "![i](data:x)", "[a]: <javascript:x>\n", "[a]", "```", "```mermaid\n",
+        "flowchart TD\n", "A-->B\n", "A[\"<script>\"]\n", "click A \"javascript:x\"\n", "style A fill:url(x)\n", "&x ", "*x ", "!t ", "{", "}", "[", "]", "|\n",
+        "---\n", "%", "\0", "\u{FEFF}", "é", "a", "1", "<a href=x>",
+    ]
+    let out: str = ""
+    for _ in 0..t.uint_span(0, 14) {
+        out.push(pieces[t.pick(pieces.len())])
+    }
+    out
+}
+
+/// Whether `html` has nothing that runs, loads by itself or leaves an attribute.
+priv fn is_harmless(html: str) -> bool {
+    let text = std.text.lower(html)
+    // Only real tags count: text has its `<` escaped.
+    for bad in ["<script", "<iframe", "<object", "<embed", "<link", "<style", "<form", "<foreignobject", "<base", "<meta"] {
+        if text.contains(bad) { return false }
+    }
+    for part in text.split("<") {
+        let tag = part[0..(part.find(">") ?? part.len())].clone()
+        if tag.contains("onerror=") && !tag.contains("&quot;") && !tag.contains("&lt;") { return false }
+        if tag.contains("href=\"javascript:") || tag.contains("src=\"data:") || tag.contains("url(") { return false }
+    }
+    !text.contains("\0")
+}
+
+test "no file becomes anything but harmless markup" {
+    for kind in [Kind.Csv, Kind.Tsv, Kind.Markdown, Kind.Yaml, Kind.Mermaid] {
+        verify.property(.{ name: "file", trials: 1500 }) { mut t =>
+            let text = any_file(mut t)
+            let view = match kind {
+                .Csv => csv_view(text, separator_in(text))
+                .Tsv => csv_view(text, '\t')
+                .Markdown => markdown_view(text)
+                .Yaml => yaml_view(text)
+                .Mermaid => mermaid_view(text)
+            }
+            is_harmless(view.html)
+        }
+    }
+}

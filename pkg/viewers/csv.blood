@@ -1,0 +1,59 @@
+/// Tables.
+namespace viewers;
+
+/// What one page shows; WebKit slows down far beyond this.
+priv const ROWS_SHOWN: u64 = 5000
+priv const CELLS_SHOWN: u64 = 100000
+
+/// Spreadsheets in many countries write `;` between the cells of a "CSV" file.
+priv fn separator_in(text: str) -> u8 {
+    let end = text.find("\n") ?? text.len()
+    let first = text[0..end]
+    if first.contains(",") { return ',' }
+    if first.contains(";") { return ';' }
+    if first.contains("\t") { '\t' } else { ',' }
+}
+
+priv fn bad_line(text: str, line: u64, what: str) -> View { unreadable(text, "Line ${line}: ${what}") }
+
+/// `text` as a table, or as it is with the reason it cannot be read.
+priv fn csv_view(text: str, separator: u8) -> View {
+    try { table(text, separator)? } catch {
+        csv.Error.UnclosedQuote { line, .. } => bad_line(text, line, "a quote is never closed")
+        csv.Error.BareQuote { line, .. } => bad_line(text, line, "a quote is out of place")
+        csv.Error.TrailingAfterQuote { line, .. } => bad_line(text, line, "text follows a closing quote")
+        csv.Error.FieldTooLarge { line, .. } => bad_line(text, line, "a cell is too long")
+        csv.Error.TooManyFields { line, .. } => bad_line(text, line, "there are too many cells")
+    }
+}
+
+priv fn table(text: str, separator: u8) -> View fails { csv.Error } {
+    let data = std.bytes.of_str(text)
+    let options = csv.Options { delimiter: separator }
+    let cursor = csv.Cursor.new(csv.bom_len(data), 1)
+    let record = csv.OwnedRecord.new()
+    let html: str = "<table>"
+    let rows: u64 = 0
+    let cells: u64 = 0
+    let columns: u64 = 0
+    let shown: u64 = 0
+    loop {
+        if cursor.next_record(data, options, mut record)? is .None { break }
+        if record.is_empty() { continue }
+        rows += 1
+        columns = std.num.max(columns, record.len())
+        cells += record.len()
+        if rows > ROWS_SHOWN || cells > CELLS_SHOWN { continue }
+        shown += 1
+        let tag: str = if rows == 1 { "th" } else { "td" }
+        html.push("<tr>")
+        for i in 0..record.len() {
+            let cell = pages.escape_html(std.text.from_utf8_lossy(record.field(i)))
+            html.push("<${tag}>${cell}</${tag}>")
+        }
+        html.push("</tr>")
+    }
+    html.push("</table>")
+    let first: str = if shown < rows { "; the first ${shown} are shown" } else { "" }
+    View { html, note: "${rows} rows, ${columns} columns${first}" }
+}

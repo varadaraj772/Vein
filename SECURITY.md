@@ -23,8 +23,8 @@ Use **Report a vulnerability** on the repository's Security tab, not a public is
   WebKit compiles block rules only into a file, so switching blocking off for a site in a private
   window writes one, which Vein removes at once. Bookmarks and downloads you make there are kept.
 - **Downloads** get a safe name, are marked so macOS checks them, and are never opened by Vein.
-- **Vein's own pages** (errors, warnings, reader mode) run no scripts, and all text from sites is
-  escaped.
+- **Vein's own pages** (errors, warnings, reader mode, file viewers) run no scripts, and all text from
+  sites is escaped. Raw HTML in a Markdown file is shown as text.
 - **Size limits** apply to everything a site or a file supplies: addresses, titles, messages, articles,
   file names, filters, downloads at once, and Vein's own files.
 

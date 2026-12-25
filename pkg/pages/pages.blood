@@ -2,7 +2,7 @@
 namespace pages;
 
 /// A NUL would end the page early, so there are none.
-priv fn escape_html(text: str) -> str {
+pub fn escape_html(text: str) -> str {
     text.replace("\0", "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 }
 
@@ -23,6 +23,36 @@ pre { overflow-x: auto; background: #161616; padding: 14px; border-radius: 8px; 
 blockquote { margin: 1em 0; padding-left: 18px; border-left: 3px solid #dc1f3a; color: #c4c4c4; }
 """
 
+priv const FILE_STYLE: str = """
+main { padding: 0 24px 64px; }
+header { position: sticky; top: 0; display: flex; gap: 14px; align-items: baseline; padding: 12px 0; background: #0a0a0a; border-bottom: 1px solid #262626; margin-bottom: 20px; }
+header span { color: #8f8f8f; flex: 1; }
+header label { padding: 3px 12px; border: 1px solid #5a2a32; border-radius: 7px; cursor: default; }
+header label:has(:focus-visible) { outline: 2px solid #ff5c73; }
+.switch { position: absolute; opacity: 0; }
+.raw, main:has(.switch:checked) .view { display: none; }
+main:has(.switch:checked) .raw { display: block; }
+main:has(.switch:checked) label { background: #5a2a32; }
+pre, code { font: 13px/1.55 ui-monospace, monospace; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid #2c2c2c; padding: 4px 10px; text-align: left; vertical-align: top; }
+th { background: #171717; }
+tr:nth-child(even) td { background: #0f0f0f; }
+.markdown { max-width: 820px; margin: 0 auto; }
+.markdown pre { background: #161616; padding: 14px; border-radius: 8px; white-space: pre; overflow-x: auto; }
+.markdown img { max-width: 100%; }
+.markdown h1, .markdown h2 { border-bottom: 1px solid #262626; padding-bottom: 6px; }
+blockquote { margin: 1em 0; padding-left: 18px; border-left: 3px solid #dc1f3a; color: #c4c4c4; }
+.diagram { overflow-x: auto; }
+.tree ul { list-style: none; margin: 0; padding-left: 20px; }
+.tree { font: 13px/1.7 ui-monospace, monospace; }
+.tree code { color: #ff8a9a; }
+.tree b { color: #7cc4ff; font-weight: normal; }
+.tree i { color: #8f8f8f; }
+.tree span { white-space: pre-wrap; }
+"""
+
 /// `body` is HTML; anything from outside must already be escaped.
 priv fn page_html(title: str, body: str) -> str { page_with(title, Look { style: PAGE_STYLE, policy: "" }, body) }
 
@@ -33,7 +63,7 @@ priv fn page_with(title: str, look: Look, body: str) -> str {
     let safe_title = escape_html(title)
     """
 <!DOCTYPE html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; ${look.policy}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; ${look.policy}">
 <meta name="viewport" content="width=device-width"><title>${safe_title}</title>
 <style>
 :root { color-scheme: dark; }
@@ -48,6 +78,17 @@ pub fn start_page() -> str { page_html("New Tab", "") }
 
 pub fn crash_page() -> str {
     page_html("This page stopped working", "<h1>This page stopped working</h1><p>Reload it to try again.</p>")
+}
+
+/// A file laid out by one of the viewers: its `html`, a few words about it, and the file as it came.
+pub struct FileView { pub html: str, pub note: str, pub raw: str }
+
+/// The file with a switch to show it raw. The switch is plain CSS.
+pub fn file_page(name: str, view: FileView) -> str {
+    let title = escape_html(name)
+    let note = escape_html(view.note)
+    let raw = escape_html(view.raw)
+    page_with(name, Look { style: FILE_STYLE, policy: "img-src https: 'self'" }, "<header><b>${title}</b><span>${note}</span><label><input class=\"switch\" type=\"checkbox\">Show raw</label></header><div class=\"view\">${view.html}</div><pre class=\"raw\">${raw}</pre>")
 }
 
 /// Where the button on the warning page leads. No site can use it; see `decide`.

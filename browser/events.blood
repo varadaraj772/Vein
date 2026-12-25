@@ -17,6 +17,8 @@ priv enum Event {
     PageFinished { view: Obj },
     PageFailed { view: Obj, code: i64, message: str, url: str },
     PageCrashed { view: Obj },
+    /// What kind of document is about to be shown.
+    PageType { view: Obj, mime: str },
     /// A server wants a name and password; must be answered.
     LoginAsked { view: Obj, login: LoginRequest },
     ViewOpened { view: Obj, opener: Obj },
@@ -104,6 +106,7 @@ priv fn read_event() -> Event needs { Events } {
         20 => .RowMoved { list: source, row: number.to_u64(), to: Events.token() }
         21 => .ScriptResult { view: source, label: number, text }
         22 => .LoginAsked { view: source, login: LoginRequest { token: Events.token(), server: text, failures: number } }
+        23 => .PageType { view: source, mime: text }
         _ => .Unknown
     }
 }
