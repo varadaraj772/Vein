@@ -6,10 +6,15 @@ priv struct Tab {
     /// Where the tab is, or is going.
     url: str,
     title: str,
-    /// Vein itself is writing the page: the next navigation is not the site's.
-    writing: bool = false,
     /// The page shown is one of Vein's, about `url`.
     own_page: bool = false,
+    /// The host being tried over HTTPS, and the HTTP address that was asked for.
+    tried: str = "",
+    plain: str = "",
+    /// The user or a page asked for HTTP by name; otherwise Vein chose HTTPS for a typed name.
+    asked_plain: bool = false,
+    /// The HTTP address that Vein's warning page is about.
+    warned: str = "",
 }
 
 priv struct Window {
@@ -18,6 +23,8 @@ priv struct Window {
     active: u64,
     /// Newest last.
     closed: Vec<Closed> = [],
+    /// Hosts the user has allowed over plain HTTP.
+    accepted: Vec<str> = [],
 }
 
 /// The address of a tab with no page.
@@ -93,28 +100,58 @@ priv fn refresh(b: Browser, window: u64) needs { Host } fails { std.Malformed } 
         let shown: str = if url == BLANK { "" } else { url }
         Cocoa.set_text(chrome.address, ns_string(shown)?)
     }
-    let insecure = scheme_of(url) == "http" && !is_loopback(host_of(url))
+    let insecure = !b.windows[window].tabs[active].own_page && scheme_of(url) == "http" && !is_loopback(host_of(url))
     show_security(chrome, if insecure { "Not secure" } else { "" })?
 }
 
 priv fn load(mut b: Browser, at: Place, url: str) needs { Host } fails { std.Malformed } {
-    let .Some(request) = request_for(url)? else { return }
+    let short = b.windows[at.window].tabs[at.tab].tried != ""
+    let .Some(request) = request_for(url, if short { SHORT_TIMEOUT } else { TIMEOUT })? else { return }
     b.windows[at.window].tabs[at.tab].url = url.clone()
     let _ = Cocoa.load_request(b.windows[at.window].tabs[at.tab].view, request)
 }
 
 priv fn show_start_page(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
     b.windows[at.window].tabs[at.tab].url = BLANK
-    b.windows[at.window].tabs[at.tab].writing = true
     let _ = Cocoa.load_html(b.windows[at.window].tabs[at.tab].view, ns_string(start_page())?, .None)
 }
 
 /// Shows `html` as the page at `url`, so Back, Forward and Reload treat it as that page.
 priv fn write_page(mut b: Browser, at: Place, url: str, html: str) needs { Host } fails { std.Malformed } {
-    let .Some(request) = request_for(url)? else { return }
     b.windows[at.window].tabs[at.tab].url = url.clone()
-    b.windows[at.window].tabs[at.tab].writing = true
-    let _ = Cocoa.load_page_as(b.windows[at.window].tabs[at.tab].view, request, ns_string(html)?)
+    Events.write_page(b.windows[at.window].tabs[at.tab].view, c_name(url)?, c_name(html)?)
+}
+
+/// Tries `plain`, an HTTP address, over HTTPS.
+priv fn try_https(mut b: Browser, at: Place, plain: str, secure: str, asked_plain: bool) needs { Host } fails { std.Malformed } {
+    b.windows[at.window].tabs[at.tab].asked_plain = asked_plain
+    b.windows[at.window].tabs[at.tab].tried = host_of(plain)
+    b.windows[at.window].tabs[at.tab].plain = plain.clone()
+    load(mut b, at, secure)?
+}
+
+priv fn warn_of_http(mut b: Browser, at: Place, url: str) needs { Host } fails { std.Malformed } {
+    b.windows[at.window].tabs[at.tab].tried = ""
+    b.windows[at.window].tabs[at.tab].warned = url.clone()
+    write_page(mut b, at, url, http_warning(url))?
+}
+
+/// The user pressed the button on the warning page.
+priv fn accept_http(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let url = std.mem.replace(mut b.windows[at.window].tabs[at.tab].warned, "")
+    b.windows[at.window].accepted.push(host_of(url))
+    load(mut b, at, url)?
+}
+
+priv fn load_failed(mut b: Browser, at: Place, url: str, code: i64, message: str) needs { Host } fails { std.Malformed } {
+    let tried = b.windows[at.window].tabs[at.tab].tried.clone()
+    // A name typed without a scheme meant the real site, so a refused certificate ends it there.
+    let may_offer = b.windows[at.window].tabs[at.tab].asked_plain || !is_certificate_error(code)
+    if tried != "" && host_of(url) == tried && may_offer {
+        let plain = b.windows[at.window].tabs[at.tab].plain.clone()
+        return warn_of_http(mut b, at, plain)?
+    }
+    write_page(mut b, at, url, error_page(url, code, message))?
 }
 
 /// Turns blocking on or off for the current site, saves that, and reloads.
@@ -169,16 +206,28 @@ priv fn address_key(mut b: Browser, window: u64, key: Key, text: str) needs { Ho
     let at = Place { window, tab: b.windows[window].active }
     let _ = Cocoa.make_first_responder(b.windows[window].chrome.window, b.windows[window].tabs[at.tab].view)
     let url = resolve_input(text)
-    if key == .Return && url != "" { load(mut b, at, url)? }
+    if key == .Return && url != "" {
+        if scheme_of(url) == "https" && !text.contains("://") {
+            try_https(mut b, at, with_scheme(url, "http"), url, false)?
+        } else {
+            b.windows[window].tabs[at.tab].tried = ""
+            load(mut b, at, url)?
+        }
+    }
     refresh(b, window)?
 }
 
 /// Whether the page may go where it asks.
 priv fn decide(mut b: Browser, at: Place, request: Request) -> i64 needs { Host } fails { std.Malformed } {
-    if b.windows[at.window].tabs[at.tab].writing {
-        b.windows[at.window].tabs[at.tab].writing = false
+    if request.own {
         b.windows[at.window].tabs[at.tab].own_page = true
         return ALLOW
+    }
+    if request.url == PROCEED {
+        // Only Vein's own warning page has this button.
+        let tab = b.windows[at.window].tabs[at.tab]
+        if tab.own_page && tab.warned != "" { accept_http(mut b, at)? }
+        return CANCEL
     }
     if request.download { return CANCEL }
     let scheme = scheme_of(request.url)
@@ -186,13 +235,22 @@ priv fn decide(mut b: Browser, at: Place, request: Request) -> i64 needs { Host 
         open_beside(mut b, at, request.url, false)?
         return CANCEL
     }
-    for web in ["http", "https", "about", "data", "blob"] {
-        if scheme == web {
+    if !is_page_scheme(scheme) { return CANCEL }
+    let tried = b.windows[at.window].tabs[at.tab].tried.clone()
+    match judge(request.url, request.is_get, b.windows[at.window].accepted, tried) {
+        .Allow => {
             b.windows[at.window].tabs[at.tab].own_page = false
-            return ALLOW
+            ALLOW
+        }
+        .Upgrade { url } => {
+            try_https(mut b, at, request.url, url, true)?
+            CANCEL
+        }
+        .Warn => {
+            warn_of_http(mut b, at, request.url)?
+            CANCEL
         }
     }
-    CANCEL
 }
 
 priv fn page_changed(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
@@ -224,7 +282,13 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
         .RowClosed { list, row } => {
             if tab_in_list(b, list, row) is .Some(at) { close_tab(mut b, at)? }
         }
-        .PageChanged { view } | .PageCommitted { view } | .PageFinished { view } => {
+        .PageCommitted { view } => {
+            if find_tab(b, view) is .Some(at) {
+                b.windows[at.window].tabs[at.tab].tried = ""
+                page_changed(mut b, at)?
+            }
+        }
+        .PageChanged { view } | .PageFinished { view } => {
             if find_tab(b, view) is .Some(at) { page_changed(mut b, at)? }
         }
         .Navigate { view, request } => {
@@ -235,7 +299,7 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
             Events.answer(request.token, answer)
         }
         .PageFailed { view, code, message, url } => {
-            if find_tab(b, view) is .Some(at) { write_page(mut b, at, url, error_page(url, code, message))? }
+            if find_tab(b, view) is .Some(at) { load_failed(mut b, at, url, code, message)? }
         }
         .PageCrashed { view } => {
             if find_tab(b, view).is_some() { let _ = Cocoa.reload(view) }

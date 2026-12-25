@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """The local site browser_test.sh visits. Prints its port, then one line per request."""
-import http.server, sys
+import http.server, urllib.parse
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         print(self.command, self.path, flush=True)
+        if self.path.startswith("/sends-to-http?"):
+            self.send_response(302)
+            self.send_header("Location", urllib.parse.unquote(self.path.split("?", 1)[1]))
+            return self.end_headers()
         name = self.path.split("?")[0].strip("/") or "index"
         body = f"<!DOCTYPE html><title>{name}</title><h1>{name}</h1>"
         body += '<p id="words">The quick brown fox.</p><a id="next" href="/next">next</a>'

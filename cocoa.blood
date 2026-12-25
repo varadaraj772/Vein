@@ -59,6 +59,7 @@ priv extern service Events {
     fn set_rows(list: Obj, rows: std.ffi.CStr, selected: i64) = "vein_set_rows";
     fn snapshot(window: Obj, view: Obj, path: std.ffi.CStr) = "vein_snapshot";
     fn run_script(view: Obj, code: std.ffi.CStr, label: i64) = "vein_run_script";
+    fn write_page(view: Obj, url: std.ffi.CStr, html: std.ffi.CStr) = "vein_write_page";
     fn watch_view(view: Obj) = "vein_watch_view";
     fn close_view(view: Obj) = "vein_close_view";
 }
@@ -170,8 +171,6 @@ priv extern service Cocoa {
     @objc("setAllowsMagnification:") fn set_magnification_enabled(view: Obj, on: bool)
     @objc("loadRequest:") fn load_request(view: Obj, request: Obj) -> Option<Obj>
     @objc("loadHTMLString:baseURL:") fn load_html(view: Obj, html: Obj, base: Option<Obj>) -> Option<Obj>
-    @objc("loadSimulatedRequest:responseHTMLString:")
-    fn load_page_as(view: Obj, request: Obj, html: Obj) -> Obj
     @objc("interactionState") fn history_state(view: Obj) -> Option<Obj>
     @objc("setInteractionState:") fn set_history_state(view: Obj, state: Obj)
     @objc("reload") fn reload(view: Obj) -> Option<Obj>
@@ -190,7 +189,8 @@ priv extern service Cocoa {
     @objc("UTF8String") fn utf8(string: Obj) -> Option<str>
     @objc("URLWithString:") fn url(cls: Class, string: Obj) -> Option<Obj>
     @objc("absoluteString") fn absolute_string(url: Obj) -> Obj
-    @objc("requestWithURL:") fn request(cls: Class, url: Obj) -> Obj
+    @objc("requestWithURL:cachePolicy:timeoutInterval:")
+    fn request(cls: Class, url: Obj, cache_policy: u64, timeout: f64) -> Obj
     @objc("setMessageText:") fn set_message(alert: Obj, text: Obj)
     @objc("setInformativeText:") fn set_detail(alert: Obj, text: Obj)
     @objc("runModal") fn run_modal(alert: Obj) -> i64

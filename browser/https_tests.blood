@@ -1,0 +1,22 @@
+namespace vein;
+
+test "plain http is tried over https first" {
+    assert judge("http://a.test/x?q=1", true, [], "") == Verdict.Upgrade { url: "https://a.test/x?q=1" }
+    assert judge("http://a.test:8080/", true, [], "") == Verdict.Upgrade { url: "https://a.test:8080/" }
+    assert judge("http://a.test/", true, [], "b.test") == Verdict.Upgrade { url: "https://a.test/" }
+}
+
+test "https, this Mac and accepted sites are left alone" {
+    assert judge("https://a.test/", true, [], "") == Verdict.Allow
+    assert judge("http://localhost:3000/", true, [], "") == Verdict.Allow
+    assert judge("http://a.test/", false, ["a.test"], "a.test") == Verdict.Allow
+}
+
+test "accepting one site accepts no other" {
+    assert judge("http://b.a.test/", true, ["a.test"], "b.a.test") == Verdict.Warn
+}
+
+test "a site that returns to http, or a form post to it, gets a warning" {
+    assert judge("http://a.test/", true, [], "a.test") == Verdict.Warn
+    assert judge("http://a.test/", false, [], "") == Verdict.Warn
+}

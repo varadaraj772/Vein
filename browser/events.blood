@@ -34,6 +34,8 @@ priv struct Request {
     download: bool,
     /// The user followed a link or sent a form.
     by_user: bool,
+    /// Vein is writing this page itself.
+    own: bool,
 }
 
 priv const CANCEL: i64 = 0
@@ -48,6 +50,7 @@ priv fn request_from(flags: i64, token: u64, move url: str) -> Request {
         new_tab: (flags & 2) != 0,
         download: (flags & 4) != 0,
         by_user: (flags & 8) != 0,
+        own: (flags & 16) != 0,
     }
 }
 

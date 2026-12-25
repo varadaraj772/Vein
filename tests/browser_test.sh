@@ -154,7 +154,57 @@ perform selectAll:"
     same "Select All in the page" "$(line menus 1 'js: ')" 1
 }
 
-all="navigation tabs popups menus"
+check_https() {
+    # This is 127.0.0.1 under a name Vein does not treat as this Mac. The server has no HTTPS.
+    other="http://[::ffff:7f00:1]:$port"
+    drive https "go $other/plain
+wait
+report
+js document.querySelector('a').click()
+wait
+report
+go $other/plain-again
+wait
+report
+key cmd+t
+go $site/sends-to-http?$other/plain-third
+wait
+report
+js location='vein:proceed'
+pause 5
+report"
+    same "warning" "$(line https 1 'title: ')" "This site is not secure"
+    same "after continuing" "$(line https 2 'title: ')" plain
+    same "accepted for the site" "$(line https 3 'title: ')" plain-again
+    same "accepted in every tab" "$(line https 4 'title: ')" plain-third
+    # A name typed without a scheme gets the same offer.
+    drive https-typed "go [::ffff:7f00:1]:$port/typed
+wait
+report"
+    same "typed name" "$(line https-typed 1 'title: ')" "This site is not secure"
+    # Without the user's word nothing is sent, whoever starts the navigation or claims the button.
+    drive http-refused "go $site/sends-to-http?$other/refused
+wait
+report
+go $site/start
+wait
+js location='vein:proceed'
+pause 5
+report
+js location='$other/refused'
+wait
+report
+key cmd+r
+wait
+report"
+    same "redirect to http" "$(line http-refused 1 'title: ')" "This site is not secure"
+    same "a site using the button's address" "$(line http-refused 2 'title: ')" start
+    same "script to http" "$(line http-refused 3 'title: ')" "This site is not secure"
+    same "reloading the warning" "$(line http-refused 4 'title: ')" "This site is not secure"
+    if grep -q '^GET /refused' "$work/log"; then fail "http was used without asking"; fi
+}
+
+all="navigation tabs popups menus https"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

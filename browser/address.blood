@@ -81,3 +81,8 @@ priv fn scheme_of(url: str) -> str {
     let .Some(parsed) = parse_url(url) else { return "" }
     parsed.scheme.clone()
 }
+
+/// Schemes the web view itself can show.
+priv fn is_page_scheme(scheme: str) -> bool {
+    scheme == "https" || scheme == "http" || scheme == "about" || scheme == "data" || scheme == "blob"
+}

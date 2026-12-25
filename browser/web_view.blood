@@ -48,9 +48,14 @@ priv fn replace_rules(config: Obj, blocking: Blocking) needs { Cocoa } {
     attach(controller, blocking)
 }
 
-priv fn request_for(url: str) -> Option<Obj> needs { Host } fails { std.Malformed } {
+/// How long a server may stay silent, in seconds.
+priv const TIMEOUT: f64 = 60.0
+/// The same when there is another way to reach the site.
+priv const SHORT_TIMEOUT: f64 = 10.0
+
+priv fn request_for(url: str, timeout: f64) -> Option<Obj> needs { Host } fails { std.Malformed } {
     let .Some(address) = Cocoa.url(Cocoa.url_class(), ns_string(url)?) else { return .None }
-    .Some(Cocoa.request(Cocoa.request_class(), address))
+    .Some(Cocoa.request(Cocoa.request_class(), address, 0, timeout))
 }
 
 /// The address of the page being shown, or "".

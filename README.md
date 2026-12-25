@@ -17,7 +17,9 @@ system `WKWebView`. It ships no browser engine of its own.
 - Blocking can be switched off for one site, and Vein remembers it.
 - If the block rules cannot be loaded, Vein loads nothing and says why.
 - Certificate checks are WebKit's defaults. Vein has no code that can override them.
-- Plain `http://` pages load. The app bundle allows that for web views only, in `Info.plist`.
+- HTTPS first. An `http://` address is tried over HTTPS; if that fails, a warning comes before plain
+  HTTP, once per site until you quit. Only this Mac (`localhost`) is exempt. The app bundle allows
+  plain HTTP for web views only, in `Info.plist`.
 
 ## Requirements
 

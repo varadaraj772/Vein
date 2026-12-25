@@ -34,6 +34,23 @@ void vein_close_view(void *handle)
     [view removeFromSuperview];
 }
 
+// Marks the request behind a page Vein writes. A page's own navigations always have timeout 0, so
+// none can carry the mark; going back or reloading can, but WebKit names those as such.
+static const NSTimeInterval own_page_mark = 86399.5;
+
+// Shows `html` as the page at `url`, without asking the network. Back, Forward and Reload treat it
+// as that page.
+void vein_write_page(void *handle, const char *url, const char *html)
+{
+    NSURL *address = [NSURL URLWithString:@(url)];
+    if (address) {
+        [(__bridge WKWebView *)handle loadSimulatedRequest:
+            [NSURLRequest requestWithURL:address cachePolicy:NSURLRequestUseProtocolCachePolicy
+                         timeoutInterval:own_page_mark]
+                                       responseHTMLString:@(html)];
+    }
+}
+
 // Runs Vein's own script, apart from the page's scripts so they cannot see or change it. The result
 // comes back as an event; it is empty if the script failed.
 void vein_run_script(void *handle, const char *code, int64_t label)
@@ -71,6 +88,8 @@ void vein_run_script(void *handle, const char *code, int64_t label)
     flags |= new_tab ? VeinNavigateNewTab : 0;
     flags |= action.shouldPerformDownload ? VeinNavigateDownload : 0;
     flags |= link || action.navigationType == WKNavigationTypeFormSubmitted ? VeinNavigateUser : 0;
+    flags |= action.navigationType == WKNavigationTypeOther
+          && action.request.timeoutInterval == own_page_mark ? VeinNavigateOwn : 0;
     uint64_t token = vein_ask(^(int64_t answer) {
         decide(answer == 1 ? WKNavigationActionPolicyAllow
              : answer == 2 ? WKNavigationActionPolicyDownload : WKNavigationActionPolicyCancel);

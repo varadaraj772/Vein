@@ -26,8 +26,17 @@ a { color: #ff5c73; }
 
 priv fn start_page() -> str { page_html("New Tab", "") }
 
-/// Whether a load failed because the site's certificate was refused (`NSURLError` -1206 to -1200).
-priv fn is_certificate_error(code: i64) -> bool { code <= -1200 && code >= -1206 }
+/// Where the button on the warning page leads. No site can use it; see `decide`.
+priv const PROCEED: str = "vein:proceed"
+
+priv fn http_warning(url: str) -> str {
+    let host = escape_html(host_of(url))
+    page_html("This site is not secure", "<h1>${host} is not secure</h1><p>Vein could not reach this site over HTTPS. Over plain HTTP, anyone on the network between you and the site can read what you send and change what you see. Do not enter passwords or personal details.</p><a class=\"button\" href=\"${PROCEED}\">Continue over plain HTTP</a>")
+}
+
+/// Whether a load failed because the site's certificate was refused (`NSURLError` -1206 to -1201).
+/// -1200 is no HTTPS at all, like a server that does not answer.
+priv fn is_certificate_error(code: i64) -> bool { code <= -1201 && code >= -1206 }
 
 priv fn error_page(url: str, code: i64, message: str) -> str {
     let host = escape_html(host_of(url))

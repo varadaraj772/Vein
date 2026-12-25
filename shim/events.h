@@ -26,6 +26,7 @@ enum {
     VeinNavigateNewTab = 2,    // Command-click or middle click
     VeinNavigateDownload = 4,
     VeinNavigateUser = 8,      // the user followed a link or sent a form
+    VeinNavigateOwn = 16,      // Vein is writing this page itself
 };
 
 @interface VeinDelegate : NSObject <NSTextFieldDelegate, NSWindowDelegate>
