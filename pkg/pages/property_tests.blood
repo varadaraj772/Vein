@@ -1,0 +1,61 @@
+/// Articles made of the pieces that could break out of a page.
+namespace pages;
+
+priv fn any_text(mut t: std.Tape) -> str {
+    let pieces: Vec<str> = [
+        "<", ">", "\"", "'", "&", "&lt;", "<script>", "</style>", "</main>", "<img src=x onerror=x>", "javascript:", "data:",
+        "https://a.test/", "http://", "\0", "\n", " ", "x", "é", "$$", "$${", "{", "}", "\\",
+    ]
+    let out: str = ""
+    for _ in 0..t.uint_span(0, 6) {
+        out.push(pieces[t.pick(pieces.len())])
+    }
+    out
+}
+
+/// `html` without the tags Vein itself writes into an article.
+priv fn without_own_tags(html: str) -> str {
+    let out: str = html.clone()
+    for tag in ["h1", "h2", "li", "pre", "p"] {
+        out = out.replace("<${tag}>", "").replace("</${tag}>", "")
+    }
+    out.replace("<p class=\"byline\">", "").replace("</a>", "")
+}
+
+test "no text of a page's becomes markup" {
+    verify.property(.{ name: "article", trials: 3000 }) { mut t =>
+        let kinds: Vec<str> = ["p", "h2", "li", "pre", "script", "p onclick=x", "\0"]
+        // Links and pictures have tags of their own, which reader_tests.blood checks.
+        let runs: Vec<Run> = [Run { text: any_text(mut t), link: "javascript:x" }]
+        let block = Block { kind: kinds[t.pick(kinds.len())].clone(), source: any_text(mut t), runs }
+        let html = without_own_tags(block_html(block))
+        !html.contains("<") && !html.contains(">") && !html.contains("\"") && !html.contains("\0")
+    }
+}
+
+test "a link cannot leave its quotes or run a script" {
+    verify.property(.{ name: "link", trials: 3000 }) { mut t =>
+        let html = run_html(Run { text: "x", link: any_text(mut t) })
+        html == "x" || (html.starts_with("<a href=\"http") && html.ends_with("\">x</a>") && html.split("\"").len() == 3 && html.split("<").len() == 3)
+    }
+}
+
+test "any text at all is refused or read, never a crash" {
+    verify.property(.{ name: "json", trials: 3000 }) { mut t =>
+        let pieces: Vec<str> = ["{", "}", "[", "]", "\"title\":", "\"blocks\":", "\"byline\":", "\"\"", ",", "null", "1e999", "\\u0000", "\"\\ud800\"", "\0"]
+        let json: str = ""
+        for _ in 0..t.uint_span(0, 12) {
+            json.push(pieces[t.pick(pieces.len())])
+        }
+        if read_article(json) is .Some(article) { return !article_html(article).contains("\0") }
+        true
+    }
+}
+
+test "deep nesting and great length are refused" {
+    assert read_article(std.text.repeat("[", 1000000)).is_none()
+    let deep = std.text.repeat("[", 100000)
+    assert read_article("{\"title\":\"\",\"byline\":\"\",\"blocks\":${deep}").is_none()
+    let long = std.text.repeat("x", ARTICLE_LIMIT)
+    assert read_article("{\"title\":\"${long}\",\"byline\":\"\",\"blocks\":[]}").is_none()
+}

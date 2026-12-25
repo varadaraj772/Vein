@@ -1,17 +1,7 @@
 /// Adblock URL patterns as WebKit regular expressions.
 ///
 /// WebKit has no alternation, so "a separator or the end of the URL" needs two expressions.
-namespace vein;
-
-/// Lowercase letters, digits, `-` and `.`: a host name as a content rule can name it.
-pub fn is_domain(s: str) -> bool {
-    for i in 0..s.len() {
-        let c = s.byte(i)
-        let ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.'
-        if !ok { return false }
-    }
-    !s.is_empty() && !s.starts_with(".") && !s.ends_with(".")
-}
+namespace filters;
 
 /// Any scheme, then the start of the host or of one of its labels.
 priv const DOMAIN_ANCHOR: str = r"^[^:]+://+([^:/]+\.)?"
@@ -94,7 +84,7 @@ pub fn url_filters(pattern: str) -> Result<Vec<str>, str> {
         let with_separator = filter.clone()
         with_separator.push(SEPARATOR)
         // A URL always has a `/` after its host, so a bare host cannot end the URL.
-        if on_domain && is_domain(body) { return .Ok([with_separator]) }
+        if on_domain && address.is_domain(body) { return .Ok([with_separator]) }
         if at_end { with_separator.push("$$") }
         filter.push("$$")
         return .Ok([with_separator, filter])

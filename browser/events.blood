@@ -65,12 +65,17 @@ priv fn key_from(number: i64) -> Key {
     if number == 3 { .Up } else { .Down }
 }
 
+/// The longest text taken from an event, in bytes. Longer text becomes "", which every event treats
+/// as nothing: an address that is not loaded, a file without a name, a page without an article.
+priv fn text_limit(kind: u32) -> u64 { if kind == 21 { pages.ARTICLE_LIMIT } else { address.URL_LIMIT } }
+
 /// The current event. Call after `Events.next` returned true.
 priv fn read_event() -> Event needs { Events } {
     let source = Obj { raw: Events.source() }
     let number = Events.number()
-    let text = Events.text() ?? ""
-    let detail = Events.detail() ?? ""
+    let limit = text_limit(Events.kind())
+    let text: str = if Events.text_size() > limit { "" } else { Events.text() ?? "" }
+    let detail: str = if Events.detail_size() > limit { "" } else { Events.detail() ?? "" }
     match Events.kind() {
         1 => .Command { tag: number.to_u64() }
         2 => .FieldChanged { field: source, text }

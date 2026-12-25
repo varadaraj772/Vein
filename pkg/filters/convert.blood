@@ -2,7 +2,7 @@
 ///
 /// A filter is converted only if the rules mean exactly what it means in Vein. Otherwise it is
 /// skipped with a reason.
-namespace vein;
+namespace filters;
 
 /// Where a rule goes. A WebKit exception cancels only the rules before it, so order is meaning.
 @derive(Eq, Show, Copy)
@@ -36,6 +36,9 @@ pub struct FilterOptions {
     pub popup: bool,
     pub cosmetic: bool,
 }
+
+/// The longest filter read, in bytes.
+priv const FILTER_LIMIT: u64 = 16384
 
 /// Every resource type a filter without `$document` or `$popup` can apply to.
 priv fn all_types() -> Vec<str> {
@@ -91,7 +94,7 @@ priv fn add_domains(mut options: FilterOptions, list: str) -> Result<(), str> {
         let excluded = entry.starts_with("~")
         let domain: str = if excluded { entry[1..entry.len()].clone() } else { entry.clone() }
         if domain.ends_with(".*") { return .Err("domain= with a wildcard suffix") }
-        if !is_domain(domain) { return .Err("domain= entry that is not a plain domain") }
+        if !address.is_domain(domain) { return .Err("domain= entry that is not a plain domain") }
         if excluded { options.excluded_domains.push(domain) } else { options.domains.push(domain) }
     }
     .Ok(())
@@ -189,6 +192,7 @@ priv fn document_rules(filters: Vec<str>, options: FilterOptions, exception: boo
 pub fn convert_filter(line: str) -> Converted {
     let text: str = line.trim().clone()
     if text.is_empty() || text.starts_with("!") || text.starts_with("[") { return .Ignored }
+    if text.len() > FILTER_LIMIT { return .Skipped("too long") }
     if is_cosmetic(text) { return .Skipped("element hiding") }
 
     let exception = text.starts_with("@@")

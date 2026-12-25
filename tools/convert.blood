@@ -13,12 +13,12 @@ pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.I
     text.push(std.sys.Fs.read_text("${folder}/easyprivacy.txt")?)
 
     text.push("\n")
-    text.push(vein.own_filters())
+    text.push(filters.own_filters())
 
-    let list = vein.build_rule_list(text)
+    let list = filters.build_rule_list(text)
     let packed = std.compress.gzip.compress(std.bytes.of_str(list.json))
     std.sys.Fs.write("${folder}/rules.json.gz", packed)?
-    let summary = vein.report(list)
+    let summary = filters.report(list)
     std.sys.write_text("${folder}/REPORT.txt", summary)?
     std.sys.Stdio.write_out(summary)?
 }

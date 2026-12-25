@@ -1,0 +1,12 @@
+namespace vein;
+
+test "a damaged file is moved aside, not lost" {
+    provide { std.sys.MemFs, std.sys.SystemStdio } {
+        std.sys.Fs.make_dir_all("/d")?
+        std.sys.Fs.write_atomic("/d/a.tsv", [0xFFu8, 0xFE])?
+        assert read_own("/d", "a.tsv")? == "" && read_own("/d", "none.tsv")? == ""
+        assert !std.sys.Fs.exists("/d/a.tsv")? && std.sys.Fs.exists("/d/a.tsv.damaged")?
+        std.sys.write_text("/d/b.tsv", "x")?
+        assert read_own("/d", "b.tsv")? == "x"
+    }
+}

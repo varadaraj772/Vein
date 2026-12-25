@@ -1,0 +1,66 @@
+/// Rules for tabs and private windows, apart from the windows themselves. `model_tests.blood`
+/// checks them in every order a small browser can reach.
+namespace session;
+
+/// The place of the tab in front after another was added at `at`. A tab opened in front takes over.
+pub fn after_insert(active: u64, at: u64, front: bool) -> u64 {
+    if front { return at }
+    if at <= active { active + 1 } else { active }
+}
+
+/// The same after the tab at `at` was closed and `left` remain, at least one. If it was in front, the
+/// tab that took its place follows, or the last one.
+pub fn after_close(active: u64, at: u64, left: u64) -> u64 {
+    if at < active { return active - 1 }
+    std.num.min(active, left - 1)
+}
+
+/// The same after the tab at `from` moved to `to`.
+pub fn after_move(active: u64, from: u64, to: u64) -> u64 {
+    if active == from { return to }
+    if from < active && to >= active { return active - 1 }
+    if from > active && to <= active { return active + 1 }
+    active
+}
+
+/// A page that finished loading.
+pub struct Visit {
+    pub private: bool,
+    /// Written by Vein, like an error page.
+    pub own_page: bool,
+    pub scheme: str,
+}
+
+/// Whether the page goes into the history file.
+pub fn keeps_visit(visit: Visit) -> bool {
+    !visit.private && !visit.own_page && (visit.scheme == "https" || visit.scheme == "http")
+}
+
+@derive(Copy, Eq)
+pub enum Keeper {
+    /// The file on disk, and every window that is not private.
+    Everyone,
+    /// This window alone, until it closes.
+    Window,
+}
+
+/// Who remembers that blocking was switched off for a site in this window.
+pub fn choice_keeper(private: bool) -> Keeper { if private { .Window } else { .Everyone } }
+
+/// What decides whether a tab may sleep, before its page is asked.
+@derive(Copy)
+pub struct Rest {
+    pub in_front: bool,
+    pub asleep: bool,
+    /// It may be talking to another tab.
+    pub linked: bool,
+    pub own_page: bool,
+    pub loading: bool,
+    /// Seconds out of sight, and how many are enough.
+    pub unseen: i64,
+    pub limit: i64,
+}
+
+pub fn may_sleep(tab: Rest) -> bool {
+    !tab.in_front && !tab.asleep && !tab.linked && !tab.own_page && !tab.loading && tab.unseen >= tab.limit
+}

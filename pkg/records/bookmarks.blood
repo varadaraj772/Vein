@@ -1,0 +1,37 @@
+/// Saved pages, in the order they were added.
+namespace records;
+
+pub struct Bookmark { url: str, title: str }
+
+pub fn parse_bookmarks(text: str) -> Vec<Bookmark> {
+    let out: Vec<Bookmark> = []
+    for line in text.lines() {
+        let parts = line.split("\t")
+        if parts.len() == 2 && can_keep(parts[0]) { out.push(Bookmark { url: parts[0].clone(), title: cell(parts[1]) }) }
+    }
+    out
+}
+
+pub fn bookmarks_text(bookmarks: Vec<Bookmark>) -> str {
+    let out: str = ""
+    for bookmark in bookmarks {
+        out.push("${bookmark.url}\t${bookmark.title}\n")
+    }
+    out
+}
+
+pub fn is_bookmarked(bookmarks: Vec<Bookmark>, url: str) -> bool {
+    for bookmark in bookmarks {
+        if bookmark.url == url { return true }
+    }
+    false
+}
+
+/// Adds the page, or removes it if it is there.
+pub fn toggle_bookmark(mut bookmarks: Vec<Bookmark>, url: str, title: str) {
+    if is_bookmarked(bookmarks, url) {
+        bookmarks.retain { bookmark => bookmark.url != url }
+    } else {
+        bookmarks.push(Bookmark { url: url.clone(), title: cell(title) })
+    }
+}

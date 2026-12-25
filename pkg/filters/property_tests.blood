@@ -1,0 +1,36 @@
+/// Filters made of the pieces the converter looks for.
+namespace filters;
+
+priv fn any_filter(mut t: std.Tape) -> str {
+    let pieces: Vec<str> = [
+        "||", "|", "^", "*", "@@", "$$", ",", "=", "~", "##", "/", "a.test", ".", "ads", "domain=", "domain=b.test", "|c.test",
+        "script", "image", "document", "third-party", "important", "popup", "badfilter", "match-case", "\\", "[", "(", "{", "\"", "\0", " ", "é",
+    ]
+    let out: str = ""
+    for _ in 0..t.uint_span(0, 9) {
+        out.push(pieces[t.pick(pieces.len())])
+    }
+    out
+}
+
+test "every filter is converted, skipped or ignored, and never blocks everything" {
+    verify.property(.{ name: "filter", trials: 5000 }) { mut t =>
+        match convert_filter(any_filter(mut t)) {
+            .Ignored => true
+            .Skipped(reason) => reason != ""
+            .Rules(stage, rules) => {
+                let sound = !rules.is_empty()
+                for rule in rules {
+                    let all = rule.trigger.url_filter == ".*" && rule.trigger.resource_type.is_empty() && rule.trigger.load_type.is_empty()
+                    if all && stage == .Block { sound = false }
+                    if !is_plain_text(rule.trigger.url_filter) { sound = false }
+                }
+                sound
+            }
+        }
+    }
+}
+
+test "a filter that is too long is skipped" {
+    assert convert_filter(std.text.repeat("a", FILTER_LIMIT + 1)) is .Skipped(_)
+}

@@ -1,9 +1,9 @@
 /// HTTPS first: a page asked for over plain HTTP is tried over HTTPS, and plain HTTP needs the
 /// user's word, once per site until Vein quits.
-namespace vein;
+namespace address;
 
 @derive(Eq)
-priv enum Verdict {
+pub enum Verdict {
     Allow,
     /// Load this instead.
     Upgrade { url: str },
@@ -13,7 +13,7 @@ priv enum Verdict {
 
 /// `accepted` are hosts the user allowed over HTTP. `tried` is the host just tried over HTTPS, so
 /// a site that sends its visitors back to HTTP gets a warning and not an endless loop.
-priv fn judge(url: str, is_get: bool, accepted: Vec<str>, tried: str) -> Verdict {
+pub fn judge(url: str, is_get: bool, accepted: Vec<str>, tried: str) -> Verdict {
     let .Some(parsed) = parse_url(url) else { return .Allow }
     if parsed.scheme != "http" || is_loopback(parsed.host) || accepted.contains(parsed.host) { return .Allow }
     // A form's contents cannot be sent again to another address.
@@ -22,7 +22,7 @@ priv fn judge(url: str, is_get: bool, accepted: Vec<str>, tried: str) -> Verdict
 }
 
 /// `url` with another scheme. A port number stays: it names a different server.
-priv fn with_scheme(url: str, scheme: str) -> str {
+pub fn with_scheme(url: str, scheme: str) -> str {
     let colon = url.find(":") ?? { return url.clone() }
     let out: str = scheme.clone()
     out.push(url[colon..url.len()])

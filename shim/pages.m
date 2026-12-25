@@ -183,6 +183,13 @@ void vein_run_script(void *handle, const char *code, int64_t label)
 
 // MARK: Dialogs a page may open. They are sheets, so only that window waits.
 
+// A page's message, short enough for the dialog to fit on the screen.
+static NSString *shortened(NSString *message)
+{
+    static const NSUInteger limit = 1000;
+    return message.length > limit ? [[message substringToIndex:limit] stringByAppendingString:@"…"] : message ?: @"";
+}
+
 static void show_dialog(WKWebView *view, WKFrameInfo *frame, NSAlert *alert, void (^done)(NSModalResponse))
 {
     if (!view.window.isVisible) {
@@ -197,7 +204,7 @@ static void show_dialog(WKWebView *view, WKFrameInfo *frame, NSAlert *alert, voi
     initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(void))done
 {
     NSAlert *alert = [NSAlert new];
-    alert.informativeText = message;
+    alert.informativeText = shortened(message);
     show_dialog(view, frame, alert, ^(NSModalResponse response) { done(); });
 }
 
@@ -205,7 +212,7 @@ static void show_dialog(WKWebView *view, WKFrameInfo *frame, NSAlert *alert, voi
     initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(BOOL))done
 {
     NSAlert *alert = [NSAlert new];
-    alert.informativeText = message;
+    alert.informativeText = shortened(message);
     [alert addButtonWithTitle:@"OK"];
     [alert addButtonWithTitle:@"Cancel"];
     show_dialog(view, frame, alert, ^(NSModalResponse response) {
@@ -219,8 +226,8 @@ static void show_dialog(WKWebView *view, WKFrameInfo *frame, NSAlert *alert, voi
 {
     NSAlert *alert = [NSAlert new];
     NSTextField *input = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 260, 24)];
-    input.stringValue = initial ?: @"";
-    alert.informativeText = prompt;
+    input.stringValue = shortened(initial);
+    alert.informativeText = shortened(prompt);
     alert.accessoryView = input;
     [alert addButtonWithTitle:@"OK"];
     [alert addButtonWithTitle:@"Cancel"];

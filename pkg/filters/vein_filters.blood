@@ -1,6 +1,6 @@
 /// Vein's own filters, in Adblock syntax. They are broader than EasyList for these hosts, which
 /// are blocked whole when another site loads them.
-namespace vein;
+namespace filters;
 
 pub fn own_filters() -> str {
     let hosts = [

@@ -31,8 +31,15 @@ priv fn now_seconds() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns /
 /// Whether the tab at `at` could sleep, before asking its page.
 priv fn may_sleep(b: Browser, at: Place, now: i64) -> bool needs { Host } {
     let tab = b.windows[at.window].tabs[at.tab]
-    if is_active(b, at) || is_asleep(tab) || tab.linked || tab.own_page || tab.url == BLANK { return false }
-    now - tab.last_seen >= b.options.sleep_after.to_i64() && !Cocoa.is_loading(tab.view)
+    session.may_sleep(session.Rest {
+        in_front: is_active(b, at),
+        asleep: is_asleep(tab),
+        linked: tab.linked,
+        own_page: tab.own_page || tab.url == BLANK,
+        loading: !is_asleep(tab) && Cocoa.is_loading(tab.view),
+        unseen: now - tab.last_seen,
+        limit: b.options.sleep_after.to_i64(),
+    })
 }
 
 /// Asks every tab that could sleep whether it is busy; `TabIdle` is the answer.

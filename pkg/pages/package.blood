@@ -1,0 +1,8 @@
+/// The pages Vein writes itself, from text it does not trust. Computes only: no files, no network, no C.
+Package {
+    name: "pages"
+    src: "."
+    caps: []
+    deps: [Dep { name: "address" }]
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

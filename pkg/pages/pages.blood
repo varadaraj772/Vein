@@ -1,8 +1,9 @@
 /// Pages Vein writes itself. They have no scripts, and their policy allows none.
-namespace vein;
+namespace pages;
 
+/// A NUL would end the page early, so there are none.
 priv fn escape_html(text: str) -> str {
-    text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    text.replace("\0", "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 }
 
 priv const PAGE_STYLE: str = """
@@ -43,26 +44,26 @@ ${look.style}</style></head><body><main>${body}</main></body></html>
 """
 }
 
-priv fn start_page() -> str { page_html("New Tab", "") }
+pub fn start_page() -> str { page_html("New Tab", "") }
 
-priv fn crash_page() -> str {
+pub fn crash_page() -> str {
     page_html("This page stopped working", "<h1>This page stopped working</h1><p>Reload it to try again.</p>")
 }
 
 /// Where the button on the warning page leads. No site can use it; see `decide`.
-priv const PROCEED: str = "vein:proceed"
+pub const PROCEED: str = "vein:proceed"
 
-priv fn http_warning(url: str) -> str {
-    let host = escape_html(host_of(url))
+pub fn http_warning(url: str) -> str {
+    let host = escape_html(address.host_of(url))
     page_html("This site is not secure", "<h1>${host} is not secure</h1><p>Vein could not reach this site over HTTPS. Over plain HTTP, anyone on the network between you and the site can read what you send and change what you see. Do not enter passwords or personal details.</p><a class=\"button\" href=\"${PROCEED}\">Continue over plain HTTP</a>")
 }
 
 /// Whether a load failed because the site's certificate was refused (`NSURLError` -1206 to -1201).
 /// -1200 is no HTTPS at all, like a server that does not answer.
-priv fn is_certificate_error(code: i64) -> bool { code <= -1201 && code >= -1206 }
+pub fn is_certificate_error(code: i64) -> bool { code <= -1201 && code >= -1206 }
 
-priv fn error_page(url: str, code: i64, message: str) -> str {
-    let host = escape_html(host_of(url))
+pub fn error_page(url: str, code: i64, message: str) -> str {
+    let host = escape_html(address.host_of(url))
     let reason = escape_html(message)
     let title: str = if is_certificate_error(code) { "This connection is not secure" } else { "This page did not load" }
     let advice: str = if is_certificate_error(code) {

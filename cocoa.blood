@@ -47,6 +47,8 @@ priv extern service Events {
     fn source() -> u64 = "vein_event_source";
     fn number() -> i64 = "vein_event_number";
     fn token() -> u64 = "vein_event_token";
+    fn text_size() -> u64 = "vein_event_text_size";
+    fn detail_size() -> u64 = "vein_event_detail_size";
     fn text() -> Option<str> = "vein_event_text";
     fn detail() -> Option<str> = "vein_event_detail";
     fn answer_text(token: u64, answer: std.ffi.CStr) = "vein_answer_text";
@@ -205,6 +207,8 @@ priv extern service Cocoa {
 
     // Strings, addresses and messages.
     @objc("stringWithUTF8String:") fn string(cls: Class, utf8: std.ffi.CStr) -> Obj
+    @objc("length") fn length(string: Obj) -> u64
+    @objc("substringToIndex:") fn first_part(string: Obj, length: u64) -> Obj
     @objc("UTF8String") fn utf8(string: Obj) -> Option<str>
     @objc("URLWithString:") fn url(cls: Class, string: Obj) -> Option<Obj>
     @objc("absoluteString") fn absolute_string(url: Obj) -> Obj

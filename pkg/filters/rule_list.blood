@@ -1,5 +1,5 @@
 /// Whole filter lists as one ordered WebKit rule list, with a count of what was left out.
-namespace vein;
+namespace filters;
 
 /// WebKit refuses a longer list.
 pub const MAX_RULES: u64 = 150000

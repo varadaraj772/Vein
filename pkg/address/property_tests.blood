@@ -1,0 +1,37 @@
+/// Random text made of the pieces that matter to an address.
+namespace address;
+
+priv fn any_address(mut t: std.Tape) -> str {
+    let pieces: Vec<str> = [
+        "http://", "https://", "javascript:", "file://", "data:", "//", "/", ":", "@", "?", "#", ".", "a", "b.test",
+        "localhost", "127.0.0.1", "[::1]", "[", "%", "%00", "\0", "\t", "\n", " ", "é", "\u{202E}", ":80", ":99999", "\\", "xn--",
+    ]
+    let out: str = ""
+    for _ in 0..t.uint_span(0, 8) {
+        out.push(pieces[t.pick(pieces.len())])
+    }
+    out
+}
+
+test "whatever is typed becomes a web address or nothing" {
+    verify.property(.{ name: "typed", trials: 3000 }) { mut t =>
+        let url = resolve_input(any_address(mut t))
+        url == "" || scheme_of(url) == "https" || scheme_of(url) == "http"
+    }
+}
+
+test "http to another machine is never simply allowed" {
+    verify.property(.{ name: "judge", trials: 3000 }) { mut t =>
+        let url = any_address(mut t)
+        match judge(url, t.bool(), [], "") {
+            .Allow => scheme_of(url) != "http" || is_loopback(host_of(url))
+            .Upgrade { url: secure } => scheme_of(secure) == "https" && host_of(secure) == host_of(url)
+            .Warn => scheme_of(url) == "http"
+        }
+    }
+}
+
+test "a very long address is not loaded" {
+    let long = std.text.repeat("a", URL_LIMIT)
+    assert resolve_input("https://a.test/${long}") == ""
+}

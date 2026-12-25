@@ -1,4 +1,4 @@
-namespace vein;
+namespace records;
 
 test "switching a site off and on again" {
     let off = toggled([], "www.news.test")

@@ -100,6 +100,8 @@ uint32_t vein_event_kind(void) { return current.kind; }
 uint64_t vein_event_source(void) { return (uint64_t)current.source; }
 int64_t vein_event_number(void) { return current.number; }
 uint64_t vein_event_token(void) { return current.token; }
+size_t vein_event_text_size(void) { return [current.text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]; }
+size_t vein_event_detail_size(void) { return [current.detail lengthOfBytesUsingEncoding:NSUTF8StringEncoding]; }
 const char *vein_event_text(void) { return current.text.UTF8String; }
 const char *vein_event_detail(void) { return current.detail.UTF8String; }
 

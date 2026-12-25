@@ -1,4 +1,4 @@
-namespace vein;
+namespace address;
 
 test "web addresses are kept and site names get https" {
     assert resolve_input("https://a.test/x?y#z") == "https://a.test/x?y#z"

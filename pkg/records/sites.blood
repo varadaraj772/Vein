@@ -1,0 +1,43 @@
+/// Sites where blocking is switched off.
+namespace records;
+
+/// The name a site is switched off under: its host without a leading `www.`.
+pub fn site_of(host: str) -> str {
+    if host.starts_with("www.") && host.len() > 4 { return host[4..host.len()].clone() }
+    host.clone()
+}
+
+/// Whether the entry `site` switches `host` off.
+priv fn covers(site: str, host: str) -> bool {
+    let subdomain: str = "."
+    subdomain.push(site)
+    host == site || host.ends_with(subdomain)
+}
+
+pub fn is_off(sites: Vec<str>, host: str) -> bool {
+    for site in sites {
+        if covers(site, host) { return true }
+    }
+    false
+}
+
+/// `sites` with blocking for `host` switched the other way.
+pub fn toggled(sites: Vec<str>, host: str) -> Vec<str> {
+    let was_off = is_off(sites, host)
+    let out: Vec<str> = []
+    for site in sites {
+        if !covers(site, host) { out.push(site.clone()) }
+    }
+    if !was_off { out.push(site_of(host)) }
+    out
+}
+
+/// One domain per line; anything else is ignored.
+pub fn parse_sites(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in text.lines() {
+        let site: str = line.trim().clone()
+        if address.is_domain(site) { out.push(site) }
+    }
+    out
+}

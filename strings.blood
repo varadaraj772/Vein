@@ -9,6 +9,11 @@ priv fn read_string(s: Obj) -> str needs { Cocoa } {
     Cocoa.utf8(s) ?? ""
 }
 
+/// Text from a page, without its end if it is longer than an address may be.
+priv fn read_page_string(s: Obj) -> str needs { Cocoa } {
+    if Cocoa.length(s) <= address.URL_LIMIT { read_string(s) } else { read_string(Cocoa.first_part(s, address.URL_LIMIT)) }
+}
+
 /// The text before the first NUL.
 priv fn c_text(buffer: Vec<u8>) -> str fails { std.Malformed } {
     let end: u64 = 0

@@ -1,5 +1,5 @@
 /// WebKit content rules, as they are encoded to JSON.
-namespace vein;
+namespace filters;
 
 @derive(std.Json)
 pub struct Trigger {

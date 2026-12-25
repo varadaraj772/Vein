@@ -1,7 +1,10 @@
 /// What the user typed in the address bar, as an address to load.
-namespace vein;
+namespace address;
 
-priv const SEARCH_URL: str = "https://duckduckgo.com/?q="
+/// No address longer than this, in bytes, is loaded or shown.
+pub const URL_LIMIT: u64 = 65536
+
+pub const SEARCH_URL: str = "https://duckduckgo.com/?q="
 
 priv fn search_url(words: str) -> str {
     let out: str = SEARCH_URL
@@ -10,7 +13,7 @@ priv fn search_url(words: str) -> str {
 }
 
 /// This Mac itself, where plain HTTP crosses no network.
-priv fn is_loopback(host: str) -> bool {
+pub fn is_loopback(host: str) -> bool {
     host == "localhost" || host.ends_with(".localhost") || host == "[::1]" || is_ipv4(host) && host.starts_with("127.")
 }
 
@@ -49,9 +52,9 @@ priv fn typed_host(text: str) -> str {
 
 /// Web addresses as they are, bare site names over HTTPS (HTTP on this Mac), and everything else,
 /// `javascript:` included, as a search.
-priv fn resolve_input(typed: str) -> str {
+pub fn resolve_input(typed: str) -> str {
     let text = typed.trim()
-    if text == "" { return "" }
+    if text == "" || text.len() > URL_LIMIT { return "" }
     if text.starts_with("https://") || text.starts_with("http://") {
         return try { std.url.parse(text)?.href() } catch { std.Malformed { .. } => search_url(text) }
     }
@@ -72,17 +75,27 @@ priv fn parse_url(url: str) -> Option<std.url.Url> {
 }
 
 /// The host of a web address, or "" if it has none.
-priv fn host_of(url: str) -> str {
+pub fn host_of(url: str) -> str {
     let .Some(parsed) = parse_url(url) else { return "" }
     parsed.host.clone()
 }
 
-priv fn scheme_of(url: str) -> str {
+pub fn scheme_of(url: str) -> str {
     let .Some(parsed) = parse_url(url) else { return "" }
     parsed.scheme.clone()
 }
 
 /// Schemes the web view itself can show.
-priv fn is_page_scheme(scheme: str) -> bool {
+pub fn is_page_scheme(scheme: str) -> bool {
     scheme == "https" || scheme == "http" || scheme == "about" || scheme == "data" || scheme == "blob"
+}
+
+/// Lowercase letters, digits, `-` and `.`: a host name as a content rule can name it.
+pub fn is_domain(s: str) -> bool {
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        let ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.'
+        if !ok { return false }
+    }
+    !s.is_empty() && !s.starts_with(".") && !s.ends_with(".")
 }

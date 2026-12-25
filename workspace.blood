@@ -1,0 +1,5 @@
+/// Vein, and the packages that hold what needs no access to anything.
+Workspace {
+    members: [".", "pkg/*"]
+    toolchain: "0.0.22"
+}

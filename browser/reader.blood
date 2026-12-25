@@ -58,60 +58,6 @@ priv const FIND_ARTICLE: str = r#"
 })()
 "#
 
-@derive(std.Json)
-priv struct Run { text: str, link: str }
-
-@derive(std.Json)
-priv struct Block { kind: str, source: str, runs: Vec<Run> }
-
-@derive(std.Json)
-priv struct Article { title: str, byline: str, blocks: Vec<Block> }
-
-priv fn run_html(run: Run) -> str {
-    let text = escape_html(run.text)
-    let scheme = scheme_of(run.link)
-    if scheme != "https" && scheme != "http" { return text }
-    let link = escape_html(run.link)
-    "<a href=\"${link}\">${text}</a>"
-}
-
-/// The page supplied every string here, so all of it is escaped and only known kinds are used.
-priv fn block_html(block: Block) -> str {
-    let inside: str = ""
-    for run in block.runs {
-        inside.push(run_html(run))
-    }
-    if block.kind == "img" {
-        if scheme_of(block.source) != "https" { return "" }
-        let source = escape_html(block.source)
-        let about = if block.runs.is_empty() { "" } else { escape_html(block.runs[0].text) }
-        return "<img src=\"${source}\" alt=\"${about}\">"
-    }
-    let kept: Vec<str> = ["h1", "h2", "h3", "h4", "h5", "h6", "li", "pre", "blockquote"]
-    if kept.contains(block.kind) {
-        return "<${block.kind}>${inside}</${block.kind}>"
-    }
-    "<p>${inside}</p>"
-}
-
-priv fn article_html(article: Article) -> str {
-    let title = escape_html(article.title)
-    let body: str = "<h1>${title}</h1>"
-    if article.byline != "" {
-        let byline = escape_html(article.byline)
-        body.push("<p class=\"byline\">${byline}</p>")
-    }
-    for block in article.blocks {
-        body.push(block_html(block))
-    }
-    page_with(article.title, Look { style: READER_STYLE, policy: "img-src https:" }, body)
-}
-
-priv fn read_article(json: str) -> Option<Article> {
-    if json == "" { return .None }
-    try { .Some(std.json.decode<Article>(json)?) } catch { std.json.Bad { .. } => .None }
-}
-
 /// Turns reader mode on, or loads the page itself again: the reader took its place in the history.
 priv fn toggle_reader(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
     let url = b.windows[at.window].tabs[at.tab].url.clone()
@@ -124,12 +70,12 @@ priv fn toggle_reader(mut b: Browser, at: Place) needs { Host } fails { std.Malf
 }
 
 priv fn show_article(mut b: Browser, at: Place, json: str) needs { Host } fails { std.Malformed } {
-    let .Some(article) = read_article(json) else {
+    let .Some(article) = pages.read_article(json) else {
         std.sys.Stdio.eprintln("vein: no article on this page")
         if !b.options.hidden { show_message(b.app, "Nothing to read here", "Vein found no article on this page.")? }
         return
     }
     let url = b.windows[at.window].tabs[at.tab].url.clone()
-    write_page(mut b, at, url, article_html(article))?
+    write_page(mut b, at, url, pages.article_html(article))?
     b.windows[at.window].tabs[at.tab].reading = true
 }

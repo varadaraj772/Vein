@@ -1,0 +1,69 @@
+/// Pages visited, newest last, one per address. Private windows never reach this.
+namespace records;
+
+pub struct Visit {
+    url: str,
+    title: str,
+    /// Seconds since 1970, of the latest visit.
+    when: i64,
+    count: u64,
+}
+
+/// Addresses remembered. The file may hold more lines until it is next tidied.
+priv const HISTORY_KEPT: u64 = 10000
+pub const HISTORY_LINES: u64 = 20000
+
+pub fn visit_line(visit: Visit) -> str {
+    let title = cell(visit.title)
+    "${visit.when}\t${visit.count}\t${visit.url}\t${title}\n"
+}
+
+priv fn parse_visit(line: str) -> Option<Visit> {
+    let parts = line.split("\t")
+    if parts.len() != 4 || !can_keep(parts[2]) { return .None }
+    let when = std.num.parse_i64(parts[0]) ?? { return .None }
+    let count = std.num.parse_u64(parts[1]) ?? { return .None }
+    .Some(Visit { url: parts[2].clone(), title: cell(parts[3]), when, count })
+}
+
+/// The file is a log: a later line for the same address replaces the earlier one.
+pub fn parse_history(text: str) -> Vec<Visit> {
+    let newest_first: Vec<Visit> = []
+    let seen: Set<str> = Set.new<str>()
+    let lines = text.lines()
+    for i in 0..lines.len() {
+        if newest_first.len() == HISTORY_KEPT { break }
+        let visit = parse_visit(lines[lines.len() - 1 - i]) ?? { continue }
+        if seen.insert(visit.url.clone()) { newest_first.push(visit) }
+    }
+    newest_first.reverse()
+    newest_first
+}
+
+/// Adds a visit and returns its line for the file.
+pub fn add_visit(mut history: Vec<Visit>, url: str, title: str, when: i64) -> str {
+    let count: u64 = 1
+    for i in 0..history.len() {
+        if history[i].url == url {
+            count = history[i].count + 1
+            let _ = history.remove(i) ?? { break }
+            break
+        }
+    }
+    let visit = Visit { url: url.clone(), title: cell(title), when, count }
+    let line = visit_line(visit)
+    history.push(visit)
+    if history.len() > HISTORY_KEPT { let _ = history.remove(0) ?? { return line } }
+    line
+}
+
+/// Names a page whose title came after the visit was added. Returns its line, if it is there.
+pub fn retitle(mut history: Vec<Visit>, url: str, title: str) -> Option<str> {
+    for i in 0..history.len() {
+        if history[i].url == url {
+            history[i].title = cell(title)
+            return .Some(visit_line(history[i]))
+        }
+    }
+    .None
+}

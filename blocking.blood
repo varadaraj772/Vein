@@ -86,7 +86,7 @@ priv fn load_bundled(directory: str, sites: Vec<str>) -> Result<Obj, str> needs 
     let name = list_name("bundled-", packed, sites)
     if lookup(directory, name)? is .Some(list) { return .Ok(list) }
 
-    let json = without_sites(unpack(packed)?, sites)
+    let json = filters.without_sites(unpack(packed)?, sites)
     let built = compile(directory, name, json)?
     if built is .Ok(_) {
         let base = list_name("bundled-", packed, [])
@@ -96,9 +96,9 @@ priv fn load_bundled(directory: str, sites: Vec<str>) -> Result<Obj, str> needs 
 }
 
 /// Extra filters from `--filters`.
-priv fn load_custom(directory: str, filters: str, sites: Vec<str>) -> Result<Obj, str> needs { Shim, std.mem.Arena } fails { std.Malformed } {
-    let converted = build_rule_list(filters)
-    let json = without_sites(converted.json, sites)
+priv fn load_custom(directory: str, text: str, sites: Vec<str>) -> Result<Obj, str> needs { Shim, std.mem.Arena } fails { std.Malformed } {
+    let converted = filters.build_rule_list(text)
+    let json = filters.without_sites(converted.json, sites)
     let name = list_name("custom-", std.bytes.of_str(json), [])
     if lookup(directory, name)? is .Some(list) { return .Ok(list) }
     let built = compile(directory, name, json)?
@@ -121,6 +121,21 @@ priv fn load_blocking(directory: str, custom: Option<str>, sites: Vec<str>) -> R
         }
     }
     .Ok(Blocking { lists })
+}
+
+/// WebKit compiles rules only into a file, and this one names sites visited in private. It is removed
+/// at once; the compiled rules stay in memory.
+priv fn load_private_blocking(directory: str, custom: Option<str>, sites: Vec<str>) -> Result<Blocking, str> needs { Shim, std.mem.Arena, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let folder = "${directory}/private-rules"
+    std.sys.Fs.make_dir_all(folder)?
+    let loaded = load_blocking(folder, custom, sites)?
+    forget_private_rules(directory)?
+    loaded
+}
+
+priv fn forget_private_rules(directory: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let folder = "${directory}/private-rules"
+    if std.sys.Fs.exists(folder)? { std.sys.Fs.remove_tree(folder)? }
 }
 
 /// Vein never browses unblocked: say why, and let the caller exit.

@@ -3,7 +3,8 @@ Package {
     name: "vein"
     version: "0.1.0"
     entry: "vein.main"
-    toolchain: "0.0.22"
+    caps: [.Clock, .Env, .Fs, .Stdio]
+    deps: [Dep { name: "address" }, Dep { name: "filters" }, Dep { name: "records" }, Dep { name: "pages" }, Dep { name: "session" }]
     ffi: Ffi {
         // Every Objective-C class, selector and C function the bindings in cocoa.blood may use.
         // Generated from cocoa.blood by scripts/ffi-symbols.sh.
@@ -58,6 +59,7 @@ Package {
             "interactionState",
             "isLoading",
             "labelWithString:",
+            "length",
             "loadHTMLString:baseURL:",
             "loadRequest:",
             "makeFirstResponder:",
@@ -130,6 +132,7 @@ Package {
             "stopLoading",
             "stringValue",
             "stringWithUTF8String:",
+            "substringToIndex:",
             "systemFontOfSize:",
             "title",
             "userContentController",
@@ -144,10 +147,12 @@ Package {
             "vein_compile_rules",
             "vein_download_fraction",
             "vein_event_detail",
+            "vein_event_detail_size",
             "vein_event_kind",
             "vein_event_number",
             "vein_event_source",
             "vein_event_text",
+            "vein_event_text_size",
             "vein_event_token",
             "vein_find",
             "vein_lookup_rules",

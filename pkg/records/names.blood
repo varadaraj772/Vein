@@ -1,0 +1,76 @@
+/// Text from sites, made fit for a file name or one cell of a line.
+namespace records;
+
+/// The longest title kept, in bytes.
+priv const TITLE_LIMIT: u64 = 1000
+/// The longest address remembered, in bytes.
+priv const ADDRESS_LIMIT: u64 = 8192
+
+/// `text` without its end, if it is longer than `limit` bytes.
+priv fn clipped(text: str, limit: u64) -> str {
+    if text.len() <= limit { text.clone() } else { text[0..text.floor_char_boundary(limit)].clone() }
+}
+
+/// Text for one cell of a line or list row.
+pub fn cell(text: str) -> str {
+    let out: str = ""
+    for c in clipped(text, TITLE_LIMIT).chars() {
+        if c < 32 || c == 127 { out.push(" ") } else { std.text.push_scalar(mut out, c) }
+    }
+    out
+}
+
+/// Whether an address can be kept in a file of one line per page.
+pub fn can_keep(url: str) -> bool { url != "" && url.len() <= ADDRESS_LIMIT && cell_safe(url) }
+
+priv fn cell_safe(text: str) -> bool {
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if c < ' ' || c == 127 { return false }
+    }
+    true
+}
+
+/// The longest file name kept, in bytes; macOS allows 255.
+priv const NAME_LIMIT: u64 = 200
+
+/// `suggested` comes from the site. The result is one plain, visible file name.
+pub fn safe_name(suggested: str) -> str {
+    let out: str = ""
+    for c in suggested.chars() {
+        let bad = c < 32 || c == 127 || c == '/' || c == ':' || c == '\\'
+        // Characters that reverse text can make a program look like a picture.
+        let hides = (c >= 0x202A && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069) || c == 0x200E || c == 0x200F
+        if hides { continue }
+        if bad { out.push("-") } else { std.text.push_scalar(mut out, c) }
+    }
+    let name: str = out.trim()
+    if name.len() > NAME_LIMIT {
+        // Keeps the end, which says what kind of file it is.
+        let from = name.len() - NAME_LIMIT
+        loop {
+            if name.is_char_boundary(from) { break }
+            from += 1
+        }
+        name = name[from..name.len()].clone()
+    }
+    // After the cut, which could leave a dot in front.
+    loop {
+        if !name.starts_with(".") { break }
+        name = name[1..name.len()].clone()
+    }
+    if name == "" { "download" } else { name }
+}
+
+/// `report.pdf` as `report 2.pdf`.
+pub fn numbered(name: str, n: u64) -> str {
+    let dot = std.text.rfind(name, ".") ?? name.len()
+    let stem = name[0..dot].clone()
+    let ending = name[dot..name.len()].clone()
+    "${stem} ${n}${ending}"
+}
+
+pub fn file_name(path: str) -> str {
+    let slash = std.text.rfind(path, "/") ?? { return path.clone() }
+    path[slash + 1..path.len()].clone()
+}

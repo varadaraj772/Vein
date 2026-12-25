@@ -32,6 +32,7 @@ printf '||localhost^$script,third-party,domain=127.0.0.1\n||localhost^$image,dom
 printf '||localhost^$~script,third-party\n' >"$work/not-script.filters"
 printf '||localhost^\n' >"$work/everything.filters"
 printf '||localhost^$document\n' >"$work/document.filters"
+printf '/blocked/*\n' >"$work/path.filters"
 page="http://127.0.0.1:$port/index.html"
 
 # visit RUN DATA_DIR EXPECTED_STATUS [vein options]
@@ -147,6 +148,36 @@ report"
     [ "$(stored switch)" -le 2 ] || fail "old compiled lists are piling up"
 }
 
+# Switched off in a private window: it works there, and only there, and nothing on disk says so, even
+# after another site is switched off in a normal window.
+check_private_switch() {
+    "$work/vein" --data-dir "$work/hush" --filters "$work/path.filters" --url "http://localhost:$port/start" --script "wait
+key cmd+shift+n
+wait
+go http://127.0.0.1:$port/index.html?run=hush
+wait
+key cmd+shift+b
+wait
+report
+go http://localhost:$port/index.html?run=still
+wait
+key cmd+w
+pause 5
+go http://127.0.0.1:$port/index.html?run=after
+wait
+go http://localhost:$port/index.html?run=normal
+wait
+key cmd+shift+b
+wait
+report" >"$work/hush.txt" 2>&1 || fail "private switch: exit $?"
+    if arrivals_by_load hush 1 blocked/img; then fail "private switch: blocked nothing before the switch"; fi
+    arrivals_by_load hush 2 blocked/img || fail "private switch: still blocked after the switch"
+    refuse blocked/img still
+    refuse blocked/img after
+    [ "$(cat "$work/hush/sites-off.txt")" = "localhost" ] || fail "private switch: the site was saved"
+    [ ! -e "$work/hush/private-rules" ] || fail "private switch: its rules were left on disk"
+}
+
 stored() { ls "$work/$1/rules" | grep -c '^ContentRuleList-bundled-'; }
 stamp() { stat -f '%m %z' "$work/$1/rules/"ContentRuleList-bundled-* | sort; }
 
@@ -158,7 +189,7 @@ check_broken() {
 }
 
 groups=""
-for group in lists control bundled custom types top_level switch broken; do
+for group in lists control bundled custom types top_level switch private_switch broken; do
     "check_$group" &
     groups="$groups $!"
 done

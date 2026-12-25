@@ -1,4 +1,4 @@
-namespace vein;
+namespace pages;
 
 test "text from outside cannot add markup" {
     let page = error_page("https://a.test/", -1003, "<img src=x onerror=\"x\"> & more")

@@ -11,10 +11,10 @@ blocking on by default.
 - [x] HTTPS first, with a clear warning before plain HTTP
 - [x] Per-site ad blocking switch
 - [x] History, bookmarks, downloads, find in page, zoom and private windows
-- [ ] Parsers and rules in their own packages with `caps: []`, and a test that the compiler rejects
+- [x] Parsers and rules in their own packages with `caps: []`, and a test that the compiler rejects
       anything more
-- [ ] Property tests for the parsers; a model check of the tab and private window rules
-- [ ] Size limits on everything that comes from a site or a file
+- [x] Property tests for the parsers; a model check of the tab and private window rules
+- [x] Size limits on everything that comes from a site or a file
 - [ ] `SECURITY.md`
 
 ## Phase 2: developer features

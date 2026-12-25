@@ -1,0 +1,8 @@
+/// Vein's history, bookmark and site files as text, and safe file names. Computes only: no files, no network, no C.
+Package {
+    name: "records"
+    src: "."
+    caps: []
+    deps: [Dep { name: "address" }]
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

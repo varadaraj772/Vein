@@ -43,7 +43,7 @@ priv fn add_match(mut rows: Vec<Row>, query: str, title: str, detail: str, move 
     }
 }
 
-priv fn history_rows(mut rows: Vec<Row>, history: Vec<Visit>, query: str) {
+priv fn history_rows(mut rows: Vec<Row>, history: Vec<records.Visit>, query: str) {
     for i in 0..history.len() {
         if rows.len() >= ROWS_SHOWN { return }
         let visit = history[history.len() - 1 - i]
@@ -51,7 +51,7 @@ priv fn history_rows(mut rows: Vec<Row>, history: Vec<Visit>, query: str) {
     }
 }
 
-priv fn bookmark_rows(mut rows: Vec<Row>, bookmarks: Vec<Bookmark>, query: str) {
+priv fn bookmark_rows(mut rows: Vec<Row>, bookmarks: Vec<records.Bookmark>, query: str) {
     for bookmark in bookmarks {
         add_match(mut rows, query, bookmark.title, bookmark.url, .Open { url: bookmark.url.clone() })
     }
@@ -61,7 +61,7 @@ priv fn bookmark_rows(mut rows: Vec<Row>, bookmarks: Vec<Bookmark>, query: str) 
 priv fn download_rows(mut rows: Vec<Row>, downloads: Vec<Download>, query: str) needs { Host } {
     for i in 0..downloads.len() {
         let download = downloads[downloads.len() - 1 - i]
-        add_match(mut rows, query, file_name(download.path), download_note(download), .Download { path: download.path.clone() })
+        add_match(mut rows, query, records.file_name(download.path), download_note(download), .Download { path: download.path.clone() })
     }
 }
 
@@ -93,8 +93,8 @@ priv fn everything_rows(b: Browser, mut rows: Vec<Row>, query: str) {
             history_shown += 1
         }
     }
-    let url = resolve_input(query)
-    let detail: str = if url.starts_with(SEARCH_URL) { "Search the web" } else { "Open this address" }
+    let url = address.resolve_input(query)
+    let detail: str = if url.starts_with(address.SEARCH_URL) { "Search the web" } else { "Open this address" }
     rows.push(Row { title: query.trim(), detail, choice: .Open { url } })
 }
 

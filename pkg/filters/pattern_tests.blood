@@ -1,4 +1,4 @@
-namespace vein;
+namespace filters;
 
 priv const HOST: str = r"^[^:]+://+([^:/]+\.)?"
 priv const SEP: str = r"[^a-zA-Z0-9_.%-]"
@@ -35,6 +35,6 @@ test "patterns with no exact expression" {
 }
 
 test "domains" {
-    assert is_domain("localhost") && is_domain("a-1.test")
-    assert !is_domain("") && !is_domain(".com") && !is_domain("a.com.") && !is_domain("A.com") && !is_domain("a.*")
+    assert address.is_domain("localhost") && address.is_domain("a-1.test")
+    assert !address.is_domain("") && !address.is_domain(".com") && !address.is_domain("a.com.") && !address.is_domain("A.com") && !address.is_domain("a.*")
 }

@@ -1,4 +1,4 @@
-namespace vein;
+namespace filters;
 
 /// The one rule a filter converts to, as JSON.
 fn only_rule(filter: str) -> str fails { std.NotFound } {

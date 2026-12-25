@@ -1,0 +1,59 @@
+/// The article a page was found to hold, laid out again by Vein.
+namespace pages;
+
+@derive(std.Json)
+pub struct Run { text: str, link: str }
+
+@derive(std.Json)
+pub struct Block { kind: str, source: str, runs: Vec<Run> }
+
+@derive(std.Json)
+priv struct Article { title: str, byline: str, blocks: Vec<Block> }
+
+priv fn run_html(run: Run) -> str {
+    let text = escape_html(run.text)
+    let scheme = address.scheme_of(run.link)
+    if scheme != "https" && scheme != "http" || !run.link.starts_with("http") { return text }
+    let link = escape_html(run.link)
+    "<a href=\"${link}\">${text}</a>"
+}
+
+/// The page supplied every string here, so all of it is escaped and only known kinds are used.
+priv fn block_html(block: Block) -> str {
+    let inside: str = ""
+    for run in block.runs {
+        inside.push(run_html(run))
+    }
+    if block.kind == "img" {
+        if address.scheme_of(block.source) != "https" { return "" }
+        let source = escape_html(block.source)
+        let about = if block.runs.is_empty() { "" } else { escape_html(block.runs[0].text) }
+        return "<img src=\"${source}\" alt=\"${about}\">"
+    }
+    let kept: Vec<str> = ["h1", "h2", "h3", "h4", "h5", "h6", "li", "pre", "blockquote"]
+    if kept.contains(block.kind) {
+        return "<${block.kind}>${inside}</${block.kind}>"
+    }
+    "<p>${inside}</p>"
+}
+
+pub fn article_html(article: Article) -> str {
+    let title = escape_html(article.title)
+    let body: str = "<h1>${title}</h1>"
+    if article.byline != "" {
+        let byline = escape_html(article.byline)
+        body.push("<p class=\"byline\">${byline}</p>")
+    }
+    for block in article.blocks {
+        body.push(block_html(block))
+    }
+    page_with(article.title, Look { style: READER_STYLE, policy: "img-src https:" }, body)
+}
+
+/// The longest description of an article read, in bytes.
+pub const ARTICLE_LIMIT: u64 = 8388608
+
+pub fn read_article(json: str) -> Option<Article> {
+    if json == "" || json.len() > ARTICLE_LIMIT { return .None }
+    try { .Some(std.json.decode<Article>(json)?) } catch { std.json.Bad { .. } => .None }
+}

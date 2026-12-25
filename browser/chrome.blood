@@ -205,8 +205,8 @@ priv fn show_security(chrome: Chrome, warning: str) needs { Host } fails { std.M
 
 /// Says whether blocking is on for `host`. The button switches it.
 priv fn show_shield(chrome: Chrome, host: str, sites_off: Vec<str>) needs { Host } fails { std.Malformed } {
-    let off = is_off(sites_off, host)
-    let site = site_of(host)
+    let off = records.is_off(sites_off, host)
+    let site = records.site_of(host)
     let hint: str = if host == "" {
         "Ads and trackers are blocked"
     } else if off {
@@ -216,14 +216,14 @@ priv fn show_shield(chrome: Chrome, host: str, sites_off: Vec<str>) needs { Host
     }
     Cocoa.set_image(chrome.shield, symbol(if off { SHIELD_OFF } else { SHIELD_ON }, hint)?)
     Cocoa.set_tool_tip(chrome.shield, ns_string(hint)?)
-    Cocoa.set_enabled(chrome.shield, is_domain(host))
+    Cocoa.set_enabled(chrome.shield, address.is_domain(host))
 }
 
 priv fn show_star(chrome: Chrome, url: str, saved: bool) needs { Host } fails { std.Malformed } {
     let hint: str = if saved { "Remove bookmark" } else { "Add bookmark" }
     Cocoa.set_image(chrome.star, symbol(if saved { "star.fill" } else { "star" }, hint)?)
     Cocoa.set_tool_tip(chrome.star, ns_string(hint)?)
-    Cocoa.set_enabled(chrome.star, scheme_of(url) == "https" || scheme_of(url) == "http")
+    Cocoa.set_enabled(chrome.star, address.scheme_of(url) == "https" || address.scheme_of(url) == "http")
 }
 
 priv fn show_progress(chrome: Chrome, loading: bool, fraction: f64) needs { Cocoa } {

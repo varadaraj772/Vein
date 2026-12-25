@@ -61,10 +61,10 @@ priv fn request_for(url: str, timeout: f64) -> Option<Obj> needs { Host } fails 
 /// The address of the page being shown, or "".
 priv fn view_url(view: Obj) -> str needs { Cocoa } {
     let .Some(url) = Cocoa.page_url(view) else { return "" }
-    read_string(Cocoa.absolute_string(url))
+    read_page_string(Cocoa.absolute_string(url))
 }
 
 priv fn view_title(view: Obj) -> str needs { Cocoa } {
     let .Some(title) = Cocoa.page_title(view) else { return "" }
-    read_string(title)
+    read_page_string(title)
 }

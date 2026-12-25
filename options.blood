@@ -62,7 +62,7 @@ priv fn parse_options(args: Vec<str>) -> Options fails { std.Malformed } {
             options.data_dir = value.clone()
         } else if arg == "--filters" {
             options.filters = value.clone()
-        } else if arg == "--site-off" && is_domain(value) {
+        } else if arg == "--site-off" && address.is_domain(value) {
             options.sites_off.push(value.clone())
         } else {
             fail std.Malformed { at: i }

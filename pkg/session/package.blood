@@ -1,0 +1,7 @@
+/// Rules for tabs and private windows, apart from the windows themselves. Computes only: no files, no network, no C.
+Package {
+    name: "session"
+    src: "."
+    caps: []
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

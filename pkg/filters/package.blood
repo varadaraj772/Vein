@@ -1,0 +1,8 @@
+/// Adblock filters to WebKit content rules. Computes only: no files, no network, no C.
+Package {
+    name: "filters"
+    src: "."
+    caps: []
+    deps: [Dep { name: "address" }]
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

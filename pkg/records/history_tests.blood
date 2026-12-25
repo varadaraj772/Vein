@@ -1,4 +1,4 @@
-namespace vein;
+namespace records;
 
 test "visits to one address are counted and move to the end" {
     let history: Vec<Visit> = []

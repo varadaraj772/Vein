@@ -1,4 +1,4 @@
-namespace vein;
+namespace pages;
 
 test "an article cannot carry markup or scripts" {
     let json: str = r#"{"title":"A <b>","byline":"\"x\"","blocks":[

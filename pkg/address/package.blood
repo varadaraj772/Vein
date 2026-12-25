@@ -1,0 +1,7 @@
+/// What was typed, web addresses, and the HTTPS-first rule. Computes only: no files, no network, no C.
+Package {
+    name: "address"
+    src: "."
+    caps: []
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

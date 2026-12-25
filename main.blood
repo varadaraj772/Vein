@@ -39,11 +39,12 @@ priv fn browse(move options: Options) -> u8 needs { Host } fails { std.sys.IoErr
 
     let directory = data_directory(options.data_dir)?
     std.sys.Fs.make_dir_all("${directory}/rules")?
+    forget_private_rules(directory)?
     let sites = load_sites(directory)?
     for site in options.sites_off {
         sites.push(site.clone())
     }
-    let custom: Option<str> = if options.filters == "" { .None } else { .Some(std.sys.Fs.read_text(options.filters)?) }
+    let custom: Option<str> = if options.filters == "" { .None } else { .Some(read_filters(options.filters)?) }
 
     let loaded: Result<Blocking, str> = if options.bad_rules {
         match compile("${directory}/rules", "bad", "[]")? {

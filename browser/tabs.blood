@@ -9,14 +9,9 @@ priv struct Closed {
 
 priv const CLOSED_KEPT: u64 = 20
 
-/// Text for one cell of a list row.
-priv fn cell(text: str) -> str {
-    text.replace("\t", " ").replace("\n", " ").replace("\r", " ")
-}
-
 priv fn list_row(title: str, detail: str, flags: str) -> str {
-    let shown = cell(title)
-    let note = cell(detail)
+    let shown = records.cell(title)
+    let note = records.cell(detail)
     "${shown}\t${note}\t${flags}\n"
 }
 
@@ -58,10 +53,9 @@ priv fn new_tab_record(mut b: Browser, view: Obj, url: str) -> Tab needs { Host 
 /// Moves a tab within its window to the place `to`.
 priv fn move_tab(mut b: Browser, at: Place, to: u64) needs { Host } fails { std.Malformed } {
     if to >= b.windows[at.window].tabs.len() || to == at.tab { return }
-    let active = b.windows[at.window].tabs[b.windows[at.window].active].id
     let tab = b.windows[at.window].tabs.remove(at.tab) ?? { return }
     b.windows[at.window].tabs.insert(to, tab) ?? { return }
-    if tab_with_id(b, active) is .Some(place) { b.windows[at.window].active = place.tab }
+    b.windows[at.window].active = session.after_move(b.windows[at.window].active, at.tab, to)
     show_tabs(b, at.window)?
 }
 
@@ -69,8 +63,9 @@ priv fn move_tab(mut b: Browser, at: Place, to: u64) needs { Host } fails { std.
 priv fn insert_tab(mut b: Browser, at: Place, view: Obj, url: str, front: bool) needs { Host } fails { std.Malformed } {
     let tab = new_tab_record(mut b, view, url)
     b.windows[at.window].tabs.insert(at.tab, tab) ?? { return Events.close_view(view) }
-    if b.windows[at.window].active >= at.tab && b.windows[at.window].tabs.len() > 1 {
-        b.windows[at.window].active += 1
+    if b.windows[at.window].tabs.len() > 1 {
+        // select_tab takes the old one off the screen, so it must still be the one marked.
+        b.windows[at.window].active = session.after_insert(b.windows[at.window].active, at.tab, false)
     }
     if front { select_tab(mut b, at)? } else { show_tabs(b, at.window)? }
 }
@@ -99,14 +94,13 @@ priv fn close_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malforme
 
     let active = b.windows[at.window].active
     let count = b.windows[at.window].tabs.len()
-    if at.tab < active {
-        b.windows[at.window].active = active - 1
-        show_tabs(b, at.window)?
-    } else if at.tab == active {
+    let next = session.after_close(active, at.tab, count)
+    if at.tab == active {
         // Out of range, so select_tab does not touch the closed view.
         b.windows[at.window].active = count
-        select_tab(mut b, Place { window: at.window, tab: std.num.min(active, count - 1) })?
+        select_tab(mut b, Place { window: at.window, tab: next })?
     } else {
+        b.windows[at.window].active = next
         show_tabs(b, at.window)?
     }
 }
@@ -149,7 +143,7 @@ priv fn open_window(mut b: Browser, private: bool, url: str) needs { Host } fail
     let view = new_view(config)
     let window = b.windows.len()
     let tab = new_tab_record(mut b, view, BLANK)
-    b.windows.push(Window { chrome, private, config, tabs: [tab], active: 0 })
+    b.windows.push(Window { chrome, private, config, own_sites: b.sites.clone(), tabs: [tab], active: 0 })
     b.current = window
     let at = Place { window, tab: 0 }
     select_tab(mut b, at)?

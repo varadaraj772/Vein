@@ -1,0 +1,63 @@
+/// Random text made of the pieces that matter to a line, a list and a file name.
+namespace records;
+
+priv fn any_text(mut t: std.Tape) -> str {
+    let pieces: Vec<str> = [
+        "\t", "\n", "\r", "\r\n", "\0", "/", "..", ".", ":", "\\", " ", "~", "a", "https://a.test/", "1", "-1", "99999999999999999999",
+        "é", "日本", "\u{202E}", "\u{2066}", "\u{1F600}", "\u{85}", "\u{2028}", ".pdf", ".app",
+    ]
+    let out: str = ""
+    for _ in 0..t.uint_span(0, 10) {
+        let piece: str = pieces[t.pick(pieces.len())].clone()
+        out.push(if t.pick(20) == 0 { std.text.repeat(piece, 2000) } else { piece })
+    }
+    out
+}
+
+test "a visit always reads back as itself" {
+    verify.property(.{ name: "visit", trials: 2000 }) { mut t =>
+        let url = any_text(mut t)
+        let title = any_text(mut t)
+        t.assume(can_keep(url))
+        let history: Vec<Visit> = []
+        let read = parse_history(add_visit(mut history, url, title, 7))
+        read.len() == 1 && read[0].url == url && read[0].title == cell(title) && read[0].when == 7
+    }
+}
+
+test "a bookmark always reads back as itself" {
+    verify.property(.{ name: "bookmark", trials: 2000 }) { mut t =>
+        let url = any_text(mut t)
+        t.assume(can_keep(url))
+        let bookmarks: Vec<Bookmark> = []
+        toggle_bookmark(mut bookmarks, url, any_text(mut t))
+        let read = parse_bookmarks(bookmarks_text(bookmarks))
+        read.len() == 1 && read[0].url == url && read[0].title == bookmarks[0].title
+    }
+}
+
+test "a damaged file gives only whole entries" {
+    verify.property(.{ name: "damaged", trials: 2000 }) { mut t =>
+        let text = any_text(mut t)
+        text.push(any_text(mut t))
+        let sound = true
+        for visit in parse_history(text) {
+            if !can_keep(visit.url) || cell(visit.title) != visit.title { sound = false }
+        }
+        for bookmark in parse_bookmarks(text) {
+            if !can_keep(bookmark.url) || cell(bookmark.title) != bookmark.title { sound = false }
+        }
+        for site in parse_sites(text) {
+            if !address.is_domain(site) { sound = false }
+        }
+        sound
+    }
+}
+
+test "every download name is one plain, visible file" {
+    verify.property(.{ name: "file name", trials: 3000 }) { mut t =>
+        let name = safe_name(any_text(mut t))
+        name != "" && name.len() <= NAME_LIMIT && !name.starts_with(".") && !name.contains("/") && !name.contains(":")
+            && !name.contains("\0") && !name.contains("\u{202E}")
+    }
+}

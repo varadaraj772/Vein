@@ -1,51 +1,8 @@
-/// Sites where blocking is switched off.
+/// The file of sites where blocking is switched off.
 namespace vein;
 
-/// The name a site is switched off under: its host without a leading `www.`.
-priv fn site_of(host: str) -> str {
-    if host.starts_with("www.") && host.len() > 4 { return host[4..host.len()].clone() }
-    host.clone()
-}
-
-/// Whether the entry `site` switches `host` off.
-priv fn covers(site: str, host: str) -> bool {
-    let subdomain: str = "."
-    subdomain.push(site)
-    host == site || host.ends_with(subdomain)
-}
-
-priv fn is_off(sites: Vec<str>, host: str) -> bool {
-    for site in sites {
-        if covers(site, host) { return true }
-    }
-    false
-}
-
-/// `sites` with blocking for `host` switched the other way.
-priv fn toggled(sites: Vec<str>, host: str) -> Vec<str> {
-    let was_off = is_off(sites, host)
-    let out: Vec<str> = []
-    for site in sites {
-        if !covers(site, host) { out.push(site.clone()) }
-    }
-    if !was_off { out.push(site_of(host)) }
-    out
-}
-
-/// One domain per line; anything else is ignored.
-priv fn parse_sites(text: str) -> Vec<str> {
-    let out: Vec<str> = []
-    for line in text.lines() {
-        let site: str = line.trim().clone()
-        if is_domain(site) { out.push(site) }
-    }
-    out
-}
-
-priv fn load_sites(directory: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
-    let path = "${directory}/sites-off.txt"
-    if !std.sys.Fs.exists(path)? { return [] }
-    parse_sites(std.sys.Fs.read_text(path)?)
+priv fn load_sites(directory: str) -> Vec<str> needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    records.parse_sites(read_own(directory, "sites-off.txt")?)
 }
 
 priv fn save_sites(directory: str, sites: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {

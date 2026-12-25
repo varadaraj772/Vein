@@ -1,0 +1,28 @@
+/// Reading Vein's own files, which something else may have damaged or filled.
+namespace vein;
+
+/// The longest history, bookmark or site file read, in bytes.
+priv const FILE_LIMIT: u64 = 67108864
+
+/// The text of `name` in `directory`, or "" if there is none. A file that is too long or is not text
+/// is moved aside, not overwritten.
+priv fn read_own(directory: str, name: str) -> str needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let path = "${directory}/${name}"
+    if !std.sys.Fs.exists(path)? { return "" }
+    let short = std.sys.Fs.stat(path)?.len <= FILE_LIMIT
+    let text: Option<str> = if short { read_utf8(path)? } else { .None }
+    if text is .Some(sound) { return sound.clone() }
+    std.sys.Stdio.eprintln("vein: ${path} could not be read; it is now ${path}.damaged")
+    std.sys.Fs.rename(path, "${path}.damaged")?
+    ""
+}
+
+priv fn read_utf8(path: str) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    try { .Some(std.sys.Fs.read_text(path)?) } catch { std.Malformed { .. } => .None, _ => ? }
+}
+
+/// A filter list the user named.
+priv fn read_filters(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if std.sys.Fs.stat(path)?.len > FILE_LIMIT { fail std.Malformed { at: FILE_LIMIT } }
+    std.sys.Fs.read_text(path)?
+}

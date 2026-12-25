@@ -1,4 +1,4 @@
-namespace vein;
+namespace address;
 
 test "plain http is tried over https first" {
     assert judge("http://a.test/x?q=1", true, [], "") == Verdict.Upgrade { url: "https://a.test/x?q=1" }
