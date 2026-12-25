@@ -493,6 +493,7 @@ where This page comes
 resize 520 400
 where This page comes
 key cmd+t
+wait
 report
 go http://127.0.0.1:59998/dead
 wait

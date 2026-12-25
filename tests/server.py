@@ -25,10 +25,16 @@ FILES = {
 news = 0
 
 
+def log(line):
+    # In one piece, since requests arrive at the same time and print() would mix their lines.
+    sys.stdout.write(line + "\n")
+    sys.stdout.flush()
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         secure = isinstance(self.connection, ssl.SSLSocket)
-        print(*(["TLS"] if secure else []), self.command, self.path, flush=True)
+        log(("TLS " if secure else "") + f"{self.command} {self.path}")
         if self.path.startswith("/members"):
             if self.headers.get("Authorization") != LOGIN:
                 self.send_response(401)
@@ -36,7 +42,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "text/html")
                 self.end_headers()
                 return self.wfile.write(b"<title>not allowed</title>")
-            print("SIGNED IN", self.path, flush=True)
+            log(f"SIGNED IN {self.path}")
         if self.path.startswith("/sends-to-http?"):
             self.send_response(302)
             self.send_header("Location", urllib.parse.unquote(self.path.split("?", 1)[1]))
