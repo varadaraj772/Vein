@@ -9,7 +9,7 @@ static NSPasteboardType const row_type = @"io.github.varadaraj772.vein.row";
 @implementation VeinRow
 - (void)drawSelectionInRect:(NSRect)rect
 {
-    [[NSColor colorWithSRGBRed:220 / 255.0 green:31 / 255.0 blue:58 / 255.0 alpha:0.28] setFill];
+    [vein_theme(VeinSelected) setFill];
     [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 6, 1) xRadius:7 yRadius:7] fill];
 }
 - (BOOL)isEmphasized { return NO; }

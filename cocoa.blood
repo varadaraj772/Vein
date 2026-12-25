@@ -69,6 +69,7 @@ priv extern service Events {
     fn snapshot(window: Obj, view: Obj, path: std.ffi.CStr) = "vein_snapshot";
     fn run_script(view: Obj, code: std.ffi.CStr, label: i64) = "vein_run_script";
     fn clear_website_data() = "vein_clear_website_data";
+    fn color(kind: u32) -> Obj = "vein_color";
     fn write_page(view: Obj, url: std.ffi.CStr, html: std.ffi.CStr) = "vein_write_page";
     fn watch_view(view: Obj) = "vein_watch_view";
     fn close_view(view: Obj) = "vein_close_view";
@@ -77,6 +78,7 @@ priv extern service Events {
 priv extern service Cocoa {
     @objc_class("NSAlert") fn alert_class() -> Class
     @objc_class("NSApplication") fn application_class() -> Class
+    @objc_class("NSAppearance") fn appearance_class() -> Class
     @objc_class("NSBox") fn box_class() -> Class
     @objc_class("NSButton") fn button_class() -> Class
     @objc_class("NSColor") fn color_class() -> Class
@@ -104,6 +106,8 @@ priv extern service Cocoa {
     @objc("finishLaunching") fn finish_launching(app: Obj)
     @objc("setMainMenu:") fn set_main_menu(app: Obj, menu: Obj)
     @objc("setWindowsMenu:") fn set_windows_menu(app: Obj, menu: Obj)
+    @objc("appearanceNamed:") fn appearance(cls: Class, name: Obj) -> Obj
+    @objc("setAppearance:") fn set_appearance(object: Obj, appearance: Obj)
     @objc("activate") fn activate(app: Obj)
     @objc("initWithTitle:") fn init_menu(menu: Obj, title: Obj) -> Obj
     @objc("addItem:") fn add_item(menu: Obj, item: Obj)

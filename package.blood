@@ -10,6 +10,7 @@ Package {
         // Generated from cocoa.blood by scripts/ffi-symbols.sh.
         symbols: [
             "NSAlert",
+            "NSAppearance",
             "NSApplication",
             "NSBox",
             "NSButton",
@@ -38,6 +39,7 @@ Package {
             "addItem:",
             "addSubview:",
             "alloc",
+            "appearanceNamed:",
             "bounds",
             "buttonWithImage:target:action:",
             "canGoBack",
@@ -87,6 +89,7 @@ Package {
             "setActivationPolicy:",
             "setAllowsBackForwardNavigationGestures:",
             "setAllowsMagnification:",
+            "setAppearance:",
             "setApplicationNameForUserAgent:",
             "setAutoresizingMask:",
             "setBezelStyle:",
@@ -144,6 +147,7 @@ Package {
             "vein_clear_website_data",
             "vein_click",
             "vein_close_view",
+            "vein_color",
             "vein_compile_rules",
             "vein_download_fraction",
             "vein_event_detail",
@@ -174,7 +178,7 @@ Package {
             "windowNumber",
         ],
         macos: Link {
-            c_sources: ["shim/rules.m", "shim/events.m", "shim/pages.m", "shim/list.m", "shim/downloads.m", "shim/login.m", "shim/testing.m"]
+            c_sources: ["shim/rules.m", "shim/events.m", "shim/pages.m", "shim/list.m", "shim/downloads.m", "shim/login.m", "shim/theme.m", "shim/testing.m"]
             c_flags: ["-fobjc-arc"]
             frameworks: ["AppKit", "WebKit"]
         }

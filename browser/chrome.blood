@@ -57,10 +57,18 @@ priv struct Chrome {
     find_note: Obj,
 }
 
-priv fn red() -> Obj needs { Cocoa } { rgb(220, 31, 58) }
+/// Colors that follow light and dark mode, in the order of the shim's.
+@derive(Copy)
+priv enum Color { Accent, Surface, Field, Selected, Hover, PrivateSurface }
 
-priv fn rgb(red: u64, green: u64, blue: u64) -> Obj needs { Cocoa } {
-    Cocoa.color(Cocoa.color_class(), red.to_f64() / 255.0, green.to_f64() / 255.0, blue.to_f64() / 255.0, 1.0)
+priv fn theme(color: Color) -> Obj needs { Events } {
+    Events.color(match color { .Accent => 0, .Surface => 1, .Field => 2, .Selected => 3, .Hover => 4, .PrivateSurface => 5 })
+}
+
+/// Light or dark, whatever the Mac is set to.
+priv fn set_look(object: Obj, dark: bool) needs { Host } fails { std.Malformed } {
+    let name: str = if dark { "NSAppearanceNameDarkAqua" } else { "NSAppearanceNameAqua" }
+    Cocoa.set_appearance(object, Cocoa.appearance(Cocoa.appearance_class(), ns_string(name)?))
 }
 
 /// A plain colored rectangle.
@@ -130,6 +138,7 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
     Cocoa.set_min_size(window, Size { width: 480.0, height: 320.0 })
     Cocoa.set_delegate(window, Events.target())
     let root = Cocoa.content_view(window)
+    place(root, fill(theme(.Surface)), Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT }, FREE_WIDTH | FREE_HEIGHT)
 
     let page = Cocoa.new(Cocoa.view_class())
     place(root, page, Rect { x: SIDEBAR, y: 0.0, width: WIDTH - SIDEBAR, height: HEIGHT - TOOLBAR }, FREE_WIDTH | FREE_HEIGHT)
@@ -152,7 +161,7 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
 
     let left = ADDRESS_LEFT
     let security = Cocoa.label(Cocoa.text_field_class(), ns_string("")?)
-    Cocoa.set_text_color(security, red())
+    Cocoa.set_text_color(security, theme(.Accent))
     Cocoa.set_font(security, Cocoa.system_font(Cocoa.font_class(), 11.0))
     place(toolbar, security, Rect { x: left, y: 14.0, width: 74.0, height: 16.0 }, FREE_RIGHT)
 
@@ -168,7 +177,7 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
     Cocoa.set_hidden(downloads, true)
     place(toolbar, downloads, Rect { x: WIDTH - 98.0, y: middle, width: BUTTON, height: BUTTON }, FREE_LEFT)
 
-    let progress = fill(red())
+    let progress = fill(theme(.Accent))
     Cocoa.set_hidden(progress, true)
     place(toolbar, progress, Rect { x: 0.0, y: 0.0, width: 0.0, height: PROGRESS }, FREE_RIGHT)
 
@@ -183,7 +192,7 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
     let find = floating_box(FIND_WIDTH, FIND_HEIGHT)
     let find_field = text_field("Find in page")?
     let find_note = Cocoa.label(Cocoa.text_field_class(), ns_string("")?)
-    Cocoa.set_text_color(find_note, red())
+    Cocoa.set_text_color(find_note, theme(.Accent))
     Cocoa.set_font(find_note, Cocoa.system_font(Cocoa.font_class(), 11.0))
     place(Cocoa.content_view(find), find_field, Rect { x: 8.0, y: 8.0, width: 214.0, height: 24.0 }, FREE_RIGHT)
     place(Cocoa.content_view(find), find_note, Rect { x: 230.0, y: 12.0, width: 70.0, height: 16.0 }, FREE_RIGHT)

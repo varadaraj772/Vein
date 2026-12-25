@@ -36,6 +36,10 @@ enum {
     VeinNavigateOwn = 16,      // Vein is writing this page itself
 };
 
+// Vein's colors; see theme.m. They must match `Color` in browser/chrome.blood.
+enum { VeinAccent, VeinSurface, VeinField, VeinSelected, VeinHover, VeinPrivateSurface };
+NSColor *vein_theme(uint32_t kind);
+
 @interface VeinDelegate : NSObject <NSTextFieldDelegate, NSWindowDelegate>
 @end
 

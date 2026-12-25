@@ -10,6 +10,7 @@
 ///   pause N      let N tenths of a second pass
 ///   click HINT   press the button whose tool tip contains HINT
 ///   login N P    answer the next password prompt with name N and password P
+///   look KIND    switch to light or dark mode
 ///   menus        print every menu item
 ///   perform SEL  carry out a standard command, such as selectAll:, where the keyboard is
 ///   js CODE      run a script on the page and print its result
@@ -120,6 +121,8 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
     } else if word == "login" {
         let gap = rest.find(" ") ?? rest.len()
         Events.test_login(c_name(rest[0..gap])?, c_name(rest[gap..rest.len()].trim())?)
+    } else if word == "look" {
+        set_look(b.app, rest == "dark")?
     } else if word == "menus" {
         std.sys.Stdio.write_out(Events.menu_text() ?? "")?
     } else if word == "perform" {

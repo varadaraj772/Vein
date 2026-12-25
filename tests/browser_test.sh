@@ -520,7 +520,8 @@ pause 5" --sleep-after 2
 
 check_reader() {
     # A NUL in the text once ended Vein.
-    drive reader "go $site/article
+    drive reader "look dark
+go $site/article
 wait
 js document.querySelectorAll('p').forEach(p => p.append('\\0')) || 'spoiled'
 key cmd+shift+r
@@ -538,10 +539,14 @@ go $site/two
 wait
 key cmd+shift+r
 pause 5
-report"
+report
+look light
+js getComputedStyle(document.body).colorScheme + ' ' + matchMedia('(prefers-color-scheme: dark)').matches
+pause 3"
+    same "light mode reaches the page" "$(line reader 5 'js: ')" "normal false"
     same "keeps the address" "$(line reader 1 'url: ')" "$site/article"
     same "only the article" "$(line reader 2 'js: ')" "0 2 $site/next"
-    same "in Vein's own style" "$(line reader 3 'js: ')" "rgb(10, 10, 10)"
+    same "in Vein's own style" "$(line reader 3 'js: ')" "rgb(15, 12, 13)"
     same "back to the page" "$(line reader 4 'js: ') $(line reader 2 'url: ')" "1 $site/article"
     same "no article" "$(line reader 3 'title: ')" two
 }
