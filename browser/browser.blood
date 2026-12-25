@@ -41,9 +41,9 @@ priv struct Tab {
     /// A page that wants the camera, microphone or location, and what it was refused since it was loaded.
     access: Option<AccessAsked> = .None,
     refused: Vec<records.Access> = [],
-    /// The site's icon and the host it is from. Never written to disk.
+    /// The site's icon and the address of a page it is for. Never written to disk.
     icon: Option<Obj> = .None,
-    icon_host: str = "",
+    icon_page: str = "",
     pinned: bool = false,
     muted: bool = false,
 }
@@ -155,6 +155,7 @@ priv fn refresh(b: Browser, window: u64) needs { Host } fails { std.Malformed } 
     let icon: str = if loading { "xmark" } else { "arrow.clockwise" }
     let action: Command = if loading { .Stop } else { .Reload }
     Cocoa.set_image(chrome.reload, symbol(icon, if loading { "Stop" } else { "Reload" })?)
+    Cocoa.set_tool_tip(chrome.reload, ns_string(if loading { "Stop" } else { "Reload" })?)
     Cocoa.set_tag(chrome.reload, tag_of(action).to_i64())
     show_progress(chrome, loading, Cocoa.progress(view))
     // Never replace what is being typed.

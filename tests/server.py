@@ -4,7 +4,7 @@
 The second port speaks HTTP and HTTPS, with the certificate and key in the file named on the command
 line. Requests that reach it over HTTPS are printed with a leading "TLS".
 """
-import base64, http.server, socket, ssl, sys, threading, urllib.parse
+import base64, http.server, socket, ssl, sys, threading, time, urllib.parse
 
 LOGIN = "Basic " + base64.b64encode(b"me:hunter2").decode()
 
@@ -80,6 +80,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             body = "<title>invoice</title><p>Total due</p><button onclick='print()'>Print</button>"
         if name == "framed":
             body += '<iframe src="/invoice"></iframe>'
+        if name == "slow":
+            body += '<img src="/never">'
+        if name == "never":
+            time.sleep(8)
         if name == "menus":
             body = ("<title>menus</title><body style='margin:0;font-size:60px'><div style='height:100px'><a href='/next'>LINKLINK</a></div>"
                     "<div style='height:100px'><img src='/icon.svg'></div><div style='height:100px'><a href='/two'><img src='/icon.svg?linked'></a></div>"

@@ -4,10 +4,15 @@ namespace address;
 /// Whether `server`, written as an address, may ask for a password in a tab at `page`. A frame from
 /// another server may not: the prompt would seem to come from the page.
 pub fn may_ask_login(server: str, page: str) -> bool {
-    let .Some(asking) = parse_url(server) else { return false }
-    let .Some(shown) = parse_url(page) else { return false }
-    let web = asking.scheme == "https" || asking.scheme == "http"
-    web && asking.scheme == shown.scheme && asking.host == shown.host && port_of(asking) == port_of(shown)
+    same_server(server, page)
+}
+
+/// Whether two web addresses lead to the same server, over the same scheme.
+pub fn same_server(one: str, two: str) -> bool {
+    let .Some(first) = parse_url(one) else { return false }
+    let .Some(second) = parse_url(two) else { return false }
+    let web = first.scheme == "https" || first.scheme == "http"
+    web && first.scheme == second.scheme && first.host == second.host && port_of(first) == port_of(second)
 }
 
 priv fn port_of(url: std.url.Url) -> u64 {
