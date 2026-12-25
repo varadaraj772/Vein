@@ -1,0 +1,9 @@
+namespace pages;
+
+test "only a whole icon is taken" {
+    let pixels = std.text.repeat("A", 5462)
+    assert is_icon("${pixels}==")
+    assert !is_icon("") && !is_icon(pixels) && !is_icon("${pixels}A=") && !is_icon("${pixels}====")
+    let broken = std.text.repeat("<", 5462)
+    assert !is_icon("${broken}==")
+}

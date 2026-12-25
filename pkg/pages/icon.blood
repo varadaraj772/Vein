@@ -1,0 +1,52 @@
+/// The small picture a site gives its tabs. The page's own process fetches and decodes it, under the
+/// page's rules, and hands over nothing but colors. So no picture file from a site is ever read here.
+namespace pages;
+
+/// The width and height handed over, in pixels.
+pub const ICON_SIZE: u64 = 32
+
+/// Four bytes for each pixel, in base64.
+priv const ICON_TEXT: u64 = 5464
+
+/// Runs in the page. Tries the icons the page names, and then the site's `/favicon.ico`. An icon on
+/// another host counts only if that host belongs to the same site, like `static.a.test` for
+/// `www.a.test`, and lets the page read it.
+pub const ICON_SCRIPT: str = """
+const size = 32;
+const site = location.hostname.replace(/^www\\./, '');
+const ours = host => host === location.hostname || host === site || host.endsWith('.' + site);
+const found = [...document.querySelectorAll('link[rel~="icon" i][href]')].slice(0, 8);
+const wanted = link => link.sizes?.length ? Math.abs(parseInt(link.sizes[0]) - size) || 0 : 16;
+const addresses = found.sort((a, b) => wanted(a) - wanted(b)).slice(0, 3).map(link => link.href);
+addresses.push(new URL('/favicon.ico', location.href).href);
+for (const address of addresses) {
+  const url = new URL(address);
+  const inline = url.protocol === 'data:';
+  if (!inline && (!ours(url.hostname) || url.protocol !== location.protocol && url.protocol !== 'https:')) continue;
+  try {
+    const image = new Image();
+    if (url.origin !== location.origin && !inline) image.crossOrigin = 'anonymous';
+    image.referrerPolicy = 'no-referrer';
+    image.src = url.href;
+    await Promise.race([image.decode(), new Promise((_, no) => setTimeout(no, 8000))]);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const context = canvas.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, 0, 0, size, size);
+    const colors = context.getImageData(0, 0, size, size).data;
+    if (colors.some(value => value)) return btoa(String.fromCharCode(...colors));
+  } catch {}
+}
+return '';
+"""
+
+/// Whether `text` is an icon as the script hands it over: exactly enough base64 for its pixels.
+pub fn is_icon(text: str) -> bool {
+    if text.len() != ICON_TEXT || !text.ends_with("==") { return false }
+    for i in 0..ICON_TEXT - 2 {
+        let c = text.byte(i)
+        if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '+' || c == '/') { return false }
+    }
+    true
+}

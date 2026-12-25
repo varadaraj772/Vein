@@ -129,6 +129,16 @@ void vein_run_script(void *handle, const char *code, int64_t label)
     }];
 }
 
+// The same for the body of an async function, whose answer may take a while.
+void vein_run_async(void *handle, const char *body, int64_t label)
+{
+    [(__bridge WKWebView *)handle callAsyncJavaScript:@(body) arguments:nil inFrame:nil
+                                       inContentWorld:WKContentWorld.defaultClientWorld
+                                    completionHandler:^(id result, NSError *error) {
+        vein_push(VeinScriptResult, handle, label, 0, [result isKindOfClass:NSString.class] ? result : nil, nil);
+    }];
+}
+
 @implementation VeinDelegate (Pages)
 
 - (void)observeValueForKeyPath:(NSString *)key ofObject:(id)view

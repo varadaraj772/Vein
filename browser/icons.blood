@@ -1,0 +1,32 @@
+/// The icons of sites, on their tabs. They come from the page itself (`pkg/pages/icon.blood`), so the
+/// site alone is asked, under the page's own block rules, and are kept only in memory.
+namespace vein;
+
+/// Marks the answer of the icon script.
+priv const ICON: i64 = 6
+
+/// A page finished loading. A site's icon is asked for once in each tab.
+priv fn ask_for_icon(b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let tab = b.windows[at.window].tabs[at.tab]
+    let scheme = address.scheme_of(tab.url)
+    if tab.own_page || tab.icon is .Some(_) || scheme != "https" && scheme != "http" { return }
+    Events.run_async(tab.view, c_name(pages.ICON_SCRIPT)?, ICON)
+}
+
+/// Another page is there now: an icon from another host goes.
+priv fn forget_icon(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let tab = b.windows[at.window].tabs[at.tab]
+    if address.host_of(tab.url) == tab.icon_host { return }
+    if tab.icon is .Some(icon) { Runtime.release(icon) }
+    b.windows[at.window].tabs[at.tab].icon = .None
+    b.windows[at.window].tabs[at.tab].icon_host = ""
+    show_tabs(b, at.window)?
+}
+
+priv fn show_icon(mut b: Browser, at: Place, colors: str) needs { Host } fails { std.Malformed } {
+    // Not if the tab is already on its way elsewhere.
+    if !pages.is_icon(colors) || !b.windows[at.window].tabs[at.tab].arrived || b.windows[at.window].tabs[at.tab].icon is .Some(_) { return }
+    b.windows[at.window].tabs[at.tab].icon = Events.new_icon(c_name(colors)?)
+    b.windows[at.window].tabs[at.tab].icon_host = address.host_of(b.windows[at.window].tabs[at.tab].url)
+    show_tabs(b, at.window)?
+}

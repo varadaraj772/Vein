@@ -38,6 +38,9 @@ priv struct Tab {
     comparing: str = "",
     /// A server waiting for the user to sign in, until the tab is in front.
     login: Option<Login> = .None,
+    /// The site's icon and the host it is from. Never written to disk.
+    icon: Option<Obj> = .None,
+    icon_host: str = "",
     pinned: bool = false,
     muted: bool = false,
 }
@@ -557,6 +560,7 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
                 b.windows[at.window].tabs[at.tab].untitled = false
                 b.windows[at.window].tabs[at.tab].arrived = true
                 page_changed(mut b, at)?
+                forget_icon(mut b, at)?
             }
         }
         .PageType { view, mime } => {
@@ -568,6 +572,7 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
                 record_visit(mut b, at)?
                 view_file(mut b, at)?
                 check_page(mut b, at)?
+                ask_for_icon(b, at)?
             }
         }
         .PageChanged { view } => {
@@ -629,6 +634,9 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
             }
             if label == FILE_TEXT {
                 if find_tab(b, view) is .Some(at) { show_file(mut b, at, text)? }
+            }
+            if label == ICON {
+                if find_tab(b, view) is .Some(at) { show_icon(mut b, at, text)? }
             }
             if label == SCRIPT_STEP { std.sys.Stdio.write_out("js: ${text}\n")? }
         }

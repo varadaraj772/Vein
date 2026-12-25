@@ -4,7 +4,7 @@
 
 static const CGFloat row_height = 32, gap = 2, side_inset = 8;
 // The same when the tabs are on top.
-static const CGFloat tab_height = 28, widest_tab = 220, narrowest_tab = 90;
+static const CGFloat tab_height = 28, widest_tab = 220, narrowest_tab = 90, pinned_width = 40;
 static const CGFloat icon_size = 16;
 
 @class VeinTabs;
@@ -15,6 +15,8 @@ static const CGFloat icon_size = 16;
 @property (copy) NSString *flags;
 @property (strong) NSTextField *label;
 @property (strong) NSButton *close;
+@property (strong) NSImageView *icon;
+@property BOOL has_icon;
 @property (strong) NSImageView *pin;
 @property (strong) NSImageView *muted;
 @property (nonatomic) BOOL selected;
@@ -60,6 +62,11 @@ static NSImageView *mark(NSString *symbol, NSString *meaning)
     self.close.imageScaling = NSImageScaleProportionallyDown;
     self.close.contentTintColor = NSColor.secondaryLabelColor;
     self.close.toolTip = @"Close Tab";
+    self.icon = [NSImageView new];
+    self.icon.imageScaling = NSImageScaleProportionallyDown;
+    self.icon.contentTintColor = NSColor.secondaryLabelColor;
+    [self addSubview:self.icon];
+    [self show_icon:nil];
     self.pin = mark(@"pin.fill", @"Pinned");
     self.muted = mark(@"speaker.slash.fill", @"Muted");
     [self addSubview:self.pin];
@@ -77,6 +84,15 @@ static NSImageView *mark(NSString *symbol, NSString *meaning)
 
 - (BOOL)isFlipped { return YES; }
 
+- (void)show_icon:(NSImage *)icon
+{
+    if (self.has_icon != (icon != nil)) {
+        self.has_icon = icon != nil;
+        self.needsDisplay = YES;
+    }
+    self.icon.image = icon ?: [NSImage imageWithSystemSymbolName:@"globe" accessibilityDescription:@""];
+}
+
 - (void)setSelected:(BOOL)on { _selected = on; self.accessibilityValue = @(on); [self restyle]; }
 - (void)setHovered:(BOOL)on { _hovered = on; [self restyle]; }
 - (void)mouseEntered:(NSEvent *)event { self.hovered = YES; }
@@ -84,10 +100,10 @@ static NSImageView *mark(NSString *symbol, NSString *meaning)
 
 - (void)restyle
 {
-    self.pin.hidden = ![self.flags containsString:@"p"];
     self.muted.hidden = ![self.flags containsString:@"m"];
-    self.close.hidden = !self.pin.hidden || (!self.selected && !self.hovered);
+    self.close.hidden = [self.flags containsString:@"p"] || (!self.selected && !self.hovered);
     self.label.textColor = [self.flags containsString:@"d"] ? NSColor.tertiaryLabelColor : NSColor.labelColor;
+    self.icon.alphaValue = [self.flags containsString:@"d"] ? 0.4 : 1;
     self.needsLayout = self.needsDisplay = YES;
 }
 
@@ -95,13 +111,18 @@ static NSImageView *mark(NSString *symbol, NSString *meaning)
 {
     [super layout];
     CGFloat width = self.bounds.size.width, height = self.bounds.size.height;
-    CGFloat left = 10, right = width - 8;
+    BOOL small = width <= pinned_width; // a pinned tab on top is only its icon
+    self.icon.frame = NSMakeRect(small ? (width - icon_size) / 2 : 10, (height - icon_size) / 2, icon_size, icon_size);
+    self.label.hidden = small;
+    self.pin.hidden = small || ![self.flags containsString:@"p"];
+    CGFloat left = 32, right = width - 8;
     self.close.frame = NSMakeRect(right - icon_size, (height - icon_size) / 2, icon_size, icon_size);
     self.pin.frame = self.close.frame;
     if (!self.close.hidden || !self.pin.hidden) {
         right -= icon_size + 4;
     }
-    self.muted.frame = NSMakeRect(right - icon_size, (height - icon_size) / 2, icon_size, icon_size);
+    // On a small tab the mark sits over the corner of the icon.
+    self.muted.frame = small ? NSMakeRect(width - 15, 2, 12, 12) : NSMakeRect(right - icon_size, (height - icon_size) / 2, icon_size, icon_size);
     if (!self.muted.hidden) {
         right -= icon_size + 4;
     }
@@ -113,6 +134,11 @@ static NSImageView *mark(NSString *symbol, NSString *meaning)
     if (self.selected || self.hovered) {
         [vein_theme(self.selected ? VeinSelected : VeinHover) setFill];
         [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:8 yRadius:8] fill];
+    }
+    // Many icons are black, so in dark mode they get something light to stand on.
+    if (self.has_icon) {
+        [vein_theme(VeinIconPlate) setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.icon.frame, -1.5, -1.5) xRadius:4 yRadius:4] fill];
     }
 }
 
@@ -230,17 +256,23 @@ static NSImageView *mark(NSString *symbol, NSString *meaning)
     NSSize room = self.bounds.size;
     CGFloat button = self.across ? ceil(self.add.fittingSize.width) + 16 : row_height;
     CGFloat space = (self.across ? room.width : room.height) - button - side_inset;
+    NSUInteger pinned = 0;
+    for (VeinTab *tab in self.tabs) {
+        pinned += [tab.flags containsString:@"p"];
+    }
+    // Pinned tabs on top are narrower than this.
     NSSize size = self.across
-        ? NSMakeSize(MIN(MAX((space - side_inset) / MAX(self.tabs.count, 1) - gap, narrowest_tab), widest_tab), tab_height)
+        ? NSMakeSize(MIN(MAX((space - side_inset - pinned * (pinned_width + gap)) / MAX(self.tabs.count - pinned, 1) - gap, narrowest_tab), widest_tab), tab_height)
         : NSMakeSize(room.width - 2 * side_inset, row_height);
 
     CGFloat length = self.across ? side_inset : 0; // of all tabs together
     for (VeinTab *tab in self.tabs) {
+        CGFloat width = self.across && [tab.flags containsString:@"p"] ? pinned_width : size.width;
         if (tab != self.dragged) {
-            tab.frame = self.across ? NSMakeRect(length, 0, size.width, size.height)
+            tab.frame = self.across ? NSMakeRect(length, 0, width, size.height)
                                     : NSMakeRect(side_inset, length, size.width, size.height);
         }
-        length += (self.across ? size.width : size.height) + gap;
+        length += (self.across ? width : size.height) + gap;
     }
     CGFloat shown = MAX(MIN(length, space), 0);
     CGFloat top = (room.height - tab_height) / 2;
@@ -342,4 +374,44 @@ bool vein_open_tab_menu(void *handle, uint64_t row)
     }
     [list.tabs[row] rightMouseDown:[NSEvent new]];
     return true;
+}
+
+// The icon of a tab, or its usual one if there is none.
+void vein_set_tab_icon(void *handle, uint64_t row, void *icon)
+{
+    VeinTabs *list = (__bridge VeinTabs *)handle;
+    if (row < list.tabs.count) {
+        [list.tabs[row] show_icon:(__bridge NSImage *)icon];
+    }
+}
+
+// An icon from its colors in base64, 32 pixels square; NULL if they are not that. The caller releases it.
+void *vein_new_icon(const char *colors)
+{
+    NSData *data = [[NSData alloc] initWithBase64EncodedString:@(colors) options:0];
+    if (data.length != 32 * 32 * 4) {
+        return NULL;
+    }
+    NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:32 pixelsHigh:32
+        bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace
+        bitmapFormat:NSBitmapFormatAlphaNonpremultiplied bytesPerRow:32 * 4 bitsPerPixel:32];
+    memcpy(bitmap.bitmapData, data.bytes, data.length);
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(icon_size, icon_size)];
+    [image addRepresentation:bitmap];
+    return (__bridge_retained void *)image;
+}
+
+// For hidden test runs: the color in the middle of each tab's icon, or "-" for the usual one.
+const char *vein_icon_colors(void *handle)
+{
+    NSMutableArray<NSString *> *colors = [NSMutableArray new];
+    for (VeinTab *tab in ((__bridge VeinTabs *)handle).tabs) {
+        NSBitmapImageRep *bitmap = (NSBitmapImageRep *)tab.icon.image.representations.firstObject;
+        NSColor *middle = [bitmap isKindOfClass:NSBitmapImageRep.class] ? [bitmap colorAtX:16 y:16] : nil;
+        [colors addObject:!middle ? @"-" : [NSString stringWithFormat:@"%02x%02x%02x", (int)lround(middle.redComponent * 255),
+            (int)lround(middle.greenComponent * 255), (int)lround(middle.blueComponent * 255)]];
+    }
+    static NSString *kept;
+    kept = [colors componentsJoinedByString:@", "];
+    return kept.UTF8String;
 }

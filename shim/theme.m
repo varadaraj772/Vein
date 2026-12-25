@@ -18,6 +18,7 @@ NSColor *vein_theme(uint32_t kind)
         [VeinSelected] = { 0xdc1f3a, 0xff4d66, 0.15, 0.26 },
         [VeinHover] = { 0x000000, 0xffffff, 0.05, 0.07 },
         [VeinPrivateSurface] = { 0x1a070c, 0x1a070c, 1, 1 },
+        [VeinIconPlate] = { 0xffffff, 0xffffff, 0, 0.88 },
     };
     static NSColor *made[sizeof colors / sizeof *colors];
     if (!made[kind]) {

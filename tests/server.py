@@ -57,7 +57,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "image/svg+xml")
             self.end_headers()
-            return self.wfile.write(b'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#0a0"/></svg>')
+            return self.wfile.write(('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#%s"/></svg>'
+                                     % ("a00" if "named" in self.path else "0a0")).encode())
         name = self.path.split("?")[0].strip("/") or "index"
         body = f"<!DOCTYPE html><title>{name}</title><h1>{name}</h1>"
         body += '<p id="words">The quick brown fox.</p><a id="next" href="/next">next</a>'
@@ -72,6 +73,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             global news
             news += 1
             body = f"<title>news</title><p>Always here</p><p>Edition {news}</p><p>&lt;b&gt;The end</p>"
+        if name == "named":
+            body = (f'<link rel="icon" sizes="32x32" href="http://localhost:{server.server_port}/icon-elsewhere">'
+                    '<link rel="shortcut icon" href="/icon-named">' + body)
         if name == "menus":
             body = ("<title>menus</title><body style='margin:0;font-size:60px'><div style='height:100px'><a href='/next'>LINKLINK</a></div>"
                     "<div style='height:100px'><img src='/icon.svg'></div><div style='height:100px'><a href='/two'><img src='/icon.svg?linked'></a></div>"

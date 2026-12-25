@@ -15,6 +15,7 @@
 ///   tabmenu N    right-click tab N, counted from 0
 ///   rightclick X Y   right-click the page there, counted from its top left corner
 ///   open URL     as if another app opened it
+///   icons        print the color of each tab's icon
 ///   items        print what is in that menu
 ///   set HINT = VALUE   change something in Settings, found by its tool tip
 ///   login N P    answer the next password prompt with name N and password P
@@ -146,6 +147,8 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
         let y = std.num.parse_u64(rest[gap..rest.len()].trim()) ?? 0
         let at = active_place(b)
         Events.right_click(b.windows[at.window].tabs[at.tab].view, x.to_f64(), y.to_f64())
+    } else if word == "icons" {
+        std.sys.Stdio.write_out("icons: ${Events.icon_colors(b.windows[window].chrome.tabs) ?? ""}\n")?
     } else if word == "items" {
         std.sys.Stdio.write_out("items: ${Events.menu_titles() ?? ""}\n")?
     } else if word == "set" {

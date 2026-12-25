@@ -685,6 +685,36 @@ pause 5"
     same "saved" "$(ls "$work/data-page_menu/downloads" | tr '\n' ' ')" "icon.svg next.html "
 }
 
+check_icons() {
+    # /named has an icon of its own and one on another site, which must not be asked.
+    drive icons "pause 5
+icons
+key cmd+t
+pause 5
+icons
+go $site/named
+wait
+pause 10
+icons
+go http://127.0.0.1:59998/dead
+wait
+pause 5
+icons
+key cmd+shift+n
+pause 5
+go $site/two
+wait
+pause 10
+icons"
+    same "the site's favicon" "$(line icons 1 'icons: ')" 00aa00
+    same "none on an empty tab" "$(line icons 2 'icons: ')" "00aa00, -"
+    same "the one the page names" "$(line icons 3 'icons: ')" "00aa00, aa0000"
+    same "none on Vein's own page for the same host" "$(line icons 4 'icons: ')" "00aa00, aa0000"
+    same "in a private window" "$(line icons 5 'icons: ')" 00aa00
+    if grep -q "/icon-elsewhere" "$work/log"; then fail "another site was asked for an icon"; fi
+    if find "$work/data-icons" -mindepth 1 -name '*icon*' | grep -q .; then fail "an icon was written down"; fi
+}
+
 check_move_tab() {
     # The page must go on as it was, and a private one must stay private.
     drive move "go $site/form
@@ -1042,7 +1072,7 @@ pause 3"
     [ -z "$(ls "$work/data-changes/watched")" ] || fail "a page let go left something behind"
 }
 
-all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout settings clearing search tab_menu page_menu move_tab links_from_apps restore tabs_on_top sidebar sleep viewers save changes"
+all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout settings clearing search tab_menu page_menu icons move_tab links_from_apps restore tabs_on_top sidebar sleep viewers save changes"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &
