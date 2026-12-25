@@ -10,6 +10,8 @@ system `WKWebView`. It ships no browser engine of its own.
 
 - An address field that takes addresses and searches (DuckDuckGo), back, forward, reload and a
   loading line. A page that fails to load says why.
+- Tabs in a list beside the page: new, close, reopen with its history, Cmd-1 to Cmd-9. Links that
+  ask for a new window open as tabs; pages cannot open one unasked.
 - Ads and trackers are blocked before the first page loads, using
   [EasyList and EasyPrivacy](filterlists/README.md) by The EasyList authors.
 - Blocking can be switched off for one site, and Vein remembers it.
@@ -84,7 +86,8 @@ tests/browser_test.sh       # end to end: everything else
 The end-to-end tests need a logged-in macOS session, but no window appears. The blocking test serves
 a page from a local server and reads the server's log to see which requests arrived. It checks that the committed rules match the lists, that requests arrive
 when blocking is off and not when it is on, exceptions, `$` options, the off switch, caching and the
-failure path. `tests/measure.py` reports launch time and memory for a built binary.
+failure path. `tests/measure.py` reports size, launch time and memory for a built binary; see
+[the results so far](docs/measurements.md).
 
 ## How blocking works
 

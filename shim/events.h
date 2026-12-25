@@ -15,6 +15,8 @@ enum {
     VeinPageCrashed,       // source: view
     VeinViewOpened,        // source: new view, already retained; number: its opener's address
     VeinViewClosed,        // source: view
+    VeinRowClicked,        // source: list; number: row
+    VeinRowClosed,         // source: list; number: row
     VeinScriptResult,      // source: view; number: what vein_run_script was given; text: the result
 };
 

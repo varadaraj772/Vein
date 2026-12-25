@@ -19,6 +19,8 @@ priv enum Event {
     PageCrashed { view: Obj },
     ViewOpened { view: Obj, opener: Obj },
     ViewClosed { view: Obj },
+    RowClicked { list: Obj, row: u64 },
+    RowClosed { list: Obj, row: u64 },
     ScriptResult { view: Obj, label: i64, text: str },
     Unknown,
 }
@@ -75,7 +77,9 @@ priv fn read_event() -> Event needs { Events } {
         11 => .PageCrashed { view: source }
         12 => .ViewOpened { view: source, opener: Obj { raw: number.to_u64() } }
         13 => .ViewClosed { view: source }
-        14 => .ScriptResult { view: source, label: number, text }
+        14 => .RowClicked { list: source, row: number.to_u64() }
+        15 => .RowClosed { list: source, row: number.to_u64() }
+        16 => .ScriptResult { view: source, label: number, text }
         _ => .Unknown
     }
 }

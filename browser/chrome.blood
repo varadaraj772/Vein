@@ -1,13 +1,16 @@
-/// The window around the page: toolbar, address field and progress line.
+/// The window around the page: tab list, toolbar, address field and progress line.
 namespace vein;
 
 priv const WIDTH: f64 = 1200.0
 priv const HEIGHT: f64 = 800.0
 priv const TOOLBAR: f64 = 44.0
-/// Room for the close, minimize and zoom buttons.
-priv const TRAFFIC_LIGHTS: f64 = 78.0
+priv const SIDEBAR: f64 = 220.0
+priv const TAB_ROW: f64 = 32.0
+/// Where Back starts, right of the close, minimize and zoom buttons.
+priv const BUTTONS_LEFT: f64 = 126.0
 priv const BUTTON: f64 = 30.0
 priv const PROGRESS: f64 = 2.0
+priv const ADDRESS_LEFT: f64 = 228.0
 
 /// Titled, closable, miniaturizable, resizable, content under the title bar.
 priv const WINDOW_STYLE: u64 = 32783
@@ -30,6 +33,7 @@ priv struct Chrome {
     forward: Obj,
     reload: Obj,
     progress: Obj,
+    tabs: Obj,
     /// Holds the active tab's web view.
     page: Obj,
 }
@@ -87,7 +91,9 @@ priv fn build_chrome() -> Chrome needs { Host } fails { std.Malformed } {
     let root = Cocoa.content_view(window)
 
     let page = Cocoa.new(Cocoa.view_class())
-    place(root, page, Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT - TOOLBAR }, FREE_WIDTH | FREE_HEIGHT)
+    place(root, page, Rect { x: SIDEBAR, y: 0.0, width: WIDTH - SIDEBAR, height: HEIGHT - TOOLBAR }, FREE_WIDTH | FREE_HEIGHT)
+    let tabs = Events.new_list(TAB_ROW)
+    place(root, tabs, Rect { x: 0.0, y: 0.0, width: SIDEBAR, height: HEIGHT - TOOLBAR }, FREE_RIGHT | FREE_HEIGHT)
     let toolbar = Cocoa.new(Cocoa.view_class())
     place(root, toolbar, Rect { x: 0.0, y: HEIGHT - TOOLBAR, width: WIDTH, height: TOOLBAR }, FREE_WIDTH | FREE_BELOW)
 
@@ -95,11 +101,11 @@ priv fn build_chrome() -> Chrome needs { Host } fails { std.Malformed } {
     let back = button("chevron.left", "Back", .Back)?
     let forward = button("chevron.right", "Forward", .Forward)?
     let reload = button("arrow.clockwise", "Reload", .Reload)?
-    place(toolbar, back, Rect { x: TRAFFIC_LIGHTS, y: middle, width: BUTTON, height: BUTTON }, FREE_RIGHT)
-    place(toolbar, forward, Rect { x: TRAFFIC_LIGHTS + BUTTON, y: middle, width: BUTTON, height: BUTTON }, FREE_RIGHT)
-    place(toolbar, reload, Rect { x: TRAFFIC_LIGHTS + 2.0 * BUTTON, y: middle, width: BUTTON, height: BUTTON }, FREE_RIGHT)
+    place(toolbar, back, Rect { x: BUTTONS_LEFT, y: middle, width: BUTTON, height: BUTTON }, FREE_RIGHT)
+    place(toolbar, forward, Rect { x: BUTTONS_LEFT + BUTTON, y: middle, width: BUTTON, height: BUTTON }, FREE_RIGHT)
+    place(toolbar, reload, Rect { x: BUTTONS_LEFT + 2.0 * BUTTON, y: middle, width: BUTTON, height: BUTTON }, FREE_RIGHT)
 
-    let left = TRAFFIC_LIGHTS + 3.0 * BUTTON + 8.0
+    let left = ADDRESS_LEFT
     let security = Cocoa.label(Cocoa.text_field_class(), ns_string("")?)
     Cocoa.set_text_color(security, red())
     Cocoa.set_font(security, Cocoa.system_font(Cocoa.font_class(), 11.0))
@@ -119,20 +125,20 @@ priv fn build_chrome() -> Chrome needs { Host } fails { std.Malformed } {
     place(toolbar, progress, Rect { x: 0.0, y: 0.0, width: 0.0, height: PROGRESS }, FREE_RIGHT)
 
     Cocoa.center(window)
-    Chrome { window, toolbar, address, security, back, forward, reload, progress, page }
+    Chrome { window, toolbar, address, security, back, forward, reload, progress, tabs, page }
 }
 
 /// Makes room for the "Not secure" label only while it is needed.
 priv fn show_security(chrome: Chrome, warning: str) needs { Host } fails { std.Malformed } {
     let room: f64 = if warning == "" { 0.0 } else { 78.0 }
-    let left = TRAFFIC_LIGHTS + 3.0 * BUTTON + 8.0 + room
+    let left = ADDRESS_LEFT + room
     Cocoa.set_text(chrome.security, ns_string(warning)?)
     Cocoa.set_frame(chrome.address, Rect { x: left, y: 10.0, width: Cocoa.bounds(chrome.toolbar).width - left - 12.0, height: 24.0 })
 }
 
 priv fn show_progress(chrome: Chrome, loading: bool, fraction: f64) needs { Cocoa } {
     Cocoa.set_hidden(chrome.progress, !loading)
-    Cocoa.set_frame(chrome.progress, Rect { x: 0.0, y: 0.0, width: Cocoa.bounds(chrome.toolbar).width * fraction, height: PROGRESS })
+    Cocoa.set_frame(chrome.progress, Rect { x: SIDEBAR, y: 0.0, width: (Cocoa.bounds(chrome.toolbar).width - SIDEBAR) * fraction, height: PROGRESS })
 }
 
 /// Puts `view` in the page area, filling it.

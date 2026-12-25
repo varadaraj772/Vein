@@ -24,6 +24,8 @@ a { color: #ff5c73; }
 """
 }
 
+priv fn start_page() -> str { page_html("New Tab", "") }
+
 /// Whether a load failed because the site's certificate was refused (`NSURLError` -1206 to -1200).
 priv fn is_certificate_error(code: i64) -> bool { code <= -1200 && code >= -1206 }
 

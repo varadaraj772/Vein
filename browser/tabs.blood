@@ -1,0 +1,141 @@
+/// Opening, closing, choosing and listing tabs.
+namespace vein;
+
+/// A closed tab, kept so it can be reopened with its back and forward pages.
+priv struct Closed {
+    url: str,
+    history: Option<Obj>,
+}
+
+priv const CLOSED_KEPT: u64 = 20
+
+/// Text for one cell of a list row.
+priv fn cell(text: str) -> str {
+    text.replace("\t", " ").replace("\n", " ").replace("\r", " ")
+}
+
+priv fn list_row(title: str, detail: str, flags: str) -> str {
+    let shown = cell(title)
+    let note = cell(detail)
+    "${shown}\t${note}\t${flags}\n"
+}
+
+/// What a tab is called: its title, or its address until it has one.
+priv fn tab_name(tab: Tab) -> str {
+    if tab.title != "" { return tab.title.clone() }
+    if tab.url == BLANK { "New Tab" } else { tab.url.clone() }
+}
+
+priv fn show_tabs(b: Browser, window: u64) needs { Host } fails { std.Malformed } {
+    let rows: str = ""
+    for tab in b.windows[window].tabs {
+        rows.push(list_row(tab_name(tab), "", "x"))
+    }
+    Events.set_rows(b.windows[window].chrome.tabs, c_name(rows)?, b.windows[window].active.to_i64())
+}
+
+/// Brings a tab to the front of its window.
+priv fn select_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let old = b.windows[at.window].active
+    if old != at.tab && old < b.windows[at.window].tabs.len() {
+        Cocoa.remove_from_superview(b.windows[at.window].tabs[old].view)
+    }
+    b.windows[at.window].active = at.tab
+    let view = b.windows[at.window].tabs[at.tab].view
+    show_view(b.windows[at.window].chrome, view)
+    // Also ends any typing in the address field, so it shows the new tab's address.
+    let _ = Cocoa.make_first_responder(b.windows[at.window].chrome.window, view)
+    refresh(b, at.window)?
+}
+
+/// Adds a tab showing `view` at `at.tab`.
+priv fn insert_tab(mut b: Browser, at: Place, view: Obj, url: str, front: bool) needs { Host } fails { std.Malformed } {
+    b.windows[at.window].tabs.insert(at.tab, Tab { view, url: url.clone(), title: "" }) ?? { return Events.close_view(view) }
+    if b.windows[at.window].active >= at.tab && b.windows[at.window].tabs.len() > 1 {
+        b.windows[at.window].active += 1
+    }
+    if front { select_tab(mut b, at)? } else { show_tabs(b, at.window)? }
+}
+
+/// A new, empty tab, ready for typing.
+priv fn new_tab(mut b: Browser, window: u64) needs { Host } fails { std.Malformed } {
+    let at = Place { window, tab: b.windows[window].tabs.len() }
+    insert_tab(mut b, at, new_view(b.config), BLANK, true)?
+    show_start_page(mut b, at)?
+    Cocoa.select_text(b.windows[window].chrome.address, .None)
+}
+
+/// Opens a link beside the tab it came from.
+priv fn open_beside(mut b: Browser, from: Place, url: str, front: bool) needs { Host } fails { std.Malformed } {
+    let at = Place { window: from.window, tab: from.tab + 1 }
+    insert_tab(mut b, at, new_view(b.config), url, front)?
+    load(mut b, at, url)?
+}
+
+/// Closes a tab; closing the last one closes its window.
+priv fn close_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    if b.windows[at.window].tabs.len() == 1 { return Cocoa.close(b.windows[at.window].chrome.window) }
+    let tab = b.windows[at.window].tabs.remove(at.tab) ?? { return }
+    remember_closed(mut b, at.window, tab)
+    Events.close_view(tab.view)
+
+    let active = b.windows[at.window].active
+    let count = b.windows[at.window].tabs.len()
+    if at.tab < active {
+        b.windows[at.window].active = active - 1
+        show_tabs(b, at.window)?
+    } else if at.tab == active {
+        // Out of range, so select_tab does not touch the closed view.
+        b.windows[at.window].active = count
+        select_tab(mut b, Place { window: at.window, tab: std.num.min(active, count - 1) })?
+    } else {
+        show_tabs(b, at.window)?
+    }
+}
+
+priv fn remember_closed(mut b: Browser, window: u64, tab: Tab) needs { Host } {
+    if tab.url == BLANK { return }
+    let history: Option<Obj> = match Cocoa.history_state(tab.view) {
+        .Some(state) => .Some(Runtime.retain(state))
+        .None => .None
+    }
+    b.windows[window].closed.push(Closed { url: tab.url.clone(), history })
+    if b.windows[window].closed.len() > CLOSED_KEPT {
+        let oldest = b.windows[window].closed.remove(0) ?? { return }
+        if oldest.history is .Some(state) { Runtime.release(state) }
+    }
+}
+
+priv fn reopen_tab(mut b: Browser, window: u64) needs { Host } fails { std.Malformed } {
+    let closed = b.windows[window].closed.pop() ?? { return }
+    let at = Place { window, tab: b.windows[window].tabs.len() }
+    let view = new_view(b.config)
+    insert_tab(mut b, at, view, closed.url, true)?
+    match closed.history {
+        .Some(state) => {
+            Cocoa.set_history_state(view, state)
+            Runtime.release(state)
+        }
+        .None => load(mut b, at, closed.url)?
+    }
+}
+
+/// `n` counts from 1; 9 means the last tab.
+priv fn go_to_tab(mut b: Browser, window: u64, n: u64) needs { Host } fails { std.Malformed } {
+    let count = b.windows[window].tabs.len()
+    let tab = if n == 9 { count - 1 } else { n - 1 }
+    if tab < count { select_tab(mut b, Place { window, tab })? }
+}
+
+/// The window is closing: lets go of its tabs, and ends Vein with the last window.
+priv fn window_closed(mut b: Browser, window: u64) needs { Host } {
+    let gone = b.windows.remove(window) ?? { return }
+    for tab in gone.tabs {
+        Events.close_view(tab.view)
+    }
+    for closed in gone.closed {
+        if closed.history is .Some(state) { Runtime.release(state) }
+    }
+    if b.windows.is_empty() { b.exit = .Some(0) }
+    b.current = 0
+}

@@ -64,7 +64,7 @@ priv fn browse(move options: Options) -> u8 needs { Host } fails { std.sys.IoErr
             let view = new_view(config)
             show_view(chrome, view)
             let url = options.url.clone()
-            let first = Window { chrome, tabs: [Tab { view, url: url.clone() }], active: 0 }
+            let first = Window { chrome, tabs: [Tab { view, url: url.clone(), title: "" }], active: 0 }
             let hidden = options.hidden
             let b = Browser { app, options, directory, custom, sites, config, windows: [first] }
             load(mut b, active_place(b), url)?

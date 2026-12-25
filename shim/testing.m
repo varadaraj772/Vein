@@ -2,13 +2,20 @@
 // (browser/script.blood).
 #import "events.h"
 
-// Presses a menu shortcut, as if typed. A hidden window is never key, so real key events would not reach the menu.
+// Presses a menu shortcut, as if typed on a US keyboard. A hidden window is never key, so real key
+// events would not reach the menu.
 bool vein_press(const char *key, uint64_t modifiers)
 {
-    NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
-                                 modifierFlags:modifiers timestamp:0 windowNumber:0 context:nil
-                                    characters:@(key) charactersIgnoringModifiers:@(key)
-                                     isARepeat:NO keyCode:0];
+    // Characters by key code. The event is made from the code, so AppKit works out what Shift does.
+    static const char codes[] = "asdfhgzxcv\1bqweryt123465=97-80]ou[ip\rlj'k;\\,/nm.";
+    const char *found = key[0] ? strchr(codes, key[0]) : NULL;
+    if (!found) {
+        return false;
+    }
+    CGEventRef pressed = CGEventCreateKeyboardEvent(NULL, (CGKeyCode)(found - codes), true);
+    CGEventSetFlags(pressed, modifiers);
+    NSEvent *event = [NSEvent eventWithCGEvent:pressed];
+    CFRelease(pressed);
     return [NSApp.mainMenu performKeyEquivalent:event];
 }
 

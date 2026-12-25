@@ -8,21 +8,21 @@
 4. App icon and `.app` bundle.
 
 5. Address bar with search, back, forward, reload and loading progress.
+6. Tabs.
 
 ## Next
 
 A browser for daily use, in this order:
 
-1. Tabs.
-2. The standard Edit and Window menus.
-3. HTTPS first, with a warning before plain HTTP.
-4. The per-site blocking switch in the window.
-5. History, bookmarks, downloads, find in page, zoom, private window.
-6. Command palette.
-7. Vertical tab sidebar, and sleeping inactive tabs.
-8. Reader mode.
-9. Start page and theme.
-10. AI sidebar.
+1. The standard Edit and Window menus.
+2. HTTPS first, with a warning before plain HTTP.
+3. The per-site blocking switch in the window.
+4. History, bookmarks, downloads, find in page, zoom, private window.
+5. Command palette.
+6. Vertical tab sidebar, and sleeping inactive tabs.
+7. Reader mode.
+8. Start page and theme.
+9. AI sidebar.
 
 ## Later
 

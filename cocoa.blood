@@ -28,6 +28,7 @@ priv extern service Runtime {
     fn pool_push() -> PoolToken = "objc_autoreleasePoolPush";
     fn pool_pop(token: PoolToken) = "objc_autoreleasePoolPop";
     fn sel(name: std.ffi.CStr) -> Sel = "sel_registerName";
+    fn retain(object: Obj) -> Obj = "objc_retain";
     fn release(object: Obj) = "objc_release";
 }
 
@@ -39,7 +40,7 @@ priv extern service Shim {
     fn prune_rules(directory: std.ffi.CStr, prefix: std.ffi.CStr, keep: std.ffi.CStr, also_keep: std.ffi.CStr) = "vein_prune_rules";
 }
 
-/// `shim/events.m`, `shim/pages.m` and `shim/testing.m`.
+/// The other files in `shim/`.
 priv extern service Events {
     fn next(seconds: f64) -> bool = "vein_next_event";
     fn kind() -> u32 = "vein_event_kind";
@@ -52,6 +53,8 @@ priv extern service Events {
     fn target() -> Obj = "vein_target";
     fn new_address_field() -> Obj = "vein_new_address_field";
     fn press(key: std.ffi.CStr, modifiers: u64) -> bool = "vein_press";
+    fn new_list(row_height: f64) -> Obj = "vein_new_list";
+    fn set_rows(list: Obj, rows: std.ffi.CStr, selected: i64) = "vein_set_rows";
     fn snapshot(window: Obj, view: Obj, path: std.ffi.CStr) = "vein_snapshot";
     fn run_script(view: Obj, code: std.ffi.CStr, label: i64) = "vein_run_script";
     fn watch_view(view: Obj) = "vein_watch_view";
@@ -104,7 +107,7 @@ priv extern service Cocoa {
     @objc("center") fn center(window: Obj)
     @objc("makeKeyAndOrderFront:") fn make_key_and_order_front(window: Obj, sender: Option<Obj>)
     @objc("makeFirstResponder:") fn make_first_responder(window: Obj, view: Obj) -> bool
-    @objc("performClose:") fn perform_close(window: Obj, sender: Option<Obj>)
+    @objc("close") fn close(window: Obj)
     @objc("setReleasedWhenClosed:") fn set_released_when_closed(window: Obj, released: bool)
     @objc("setTitlebarAppearsTransparent:") fn set_transparent_titlebar(window: Obj, on: bool)
     @objc("setTitleVisibility:") fn set_title_visibility(window: Obj, hidden: i64)
@@ -121,6 +124,7 @@ priv extern service Cocoa {
     @objc("setFrame:") fn set_frame(view: Obj, move frame: Rect)
     @objc("setAutoresizingMask:") fn set_autoresizing(view: Obj, mask: u64)
     @objc("addSubview:") fn add_subview(view: Obj, child: Obj)
+    @objc("removeFromSuperview") fn remove_from_superview(view: Obj)
     @objc("setHidden:") fn set_hidden(view: Obj, hidden: bool)
     @objc("setToolTip:") fn set_tool_tip(view: Obj, text: Obj)
     @objc("buttonWithImage:target:action:")
@@ -166,6 +170,8 @@ priv extern service Cocoa {
     @objc("loadHTMLString:baseURL:") fn load_html(view: Obj, html: Obj, base: Option<Obj>) -> Option<Obj>
     @objc("loadSimulatedRequest:responseHTMLString:")
     fn load_page_as(view: Obj, request: Obj, html: Obj) -> Obj
+    @objc("interactionState") fn history_state(view: Obj) -> Option<Obj>
+    @objc("setInteractionState:") fn set_history_state(view: Obj, state: Obj)
     @objc("reload") fn reload(view: Obj) -> Option<Obj>
     @objc("stopLoading") fn stop_loading(view: Obj)
     @objc("goBack") fn go_back(view: Obj) -> Option<Obj>

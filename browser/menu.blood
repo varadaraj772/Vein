@@ -46,6 +46,9 @@ priv fn install_menus(app: Obj) needs { Host } fails { std.Malformed } {
     add_commands(add_menu(bar, "File")?, .File)?
     add_commands(add_menu(bar, "View")?, .View)?
     add_commands(add_menu(bar, "History")?, .History)?
+    let window_menu = add_menu(bar, "Window")?
+    add_commands(window_menu, .Window)?
+    Cocoa.set_windows_menu(app, window_menu)
 
     Cocoa.set_main_menu(app, bar)
 }

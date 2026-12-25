@@ -9,10 +9,17 @@ priv enum Command {
     Reload,
     Stop,
     ToggleBlocking,
+    NewTab,
+    CloseTab,
+    ReopenTab,
+    NextTab,
+    PreviousTab,
+    /// Counted from 1; 9 is the last tab.
+    GoToTab { n: u64 },
 }
 
 @derive(Copy, Eq)
-priv enum MenuName { App, File, View, History }
+priv enum MenuName { App, File, View, History, Window }
 
 priv const COMMAND_KEY: u64 = 1048576
 priv const SHIFT_KEY: u64 = 131072
@@ -32,11 +39,25 @@ priv struct Entry {
 priv fn entries() -> Vec<Entry> {
     [
         Entry { command: .ToggleBlocking, menu: .App, title: "Turn Blocking On or Off for This Site", key: "b", modifiers: COMMAND_KEY | SHIFT_KEY },
+        Entry { command: .NewTab, menu: .File, title: "New Tab", key: "t" },
         Entry { command: .OpenAddress, menu: .File, title: "Open Address…", key: "l" },
+        Entry { command: .CloseTab, menu: .File, title: "Close Tab", key: "w" },
+        Entry { command: .ReopenTab, menu: .File, title: "Reopen Closed Tab", key: "t", modifiers: COMMAND_KEY | SHIFT_KEY },
         Entry { command: .Reload, menu: .View, title: "Reload Page", key: "r" },
         Entry { command: .Stop, menu: .View, title: "Stop Loading", key: "." },
         Entry { command: .Back, menu: .History, title: "Back", key: "[" },
         Entry { command: .Forward, menu: .History, title: "Forward", key: "]" },
+        Entry { command: .NextTab, menu: .Window, title: "Next Tab", key: "]", modifiers: COMMAND_KEY | SHIFT_KEY },
+        Entry { command: .PreviousTab, menu: .Window, title: "Previous Tab", key: "[", modifiers: COMMAND_KEY | SHIFT_KEY },
+        Entry { command: .GoToTab { n: 1 }, menu: .Window, title: "Tab 1", key: "1" },
+        Entry { command: .GoToTab { n: 2 }, menu: .Window, title: "Tab 2", key: "2" },
+        Entry { command: .GoToTab { n: 3 }, menu: .Window, title: "Tab 3", key: "3" },
+        Entry { command: .GoToTab { n: 4 }, menu: .Window, title: "Tab 4", key: "4" },
+        Entry { command: .GoToTab { n: 5 }, menu: .Window, title: "Tab 5", key: "5" },
+        Entry { command: .GoToTab { n: 6 }, menu: .Window, title: "Tab 6", key: "6" },
+        Entry { command: .GoToTab { n: 7 }, menu: .Window, title: "Tab 7", key: "7" },
+        Entry { command: .GoToTab { n: 8 }, menu: .Window, title: "Tab 8", key: "8" },
+        Entry { command: .GoToTab { n: 9 }, menu: .Window, title: "Last Tab", key: "9" },
     ]
 }
 

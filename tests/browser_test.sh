@@ -40,7 +40,7 @@ same() { [ "$2" = "$3" ] || fail "$1: got '$2', not '$3'"; }
 
 check_navigation() {
     drive navigation "report
-go 127.0.0.1:$port/two
+go 127.0.0.1:$port/second
 wait
 report
 key cmd+[
@@ -55,16 +55,89 @@ go http://127.0.0.1:59998/dead
 wait
 report"
     same "first title" "$(line navigation 1 'title: ')" start
-    same "address field" "$(line navigation 2 'address: ')" "$site/two"
+    same "address field" "$(line navigation 2 'address: ')" "$site/second"
     same "back" "$(line navigation 3 'url: ')" "$site/start"
     same "back buttons" "$(line navigation 3 'back: ')" "false forward: true"
-    same "forward" "$(line navigation 4 'title: ')" two
+    same "forward" "$(line navigation 4 'title: ')" second
     same "failed load" "$(line navigation 5 'title: ')" "This page did not load"
     same "failed address" "$(line navigation 5 'address: ')" "http://127.0.0.1:59998/dead"
-    same "reload asks the server again" "$(grep -c '^GET /two$' "$work/log")" 2
+    same "reload asks the server again" "$(grep -c '^GET /second$' "$work/log")" 2
 }
 
-all="navigation"
+# tabs NAME N: the Nth report's tabs on one line, the active one starred.
+tabs() { awk -v n="$2" '/^loading:/ { r++ } r == n && sub(/^tab:/, "") { printf "%s%s", s, $0; s = "," }' "$work/$1.txt"; }
+
+check_tabs() {
+    drive tabs "key cmd+t
+wait
+report
+go 127.0.0.1:$port/two
+wait
+key cmd+t
+go 127.0.0.1:$port/three
+wait
+go 127.0.0.1:$port/four
+wait
+report
+key cmd+1
+wait
+report
+key cmd+9
+wait
+key cmd+w
+wait
+report
+key cmd+shift+t
+wait
+report
+key cmd+[
+wait
+report
+key cmd+2
+key cmd+w
+wait
+report
+key cmd+shift+]
+wait
+report
+key cmd+shift+[
+wait
+report"
+    same "new tab" "$(tabs tabs 1)" " start,*New Tab"
+    same "new tab's address" "$(line tabs 1 'address: ')" ""
+    same "three tabs" "$(tabs tabs 2)" " start, two,*four"
+    same "Cmd-1" "$(tabs tabs 3)" "*start, two, four"
+    same "Cmd-1's address" "$(line tabs 3 'address: ')" "$site/start"
+    same "Cmd-9, Cmd-W" "$(tabs tabs 4)" " start,*two"
+    same "reopened" "$(tabs tabs 5)" " start, two,*four"
+    same "reopened tab can go back" "$(tabs tabs 6)" " start, two,*three"
+    same "closing a middle tab" "$(tabs tabs 7)" " start,*three"
+    same "next tab wraps" "$(tabs tabs 8)" "*start, three"
+    same "previous tab wraps" "$(tabs tabs 9)" " start,*three"
+}
+
+check_popups() {
+    # A page may open a tab only in answer to the user, and the new tab knows its opener.
+    drive popups "go 127.0.0.1:$port/popup
+wait
+report
+js document.querySelector('#blank').click()
+wait
+report
+key cmd+w
+wait
+report"
+    same "unasked window" "$(tabs popups 1)" "*popup"
+    same "target=_blank" "$(tabs popups 2)" " popup,*next"
+    same "back to the opener" "$(tabs popups 3)" "*popup"
+    # Closing the last tab closes the window, which ends Vein.
+    drive last "key cmd+w
+pause 300
+report"
+    [ ! -s "$work/last.txt" ] || fail "closing the last tab did not quit"
+}
+
+all="navigation tabs popups"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

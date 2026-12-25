@@ -40,6 +40,7 @@ Package {
             "canGoBack",
             "canGoForward",
             "center",
+            "close",
             "colorWithSRGBRed:green:blue:alpha:",
             "contentView",
             "currentEditor",
@@ -52,6 +53,7 @@ Package {
             "initWithFrame:configuration:",
             "initWithTitle:",
             "initWithTitle:action:keyEquivalent:",
+            "interactionState",
             "isLoading",
             "labelWithString:",
             "loadHTMLString:baseURL:",
@@ -64,10 +66,11 @@ Package {
             "objc_autoreleasePoolPop",
             "objc_autoreleasePoolPush",
             "objc_release",
-            "performClose:",
+            "objc_retain",
             "preferences",
             "reload",
             "removeAllContentRuleLists",
+            "removeFromSuperview",
             "requestWithURL:",
             "runModal",
             "sel_registerName",
@@ -92,6 +95,7 @@ Package {
             "setHidden:",
             "setImage:",
             "setInformativeText:",
+            "setInteractionState:",
             "setJavaScriptCanOpenWindowsAutomatically:",
             "setKeyEquivalentModifierMask:",
             "setLineBreakMode:",
@@ -132,17 +136,19 @@ Package {
             "vein_event_token",
             "vein_lookup_rules",
             "vein_new_address_field",
+            "vein_new_list",
             "vein_next_event",
             "vein_press",
             "vein_prune_rules",
             "vein_run_script",
+            "vein_set_rows",
             "vein_snapshot",
             "vein_target",
             "vein_watch_view",
             "windowNumber",
         ],
         macos: Link {
-            c_sources: ["shim/rules.m", "shim/events.m", "shim/pages.m", "shim/testing.m"]
+            c_sources: ["shim/rules.m", "shim/events.m", "shim/pages.m", "shim/list.m", "shim/testing.m"]
             c_flags: ["-fobjc-arc"]
             frameworks: ["AppKit", "WebKit"]
         }

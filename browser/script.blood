@@ -67,6 +67,12 @@ priv fn print_state(b: Browser) -> bool needs { Host } fails { std.sys.IoError }
     let back = Cocoa.can_go_back(view)
     let forward = Cocoa.can_go_forward(view)
     std.sys.Stdio.write_out("loading: ${loading}\nurl: ${url}\naddress: ${address}\ntitle: ${title}\nback: ${back} forward: ${forward}\n")?
+    let active = b.windows[at.window].active
+    for t in 0..b.windows[at.window].tabs.len() {
+        let name = tab_name(b.windows[at.window].tabs[t])
+        let mark: str = if t == active { "*" } else { " " }
+        std.sys.Stdio.write_out("tab:${mark}${name}\n")?
+    }
     !loading && title != ""
 }
 
