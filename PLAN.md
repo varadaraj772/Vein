@@ -1,32 +1,54 @@
 # Roadmap
 
-## Done
+Vein is a fast, lightweight Mac browser for developers, built in Blood on `WKWebView`, with ad
+blocking on by default.
 
-1. One window loading a page in `WKWebView`.
-2. Ad and tracker blocking with `WKContentRuleList`, active before the first load.
-3. EasyList and EasyPrivacy, converted by Vein, with a per-site off switch.
-4. App icon and `.app` bundle.
+## Phase 1: everyday browser
 
-5. Address bar with search, back, forward, reload and loading progress.
-6. Tabs.
-7. The standard Edit, View and Window menus.
-8. HTTPS first, with a warning before plain HTTP.
-9. A switch in the window that turns blocking off for one site.
-10. History, bookmarks, downloads, find in page, zoom and private windows.
-11. Command palette.
-12. Vertical tab sidebar that hides and reorders, and sleeping inactive tabs.
-13. Reader mode.
+- [x] Address bar with search, back, forward, reload and loading progress
+- [x] Tabs with the standard shortcuts, and reopening a closed tab
+- [x] Copy, paste and the standard menus
+- [x] HTTPS first, with a clear warning before plain HTTP
+- [x] Per-site ad blocking switch
+- [x] History, bookmarks, downloads, find in page, zoom and private windows
+- [ ] Parsers and rules in their own packages with `caps: []`, and a test that the compiler rejects
+      anything more
+- [ ] Property tests for the parsers; a model check of the tab and private window rules
+- [ ] Size limits on everything that comes from a site or a file
+- [ ] `SECURITY.md`
 
-## Next
+## Phase 2: developer features
 
-A browser for daily use, in this order:
+- [ ] Cmd-K fuzzy search over tabs, history, bookmarks and actions (it matches whole words today)
+- [ ] Viewers for CSV, Markdown, YAML and Mermaid, with "show raw"
+- [ ] Save page as Markdown
+- [ ] "What changed?" for chosen pages: local snapshots, never from private windows
+- [x] Sleeping inactive tabs
 
-1. Start page and theme.
-2. AI sidebar.
+## Phase 3: AI sidebar
+
+- [ ] Summarize and ask about the current page, only when asked, never from private windows
+- [ ] Swappable provider, with the API key in the macOS Keychain and never in the repository or logs
+- [ ] Page text is untrusted: its instructions are not followed and it can cause no action
+- [ ] The AI code has no access to history or files
+
+## After phase 3
+
+- [ ] A design, and only a design, for WebAssembly extensions with visible permissions
+
+## Also done
+
+- EasyList and EasyPrivacy, converted by Vein
+- App icon and `.app` bundle
+- Reader mode
 
 ## Later
 
 - Update the bundled lists regularly; they ask to be refreshed every 4 days.
-- Convert more: `domain=` filters that also cover frames are skipped today.
+- Convert more filters: `domain=` filters that also cover frames are skipped today.
 - Element hiding.
+- A start page and a theme that match the icon.
 - Developer ID signing and notarization for the `.app`.
+
+App size, launch time and memory are measured after each phase; see
+[the results](docs/measurements.md).
