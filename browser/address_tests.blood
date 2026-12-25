@@ -1,0 +1,27 @@
+namespace vein;
+
+test "web addresses are kept and site names get https" {
+    assert resolve_input("https://a.test/x?y#z") == "https://a.test/x?y#z"
+    assert resolve_input("http://a.test") == "http://a.test/"
+    assert resolve_input(" example.com ") == "https://example.com/"
+    assert resolve_input("news.example.co.uk/path?q=1") == "https://news.example.co.uk/path?q=1"
+    assert resolve_input("example.com:8443/x") == "https://example.com:8443/x"
+    assert resolve_input("192.168.1.1") == "https://192.168.1.1/"
+}
+
+test "this Mac is reached over http" {
+    assert resolve_input("localhost:3000/a") == "http://localhost:3000/a"
+    assert resolve_input("127.0.0.1:80") == "http://127.0.0.1/"
+    assert !is_loopback("localhost.evil.test") && !is_loopback("127.0.0.1.evil.test")
+}
+
+test "everything else is a search" {
+    assert resolve_input("") == ""
+    assert resolve_input("blood language") == "https://duckduckgo.com/?q=blood%20language"
+    assert resolve_input("weather").starts_with(SEARCH_URL)
+    assert resolve_input("3.14").starts_with(SEARCH_URL)
+    assert resolve_input("42").starts_with(SEARCH_URL)
+    assert resolve_input("what is example.com").starts_with(SEARCH_URL)
+    assert resolve_input("javascript:alert(1)").starts_with(SEARCH_URL)
+    assert resolve_input("user@example.com").starts_with(SEARCH_URL)
+}

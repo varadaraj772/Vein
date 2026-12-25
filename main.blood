@@ -1,13 +1,11 @@
-/// Vein opens one window, with ads and trackers blocked before the first page loads.
+/// Vein: starting up, and the loop that runs until the last window closes.
 ///
-/// Certificate checks are WebKit's defaults: there is no navigation delegate, so nothing can
-/// override an authentication challenge.
+/// Ads and trackers are blocked before the first page loads. Certificate checks are WebKit's
+/// defaults: nothing in Vein answers an authentication challenge.
 namespace vein;
 
-priv const WIDTH: f64 = 1100.0
-priv const HEIGHT: f64 = 760.0
 priv const REGULAR_APP: i64 = 0
-/// No Dock icon and never in front: `--smoke` must not interrupt whoever is using the Mac.
+/// No Dock icon and never in front: a hidden run must not interrupt whoever is using the Mac.
 priv const BACKGROUND_APP: i64 = 2
 
 priv fn data_directory(chosen: str) -> str needs { std.sys.Env } fails { std.Malformed } {
@@ -16,34 +14,27 @@ priv fn data_directory(chosen: str) -> str needs { std.sys.Env } fails { std.Mal
     "${home}/Library/Application Support/Vein"
 }
 
-/// Switches blocking for the current page's site, saves that, and reloads. Returns an exit
-/// status if Vein must stop.
-priv fn toggle_site(app: Obj, view: Obj, options: Options, directory: str, custom: Option<str>) -> Option<u8> needs { Cocoa, Shim, std.mem.Arena, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
-    let .Some(host) = current_host(view) else {
-        if !options.smoke { show_message(app, "No site to switch", "This page has no host name.")? }
-        return .None
-    }
-    let sites = toggled(load_sites(directory)?, host)
-    save_sites(directory, sites)?
-    match load_blocking("${directory}/rules", custom, sites)? {
-        .Err(reason) => {
-            refuse_to_browse(app, reason, !options.smoke)?
-            .Some(2)
+/// Handles events until something sets `exit`, which becomes the exit status.
+priv fn run(mut b: Browser) -> u8 needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let script = parse_script(b.options.script)
+    loop {
+        let pool = Runtime.pool_push()
+        defer Runtime.pool_pop(pool)
+        let waiting = Events.next(if b.options.hidden { TICK } else { 60.0 })
+        if waiting {
+            handle(mut b, read_event())?
+        } else if b.options.hidden {
+            advance(mut b, mut script)?
         }
-        .Ok(blocking) => {
-            replace_rules(view, blocking)
-            let state: str = if is_off(sites, host) { "off" } else { "on" }
-            std.sys.Stdio.eprintln("vein: blocking is now ${state} for ${host}")
-            if !options.smoke { show_message(app, "Blocking is now ${state}", "For ${site_of(host)}. The page is reloading.")? }
-            .None
-        }
+        if b.exit is .Some(status) { return status }
     }
 }
 
-priv fn browse(options: Options) -> u8 needs { Runtime, Cocoa, Shim, std.mem.Arena, std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+priv fn browse(move options: Options) -> u8 needs { Host } fails { std.sys.IoError, std.Malformed } {
     let app = Cocoa.shared_application(Cocoa.application_class())
-    let _ = Cocoa.set_activation_policy(app, if options.smoke { BACKGROUND_APP } else { REGULAR_APP })
-    install_menu(app)?
+    let _ = Cocoa.set_activation_policy(app, if options.hidden { BACKGROUND_APP } else { REGULAR_APP })
+    install_menus(app)?
+    Cocoa.finish_launching(app)
 
     let directory = data_directory(options.data_dir)?
     std.sys.Fs.make_dir_all("${directory}/rules")?
@@ -64,39 +55,36 @@ priv fn browse(options: Options) -> u8 needs { Runtime, Cocoa, Shim, std.mem.Are
 
     match loaded {
         .Err(reason) => {
-            refuse_to_browse(app, reason, !options.smoke)?
+            refuse_to_browse(app, reason, !options.hidden)?
             2
         }
         .Ok(blocking) => {
-            let view = open_web_view(options.url, blocking, options.smoke)?
-            let window = open_window(app, view)?
-            if !options.smoke { show_window(app, window) }
-
-            if options.smoke {
-                let status = smoke(view, window)?
-                if !options.press_toggle { return status }
-                press_toggle(app, window)?
-                Cocoa.run(app)
-                if toggle_site(app, view, options, directory, custom)? is .Some(stop) { return stop }
-                return smoke(view, window)?
+            let config = web_config(blocking, !options.hidden)?
+            let chrome = build_chrome()?
+            let view = new_view(config)
+            show_view(chrome, view)
+            let url = options.url.clone()
+            let first = Window { chrome, tabs: [Tab { view, url: url.clone() }], active: 0 }
+            let hidden = options.hidden
+            let b = Browser { app, options, directory, custom, sites, config, windows: [first] }
+            load(mut b, active_place(b), url)?
+            if !hidden {
+                Cocoa.make_key_and_order_front(b.windows[0].chrome.window, .None)
+                Cocoa.activate(app)
             }
-            loop {
-                // Quitting ends the process inside `run`; it returns only for the off switch.
-                Cocoa.run(app)
-                if toggle_site(app, view, options, directory, custom)? is .Some(stop) { return stop }
-            }
+            run(mut b)?
         }
     }
 }
 
-/// `blood run` opens the browser. `blood run vein.main -- --smoke` loads the page, reports it
-/// and exits, with status 1 if nothing loaded. Rules that fail to compile exit 2.
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+/// `blood run` opens the browser; `blood run vein.main -- --smoke` loads the page unseen, reports
+/// it and exits, with status 1 if nothing loaded. Rules that fail to compile exit 2.
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError, std.Malformed } {
     let options = parse_options(std.os.args())?
 
-    provide { Runtime, Cocoa, Shim, std.mem.Arena } {
+    provide { Runtime, Cocoa, Shim, Events, std.mem.Arena } {
         let pool = Runtime.pool_push()
         defer Runtime.pool_pop(pool)
-        browse(options)?
+        browse(move options)?
     }
 }

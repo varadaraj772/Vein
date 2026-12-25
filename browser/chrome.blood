@@ -1,0 +1,151 @@
+/// The window around the page: toolbar, address field and progress line.
+namespace vein;
+
+priv const WIDTH: f64 = 1200.0
+priv const HEIGHT: f64 = 800.0
+priv const TOOLBAR: f64 = 44.0
+/// Room for the close, minimize and zoom buttons.
+priv const TRAFFIC_LIGHTS: f64 = 78.0
+priv const BUTTON: f64 = 30.0
+priv const PROGRESS: f64 = 2.0
+
+/// Titled, closable, miniaturizable, resizable, content under the title bar.
+priv const WINDOW_STYLE: u64 = 32783
+priv const BACKING_BUFFERED: u64 = 2
+
+/// `NSAutoresizingMaskOptions`: what stretches when the window is resized.
+priv const FREE_LEFT: u64 = 1
+priv const FREE_WIDTH: u64 = 2
+priv const FREE_RIGHT: u64 = 4
+priv const FREE_BELOW: u64 = 8
+priv const FREE_HEIGHT: u64 = 16
+
+/// The parts of a window that change.
+priv struct Chrome {
+    window: Obj,
+    toolbar: Obj,
+    address: Obj,
+    security: Obj,
+    back: Obj,
+    forward: Obj,
+    reload: Obj,
+    progress: Obj,
+    /// Holds the active tab's web view.
+    page: Obj,
+}
+
+priv fn red() -> Obj needs { Cocoa } { rgb(220, 31, 58) }
+
+priv fn rgb(red: u64, green: u64, blue: u64) -> Obj needs { Cocoa } {
+    Cocoa.color(Cocoa.color_class(), red.to_f64() / 255.0, green.to_f64() / 255.0, blue.to_f64() / 255.0, 1.0)
+}
+
+/// A plain colored rectangle.
+priv fn fill(color: Obj) -> Obj needs { Cocoa } {
+    let view = Cocoa.new(Cocoa.box_class())
+    Cocoa.set_box_type(view, 4)
+    Cocoa.set_title_position(view, 0)
+    Cocoa.set_border_width(view, 0.0)
+    Cocoa.set_fill_color(view, color)
+    view
+}
+
+priv fn place(parent: Obj, view: Obj, move frame: Rect, stretch: u64) needs { Cocoa } {
+    Cocoa.set_frame(view, move frame)
+    Cocoa.set_autoresizing(view, stretch)
+    Cocoa.add_subview(parent, view)
+}
+
+priv fn symbol(name: str, description: str) -> Obj needs { Host } fails { std.Malformed } {
+    let .Some(image) = Cocoa.symbol(Cocoa.image_class(), ns_string(name)?, ns_string(description)?) else { fail std.Malformed { at: 0 } }
+    image
+}
+
+/// A toolbar button that sends `command`.
+priv fn button(icon: str, title: str, command: Command) -> Obj needs { Host } fails { std.Malformed } {
+    let view = Cocoa.image_button(Cocoa.button_class(), symbol(icon, title)?, Events.target(), Runtime.sel(c"command:"))
+    Cocoa.set_bordered(view, false)
+    Cocoa.set_tag(view, tag_of(command).to_i64())
+    Cocoa.set_tool_tip(view, ns_string(title)?)
+    view
+}
+
+priv fn build_chrome() -> Chrome needs { Host } fails { std.Malformed } {
+    let window = Cocoa.init_window(
+        Cocoa.alloc(Cocoa.window_class()),
+        Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT },
+        WINDOW_STYLE,
+        BACKING_BUFFERED,
+        false,
+    )
+    Cocoa.set_released_when_closed(window, false)
+    Cocoa.set_transparent_titlebar(window, true)
+    Cocoa.set_title_visibility(window, 1)
+    Cocoa.set_title(window, ns_string("Vein")?)
+    Cocoa.set_min_size(window, Size { width: 480.0, height: 320.0 })
+    Cocoa.set_delegate(window, Events.target())
+    let root = Cocoa.content_view(window)
+
+    let page = Cocoa.new(Cocoa.view_class())
+    place(root, page, Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT - TOOLBAR }, FREE_WIDTH | FREE_HEIGHT)
+    let toolbar = Cocoa.new(Cocoa.view_class())
+    place(root, toolbar, Rect { x: 0.0, y: HEIGHT - TOOLBAR, width: WIDTH, height: TOOLBAR }, FREE_WIDTH | FREE_BELOW)
+
+    let middle = (TOOLBAR - BUTTON) / 2.0
+    let back = button("chevron.left", "Back", .Back)?
+    let forward = button("chevron.right", "Forward", .Forward)?
+    let reload = button("arrow.clockwise", "Reload", .Reload)?
+    place(toolbar, back, Rect { x: TRAFFIC_LIGHTS, y: middle, width: BUTTON, height: BUTTON }, FREE_RIGHT)
+    place(toolbar, forward, Rect { x: TRAFFIC_LIGHTS + BUTTON, y: middle, width: BUTTON, height: BUTTON }, FREE_RIGHT)
+    place(toolbar, reload, Rect { x: TRAFFIC_LIGHTS + 2.0 * BUTTON, y: middle, width: BUTTON, height: BUTTON }, FREE_RIGHT)
+
+    let left = TRAFFIC_LIGHTS + 3.0 * BUTTON + 8.0
+    let security = Cocoa.label(Cocoa.text_field_class(), ns_string("")?)
+    Cocoa.set_text_color(security, red())
+    Cocoa.set_font(security, Cocoa.system_font(Cocoa.font_class(), 11.0))
+    place(toolbar, security, Rect { x: left, y: 14.0, width: 74.0, height: 16.0 }, FREE_RIGHT)
+
+    let address = Events.new_address_field()
+    Cocoa.set_placeholder(address, ns_string("Search or enter address")?)
+    Cocoa.set_font(address, Cocoa.system_font(Cocoa.font_class(), 13.0))
+    Cocoa.set_bezel_style(address, 1)
+    Cocoa.set_single_line(address, true)
+    Cocoa.set_line_break(address, 4)
+    Cocoa.set_delegate(address, Events.target())
+    place(toolbar, address, Rect { x: left, y: 10.0, width: WIDTH - left - 12.0, height: 24.0 }, FREE_WIDTH)
+
+    let progress = fill(red())
+    Cocoa.set_hidden(progress, true)
+    place(toolbar, progress, Rect { x: 0.0, y: 0.0, width: 0.0, height: PROGRESS }, FREE_RIGHT)
+
+    Cocoa.center(window)
+    Chrome { window, toolbar, address, security, back, forward, reload, progress, page }
+}
+
+/// Makes room for the "Not secure" label only while it is needed.
+priv fn show_security(chrome: Chrome, warning: str) needs { Host } fails { std.Malformed } {
+    let room: f64 = if warning == "" { 0.0 } else { 78.0 }
+    let left = TRAFFIC_LIGHTS + 3.0 * BUTTON + 8.0 + room
+    Cocoa.set_text(chrome.security, ns_string(warning)?)
+    Cocoa.set_frame(chrome.address, Rect { x: left, y: 10.0, width: Cocoa.bounds(chrome.toolbar).width - left - 12.0, height: 24.0 })
+}
+
+priv fn show_progress(chrome: Chrome, loading: bool, fraction: f64) needs { Cocoa } {
+    Cocoa.set_hidden(chrome.progress, !loading)
+    Cocoa.set_frame(chrome.progress, Rect { x: 0.0, y: 0.0, width: Cocoa.bounds(chrome.toolbar).width * fraction, height: PROGRESS })
+}
+
+/// Puts `view` in the page area, filling it.
+priv fn show_view(chrome: Chrome, view: Obj) needs { Cocoa } {
+    let area = Cocoa.bounds(chrome.page)
+    place(chrome.page, view, area, FREE_WIDTH | FREE_HEIGHT)
+}
+
+priv fn show_message(app: Obj, title: str, detail: str) needs { Host } fails { std.Malformed } {
+    let alert = Cocoa.new(Cocoa.alert_class())
+    Cocoa.set_message(alert, ns_string(title)?)
+    Cocoa.set_detail(alert, ns_string(detail)?)
+    Cocoa.activate(app)
+    let _ = Cocoa.run_modal(alert)
+    Runtime.release(alert)
+}

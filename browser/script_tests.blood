@@ -1,0 +1,11 @@
+namespace vein;
+
+test "scripts skip blank lines and comments" {
+    let s = parse_script("# open\ngo a.test\n\n  wait\n")
+    assert s.steps.len() == 2 && s.steps[0] == "go a.test" && s.steps[1] == "wait"
+}
+
+test "shortcuts are read in any order" {
+    let (key, modifiers) = parse_keys("cmd+shift+b")
+    assert key == "b" && modifiers == COMMAND_KEY | SHIFT_KEY
+}

@@ -1,0 +1,123 @@
+/// `--smoke` and `--script`: driving a browser that never appears on screen, for tests.
+///
+/// One step per line:
+///   go TEXT      type TEXT into the address field and press Return
+///   key KEYS     press a menu shortcut, such as cmd+shift+b
+///   wait         until the page has a title and has settled, for up to 20 seconds
+///   pause N      let N tenths of a second pass
+///   js CODE      run a script on the page and print its result
+///   shot FILE    save a picture of the window as PNG
+///   report       print the page's state; the run fails if nothing loaded
+namespace vein;
+
+/// The length of one tick, in seconds.
+priv const TICK: f64 = 0.1
+priv const WAIT_TICKS: u64 = 200
+/// The page must be idle this long to count as settled, so late requests are sent.
+priv const IDLE_TICKS: u64 = 8
+
+/// Marks the result of a `js` step.
+priv const SCRIPT_STEP: i64 = 1
+
+priv struct Script {
+    steps: Vec<str>,
+    next: u64 = 0,
+    /// Ticks spent on the current step, and how many of them were idle in a row.
+    ticks: u64 = 0,
+    idle: u64 = 0,
+    failed: bool = false,
+}
+
+priv fn parse_script(text: str) -> Script {
+    let steps: Vec<str> = []
+    for line in text.lines() {
+        let step = line.trim()
+        if step != "" && !step.starts_with("#") { steps.push(step) }
+    }
+    Script { steps }
+}
+
+/// `cmd+shift+b` as a key and modifier flags.
+priv fn parse_keys(text: str) -> (str, u64) {
+    let modifiers: u64 = 0
+    let key: str = ""
+    for part in text.split("+") {
+        if part == "cmd" {
+            modifiers = modifiers | COMMAND_KEY
+        } else if part == "shift" {
+            modifiers = modifiers | SHIFT_KEY
+        } else if part == "opt" {
+            modifiers = modifiers | OPTION_KEY
+        } else if part == "ctrl" {
+            modifiers = modifiers | CONTROL_KEY
+        } else {
+            key = part.clone()
+        }
+    }
+    (key, modifiers)
+}
+
+priv fn print_state(b: Browser) -> bool needs { Host } fails { std.sys.IoError } {
+    let at = active_place(b)
+    let view = b.windows[at.window].tabs[at.tab].view
+    let loading = Cocoa.is_loading(view)
+    let title = view_title(view)
+    let url = b.windows[at.window].tabs[at.tab].url.clone()
+    let address = read_string(Cocoa.text(b.windows[at.window].chrome.address))
+    let back = Cocoa.can_go_back(view)
+    let forward = Cocoa.can_go_forward(view)
+    std.sys.Stdio.write_out("loading: ${loading}\nurl: ${url}\naddress: ${address}\ntitle: ${title}\nback: ${back} forward: ${forward}\n")?
+    !loading && title != ""
+}
+
+priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let space = line.find(" ") ?? line.len()
+    let word: str = line[0..space].clone()
+    let rest: str = line[space..line.len()].trim()
+    let window = b.current
+    if word == "go" {
+        address_key(mut b, window, .Return, rest)?
+    } else if word == "key" {
+        let (key, modifiers) = parse_keys(rest)
+        if !Events.press(c_name(key)?, modifiers) {
+            std.sys.Stdio.eprintln("vein: no shortcut ${rest}")
+            s.failed = true
+        }
+    } else if word == "js" || word == "shot" {
+        let at = active_place(b)
+        let view = b.windows[at.window].tabs[at.tab].view
+        if word == "js" {
+            Events.run_script(view, c_name(rest)?, SCRIPT_STEP)
+        } else {
+            Events.snapshot(b.windows[at.window].chrome.window, view, c_name(rest)?)
+        }
+    } else if word == "report" {
+        if !print_state(b)? { s.failed = true }
+    } else {
+        std.sys.Stdio.eprintln("vein: unknown step: ${line}")
+        s.failed = true
+    }
+}
+
+/// Called every idle tick. Runs steps until one has to wait, and ends the run after the last.
+priv fn advance(mut b: Browser, mut s: Script) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    if s.next >= s.steps.len() {
+        b.exit = .Some(if s.failed { 1 } else { 0 })
+        return
+    }
+    let line = s.steps[s.next].clone()
+    s.ticks += 1
+    if line == "wait" {
+        let at = active_place(b)
+        let view = b.windows[at.window].tabs[at.tab].view
+        s.idle = if Cocoa.is_loading(view) || view_title(view) == "" { 0 } else { s.idle + 1 }
+        if s.idle < IDLE_TICKS && s.ticks < WAIT_TICKS { return }
+    } else if line.starts_with("pause ") {
+        if s.ticks < (std.num.parse_u64(line[6..line.len()].trim()) ?? 0) { return }
+    } else {
+        step(mut b, mut s, line)?
+    }
+    s.next += 1
+    s.ticks = 0
+    s.idle = 0
+}

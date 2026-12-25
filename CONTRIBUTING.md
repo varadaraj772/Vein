@@ -17,7 +17,7 @@ describes.
 
 ```sh
 blood check && blood lint && blood test
-tests/blocking_test.sh
+tests/blocking_test.sh && tests/browser_test.sh
 ```
 
 - Put unit tests in a `*_tests.blood` file beside the code.
@@ -25,6 +25,6 @@ tests/blocking_test.sh
 - After changing the converter or `vein_filters.blood`, regenerate the rules
   ([how](filterlists/README.md#updating)) and commit the result.
 - A converted filter must mean exactly what it meant; otherwise skip it with a reason.
-- A new Objective-C class, selector or C function must be listed in `package.blood` under
-  `ffi.symbols`.
+- A new Objective-C class, selector or C function must be listed in `package.blood`; run
+  `scripts/ffi-symbols.sh`.
 - Say what you ran and what you did not.

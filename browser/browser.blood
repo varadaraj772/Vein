@@ -1,0 +1,201 @@
+/// The browser's state, and what each event does to it.
+namespace vein;
+
+priv struct Tab {
+    view: Obj,
+    /// Where the tab is, or is going.
+    url: str,
+    /// Vein itself is writing the page: the next navigation is not the site's.
+    writing: bool = false,
+    /// The page shown is one of Vein's, about `url`.
+    own_page: bool = false,
+}
+
+priv struct Window {
+    chrome: Chrome,
+    tabs: Vec<Tab>,
+    active: u64,
+}
+
+priv struct Browser {
+    app: Obj,
+    options: Options,
+    directory: str,
+    custom: Option<str>,
+    sites: Vec<str>,
+    config: Obj,
+    windows: Vec<Window>,
+    /// The window used last.
+    current: u64 = 0,
+    /// Set when Vein must stop.
+    exit: Option<u8> = .None,
+}
+
+/// Where a tab is: its window's place and its place in that window.
+@derive(Copy, Eq)
+priv struct Place { window: u64, tab: u64 }
+
+priv fn find_tab(b: Browser, view: Obj) -> Option<Place> {
+    for w in 0..b.windows.len() {
+        for t in 0..b.windows[w].tabs.len() {
+            if b.windows[w].tabs[t].view == view { return .Some(Place { window: w, tab: t }) }
+        }
+    }
+    .None
+}
+
+priv fn active_place(b: Browser) -> Place {
+    Place { window: b.current, tab: b.windows[b.current].active }
+}
+
+priv fn is_active(b: Browser, at: Place) -> bool { b.windows[at.window].active == at.tab }
+
+/// Shows the active tab's state in its window.
+priv fn refresh(b: Browser, window: u64) needs { Host } fails { std.Malformed } {
+    let chrome = b.windows[window].chrome
+    let active = b.windows[window].active
+    let view = b.windows[window].tabs[active].view
+    let url = b.windows[window].tabs[active].url.clone()
+    let title = view_title(view)
+    Cocoa.set_title(chrome.window, ns_string(if title == "" { "Vein" } else { title })?)
+    Cocoa.set_enabled(chrome.back, Cocoa.can_go_back(view))
+    Cocoa.set_enabled(chrome.forward, Cocoa.can_go_forward(view))
+    let loading = Cocoa.is_loading(view)
+    let icon: str = if loading { "xmark" } else { "arrow.clockwise" }
+    let action: Command = if loading { .Stop } else { .Reload }
+    Cocoa.set_image(chrome.reload, symbol(icon, if loading { "Stop" } else { "Reload" })?)
+    Cocoa.set_tag(chrome.reload, tag_of(action).to_i64())
+    show_progress(chrome, loading, Cocoa.progress(view))
+    // Never replace what is being typed.
+    if Cocoa.current_editor(chrome.address) is .None {
+        let shown: str = if url == "about:blank" { "" } else { url }
+        Cocoa.set_text(chrome.address, ns_string(shown)?)
+    }
+    let insecure = scheme_of(url) == "http" && !is_loopback(host_of(url))
+    show_security(chrome, if insecure { "Not secure" } else { "" })?
+}
+
+priv fn load(mut b: Browser, at: Place, url: str) needs { Host } fails { std.Malformed } {
+    let .Some(request) = request_for(url)? else { return }
+    b.windows[at.window].tabs[at.tab].url = url.clone()
+    let _ = Cocoa.load_request(b.windows[at.window].tabs[at.tab].view, request)
+}
+
+/// Shows `html` as the page at `url`, so Back, Forward and Reload treat it as that page.
+priv fn write_page(mut b: Browser, at: Place, url: str, html: str) needs { Host } fails { std.Malformed } {
+    let .Some(request) = request_for(url)? else { return }
+    b.windows[at.window].tabs[at.tab].url = url.clone()
+    b.windows[at.window].tabs[at.tab].writing = true
+    let _ = Cocoa.load_page_as(b.windows[at.window].tabs[at.tab].view, request, ns_string(html)?)
+}
+
+/// Turns blocking on or off for the current site, saves that, and reloads.
+priv fn toggle_blocking(mut b: Browser) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let at = active_place(b)
+    let host = host_of(b.windows[at.window].tabs[at.tab].url)
+    if !is_domain(host) {
+        if !b.options.hidden { show_message(b.app, "No site to switch", "This page has no host name.")? }
+        return
+    }
+    b.sites = toggled(load_sites(b.directory)?, host)
+    save_sites(b.directory, b.sites)?
+    match load_blocking("${b.directory}/rules", b.custom, b.sites)? {
+        .Err(reason) => {
+            refuse_to_browse(b.app, reason, !b.options.hidden)?
+            b.exit = .Some(2)
+        }
+        .Ok(blocking) => {
+            replace_rules(b.config, blocking)
+            let state: str = if is_off(b.sites, host) { "off" } else { "on" }
+            std.sys.Stdio.eprintln("vein: blocking is now ${state} for ${host}")
+            let _ = Cocoa.reload(b.windows[at.window].tabs[at.tab].view)
+        }
+    }
+}
+
+priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let at = active_place(b)
+    let view = b.windows[at.window].tabs[at.tab].view
+    match command {
+        .OpenAddress => Cocoa.select_text(b.windows[at.window].chrome.address, .None)
+        .Back => { let _ = Cocoa.go_back(view) }
+        .Forward => { let _ = Cocoa.go_forward(view) }
+        .Reload => { let _ = Cocoa.reload(view) }
+        .Stop => Cocoa.stop_loading(view)
+        .ToggleBlocking => toggle_blocking(mut b)?
+    }
+}
+
+/// Return in the address field loads what was typed; Escape puts the address back.
+priv fn address_key(mut b: Browser, window: u64, key: Key, text: str) needs { Host } fails { std.Malformed } {
+    if key != .Return && key != .Escape { return }
+    let at = Place { window, tab: b.windows[window].active }
+    let _ = Cocoa.make_first_responder(b.windows[window].chrome.window, b.windows[window].tabs[at.tab].view)
+    let url = resolve_input(text)
+    if key == .Return && url != "" { load(mut b, at, url)? }
+    refresh(b, window)?
+}
+
+/// Whether the page may go where it asks.
+priv fn decide(mut b: Browser, at: Place, request: Request) -> i64 needs { Host } {
+    if b.windows[at.window].tabs[at.tab].writing {
+        b.windows[at.window].tabs[at.tab].writing = false
+        b.windows[at.window].tabs[at.tab].own_page = true
+        return ALLOW
+    }
+    if request.download { return CANCEL }
+    let scheme = scheme_of(request.url)
+    for web in ["http", "https", "about", "data", "blob"] {
+        if scheme == web {
+            b.windows[at.window].tabs[at.tab].own_page = false
+            return ALLOW
+        }
+    }
+    CANCEL
+}
+
+priv fn page_changed(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let shown = view_url(b.windows[at.window].tabs[at.tab].view)
+    if shown != "" { b.windows[at.window].tabs[at.tab].url = shown }
+    if is_active(b, at) { refresh(b, at.window)? }
+}
+
+priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    match move event {
+        .Command { tag } => {
+            if command_for(tag) is .Some(command) { run_command(mut b, command)? }
+        }
+        .FieldKey { field, key, text } => {
+            for w in 0..b.windows.len() {
+                if b.windows[w].chrome.address == field { return address_key(mut b, w, key, text)? }
+            }
+        }
+        .WindowFocused { window } => {
+            for w in 0..b.windows.len() {
+                if b.windows[w].chrome.window == window { b.current = w }
+            }
+        }
+        .WindowClosed { .. } => b.exit = .Some(0)
+        .PageChanged { view } | .PageCommitted { view } | .PageFinished { view } => {
+            if find_tab(b, view) is .Some(at) { page_changed(mut b, at)? }
+        }
+        .Navigate { view, request } => {
+            let answer = match find_tab(b, view) {
+                .Some(at) => decide(mut b, at, request)
+                .None => CANCEL
+            }
+            Events.answer(request.token, answer)
+        }
+        .PageFailed { view, code, message, url } => {
+            if find_tab(b, view) is .Some(at) { write_page(mut b, at, url, error_page(url, code, message))? }
+        }
+        .PageCrashed { view } => {
+            if find_tab(b, view) is .Some(_) { let _ = Cocoa.reload(view) }
+        }
+        .ViewOpened { view, .. } => Events.close_view(view)
+        .ScriptResult { label, text, .. } => {
+            if label == SCRIPT_STEP { std.sys.Stdio.write_out("js: ${text}\n")? }
+        }
+        .FieldChanged { .. } | .ViewClosed { .. } | .Unknown => {}
+    }
+}

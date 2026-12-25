@@ -1,0 +1,83 @@
+/// What the user typed in the address bar, as an address to load.
+namespace vein;
+
+priv const SEARCH_URL: str = "https://duckduckgo.com/?q="
+
+priv fn search_url(words: str) -> str {
+    let out: str = SEARCH_URL
+    std.url.encode_component(mut out, words)
+    out
+}
+
+/// This Mac itself, where plain HTTP crosses no network.
+priv fn is_loopback(host: str) -> bool {
+    host == "localhost" || host.ends_with(".localhost") || host == "[::1]" || is_ipv4(host) && host.starts_with("127.")
+}
+
+priv fn is_ipv4(host: str) -> bool {
+    let parts = host.split(".")
+    if parts.len() != 4 { return false }
+    for part in parts {
+        if (std.num.parse_u64(part) ?? 256) > 255 { return false }
+    }
+    true
+}
+
+/// Whether text without a scheme names a site: `example.com/x`, `localhost:3000`, `10.0.0.1`.
+priv fn looks_like_site(url: std.url.Url) -> bool {
+    if url.userinfo != "" { return false }
+    if is_loopback(url.host) || is_ipv4(url.host) || url.host.starts_with("[") { return true }
+    let dot = std.text.rfind(url.host, ".") ?? 0
+    // "3.14" and "e.g." are not sites: a name ends in letters.
+    dot > 0 && dot + 2 < url.host.len() && !is_digit(url.host.byte(url.host.len() - 1))
+}
+
+priv fn is_digit(c: u8) -> bool { c >= '0' && c <= '9' }
+
+priv fn has_space(s: str) -> bool {
+    s.contains(" ") || s.contains("\t") || s.contains("\n")
+}
+
+/// The part of an address without a scheme that comes before the port and path.
+priv fn typed_host(text: str) -> str {
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if c == '/' || c == ':' || c == '?' || c == '#' { return text[0..i].clone() }
+    }
+    text.clone()
+}
+
+/// Web addresses as they are, bare site names over HTTPS (HTTP on this Mac), and everything else,
+/// `javascript:` included, as a search.
+priv fn resolve_input(typed: str) -> str {
+    let text = typed.trim()
+    if text == "" { return "" }
+    if text.starts_with("https://") || text.starts_with("http://") {
+        return try { std.url.parse(text)?.href() } catch { std.Malformed { .. } => search_url(text) }
+    }
+    if has_space(text) { return search_url(text) }
+    let guess: str = "https://"
+    guess.push(text)
+    let url = try { std.url.parse(guess)? } catch { std.Malformed { .. } => { return search_url(text) } }
+    // The parser reads "42" and "3.14" as IPv4 addresses; only four numbers are meant as one.
+    if !looks_like_site(url) || is_ipv4(url.host) && !is_ipv4(typed_host(text)) { return search_url(text) }
+    if !is_loopback(url.host) { return url.href() }
+    let local: str = "http://"
+    local.push(text)
+    try { std.url.parse(local)?.href() } catch { std.Malformed { .. } => search_url(text) }
+}
+
+priv fn parse_url(url: str) -> Option<std.url.Url> {
+    try { .Some(std.url.parse(url)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// The host of a web address, or "" if it has none.
+priv fn host_of(url: str) -> str {
+    let .Some(parsed) = parse_url(url) else { return "" }
+    parsed.host.clone()
+}
+
+priv fn scheme_of(url: str) -> str {
+    let .Some(parsed) = parse_url(url) else { return "" }
+    parsed.scheme.clone()
+}

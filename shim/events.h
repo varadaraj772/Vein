@@ -1,0 +1,39 @@
+// The event queue Blood reads. Kinds must match `event_kind` in browser/events.blood.
+#import <WebKit/WebKit.h>
+
+enum {
+    VeinCommand = 1,       // number: tag
+    VeinFieldChanged,      // source: field; text
+    VeinFieldKey,          // source: field; number: 1 Return, 2 Escape, 3 Up, 4 Down; text
+    VeinWindowClosed,      // source: window
+    VeinWindowFocused,     // source: window
+    VeinPageChanged,       // source: view (address, title, progress or history changed)
+    VeinNavigate,          // source: view; number: flags; text: URL; token: 0 cancel, 1 allow, 2 download
+    VeinPageCommitted,     // source: view
+    VeinPageFinished,      // source: view
+    VeinPageFailed,        // source: view; number: code; text: message; detail: URL
+    VeinPageCrashed,       // source: view
+    VeinViewOpened,        // source: new view, already retained; number: its opener's address
+    VeinViewClosed,        // source: view
+    VeinScriptResult,      // source: view; number: what vein_run_script was given; text: the result
+};
+
+// VeinNavigate flags.
+enum {
+    VeinNavigateGet = 1,
+    VeinNavigateNewTab = 2,    // Command-click or middle click
+    VeinNavigateDownload = 4,
+    VeinNavigateUser = 8,      // the user followed a link or sent a form
+};
+
+@interface VeinDelegate : NSObject <NSTextFieldDelegate, NSWindowDelegate>
+@end
+
+VeinDelegate *vein_delegate(void);
+void vein_push(uint32_t kind, const void *source, int64_t number, uint64_t token,
+               NSString *text, NSString *detail);
+// The same, unless one like it is already waiting.
+void vein_push_once(uint32_t kind, const void *source);
+void vein_forget(const void *source);
+// Keeps `answer` until Blood calls vein_answer with the returned token.
+uint64_t vein_ask(void (^answer)(int64_t));

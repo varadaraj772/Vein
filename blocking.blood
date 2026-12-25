@@ -124,7 +124,7 @@ priv fn load_blocking(directory: str, custom: Option<str>, sites: Vec<str>) -> R
 }
 
 /// Vein never browses unblocked: say why, and let the caller exit.
-priv fn refuse_to_browse(app: Obj, reason: str, show_alert: bool) needs { Cocoa, std.mem.Arena, std.sys.Stdio } fails { std.Malformed } {
+priv fn refuse_to_browse(app: Obj, reason: str, show_alert: bool) needs { Host } fails { std.Malformed } {
     std.sys.Stdio.eprintln("vein: ad blocking could not start, so no page was loaded: ${reason}")
     if !show_alert { return }
     show_message(app, "Ad blocking could not start", "Vein did not load any page, and will now quit.\n\n$reason")?

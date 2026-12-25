@@ -1,0 +1,81 @@
+/// What AppKit and WebKit reported, one event at a time. See `shim/events.h`.
+namespace vein;
+
+@derive(Copy, Eq)
+priv enum Key { Return, Escape, Up, Down }
+
+priv enum Event {
+    Command { tag: u64 },
+    FieldChanged { field: Obj, text: str },
+    FieldKey { field: Obj, key: Key, text: str },
+    WindowClosed { window: Obj },
+    WindowFocused { window: Obj },
+    PageChanged { view: Obj },
+    /// A page wants to go somewhere; every one must be answered.
+    Navigate { view: Obj, request: Request },
+    PageCommitted { view: Obj },
+    PageFinished { view: Obj },
+    PageFailed { view: Obj, code: i64, message: str, url: str },
+    PageCrashed { view: Obj },
+    ViewOpened { view: Obj, opener: Obj },
+    ViewClosed { view: Obj },
+    ScriptResult { view: Obj, label: i64, text: str },
+    Unknown,
+}
+
+priv struct Request {
+    token: u64,
+    url: str,
+    /// Not a form post.
+    is_get: bool,
+    new_tab: bool,
+    download: bool,
+    /// The user followed a link or sent a form.
+    by_user: bool,
+}
+
+priv const CANCEL: i64 = 0
+priv const ALLOW: i64 = 1
+priv const DOWNLOAD: i64 = 2
+
+priv fn request_from(flags: i64, token: u64, move url: str) -> Request {
+    Request {
+        token,
+        url,
+        is_get: (flags & 1) != 0,
+        new_tab: (flags & 2) != 0,
+        download: (flags & 4) != 0,
+        by_user: (flags & 8) != 0,
+    }
+}
+
+priv fn key_from(number: i64) -> Key {
+    if number == 1 { return .Return }
+    if number == 2 { return .Escape }
+    if number == 3 { .Up } else { .Down }
+}
+
+/// The current event. Call after `Events.next` returned true.
+priv fn read_event() -> Event needs { Events } {
+    let source = Obj { raw: Events.source() }
+    let number = Events.number()
+    let text = Events.text() ?? ""
+    let detail = Events.detail() ?? ""
+    match Events.kind() {
+        1 => .Command { tag: number.to_u64() }
+        2 => .FieldChanged { field: source, text }
+        3 => .FieldKey { field: source, key: key_from(number), text }
+        4 => .WindowClosed { window: source }
+        5 => .WindowFocused { window: source }
+        6 => .PageChanged { view: source }
+        7 => .Navigate { view: source, request: request_from(number, Events.token(), text) }
+        8 => .PageCommitted { view: source }
+        9 => .PageFinished { view: source }
+        10 => .PageFailed { view: source, code: number, message: text, url: detail }
+        11 => .PageCrashed { view: source }
+        12 => .ViewOpened { view: source, opener: Obj { raw: number.to_u64() } }
+        13 => .ViewClosed { view: source }
+        14 => .ScriptResult { view: source, label: number, text }
+        _ => .Unknown
+    }
+}

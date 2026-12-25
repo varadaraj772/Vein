@@ -9,17 +9,12 @@ work=$(mktemp -d)
 server=""
 trap '[ -z "$server" ] || { kill "$server"; wait "$server"; } 2>/dev/null || true; rm -rf "$work"' EXIT
 
-failures=0
-fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
+# Runs overlap, so failures are collected in a file.
+: >"$work/failures"
+fail() { echo "FAIL: $*" | tee -a "$work/failures"; }
 
-# The committed rules are what the converter makes from the committed lists.
-mkdir "$work/lists"
-cp filterlists/easylist.txt filterlists/easyprivacy.txt "$work/lists/"
-"$BLOOD" run vein.tools.main -- "$work/lists" >/dev/null
-cmp -s "$work/lists/rules.json.gz" filterlists/rules.json.gz || fail "filterlists/rules.json.gz is out of date"
-cmp -s "$work/lists/REPORT.txt" filterlists/REPORT.txt || fail "filterlists/REPORT.txt is out of date"
-
-"$BLOOD" build vein.main -o "$work/vein" >/dev/null
+# VEIN names a binary that is already built.
+if [ -n "${VEIN:-}" ]; then cp "$VEIN" "$work/vein"; else "$BLOOD" build vein.main -o "$work/vein" >/dev/null; fi
 python3 -I -u -m http.server 0 --bind 127.0.0.1 --directory "$PWD/tests/site" \
     >"$work/out" 2>"$work/log" &
 server=$!
@@ -54,79 +49,117 @@ refuse() { if arrived "$1" "$2"; then fail "$2: $1 reached the server"; fi; }
 # every EXPECT_OR_REFUSE GROUP RUN
 every() { for kind in $KINDS; do "$1" "$2/$kind" "$3"; done; }
 
-# Control: with blocking off for the page's site, everything arrives, so the test can see it.
-visit control a 0 --site-off 127.0.0.1 --filters "$work/block.filters"
-every expect allowed control
-every expect blocked control
-every expect excepted control
-expect x-300x600.png control
-expect __activity.gif control
+# Every group below has its own data directory and run names, so groups run side by side.
 
-# The bundled lists alone.
-visit bundled a 0
-every expect allowed bundled
-every expect blocked bundled
-refuse x-300x600.png bundled
-refuse __activity.gif bundled
-expect x300x600.png bundled
+check_lists() {
+    # The committed rules are what the converter makes from the committed lists.
+    mkdir "$work/lists"
+    cp filterlists/easylist.txt filterlists/easyprivacy.txt "$work/lists/"
+    "$BLOOD" run vein.tools.main -- "$work/lists" >/dev/null
+    cmp -s "$work/lists/rules.json.gz" filterlists/rules.json.gz || fail "filterlists/rules.json.gz is out of date"
+    cmp -s "$work/lists/REPORT.txt" filterlists/REPORT.txt || fail "filterlists/REPORT.txt is out of date"
+}
 
-# Extra filters: blocks, and an exception that overrides them.
-visit custom a 0 --filters "$work/block.filters"
-every expect allowed custom
-every refuse blocked custom
-every expect excepted custom
+check_control() {
+    # With blocking off for the page's site, everything arrives, so the test can see it.
+    visit control control 0 --site-off 127.0.0.1 --filters "$work/block.filters"
+    every expect allowed control
+    every expect blocked control
+    every expect excepted control
+    expect x-300x600.png control
+    expect __activity.gif control
+}
 
-# Resource type and domain=: only scripts, only from pages on 127.0.0.1.
-visit typed a 0 --filters "$work/typed.filters"
-refuse blocked/script typed
-expect blocked/img typed
-expect blocked/fetch typed
+check_bundled() {
+    # The bundled lists alone.
+    visit bundled bundled 0
+    every expect allowed bundled
+    every expect blocked bundled
+    refuse x-300x600.png bundled
+    refuse __activity.gif bundled
+    expect x300x600.png bundled
 
-visit negated a 0 --filters "$work/not-script.filters"
-expect blocked/script negated
-for kind in img iframe stylesheet fetch beacon websocket; do refuse "blocked/$kind" negated; done
+    # They are compiled once and reused.
+    before=$(stamp bundled)
+    sleep 1
+    visit cached bundled 0
+    [ "$before" = "$(stamp bundled)" ] || fail "cached: the bundled list was compiled again"
+}
 
-# A plain filter never blocks the page itself; a $document filter does.
-status=0
-"$work/vein" --smoke --data-dir "$work/a" --filters "$work/everything.filters" \
-    --url "http://localhost:$port/index.html?run=top" >"$work/top.txt" 2>&1 || status=$?
-[ "$status" -eq 0 ] || fail "top: exit $status"
-expect index.html top
-refuse allowed/img top
-"$work/vein" --smoke --data-dir "$work/a" --filters "$work/document.filters" \
-    --url "http://localhost:$port/index.html?run=doc" >"$work/doc.txt" 2>&1 || true
-refuse index.html doc
+check_custom() {
+    # Extra filters: blocks, and an exception that overrides them.
+    visit custom custom 0 --filters "$work/block.filters"
+    every expect allowed custom
+    every refuse blocked custom
+    every expect excepted custom
+}
+
+check_types() {
+    # Resource type and domain=: only scripts, only from pages on 127.0.0.1.
+    visit typed typed 0 --filters "$work/typed.filters"
+    refuse blocked/script typed
+    expect blocked/img typed
+    expect blocked/fetch typed
+
+    visit negated typed 0 --filters "$work/not-script.filters"
+    expect blocked/script negated
+    for kind in img iframe stylesheet fetch beacon websocket; do refuse "blocked/$kind" negated; done
+}
+
+check_top_level() {
+    # A plain filter never blocks the page itself; a $document filter does.
+    status=0
+    "$work/vein" --smoke --data-dir "$work/top" --filters "$work/everything.filters" \
+        --url "http://localhost:$port/index.html?run=top" >"$work/top.txt" 2>&1 || status=$?
+    [ "$status" -eq 0 ] || fail "top: exit $status"
+    expect index.html top
+    refuse allowed/img top
+    "$work/vein" --smoke --data-dir "$work/top" --filters "$work/document.filters" \
+        --url "http://localhost:$port/index.html?run=doc" >"$work/doc.txt" 2>&1 || true
+    refuse index.html doc
+}
 
 # The off switch, through its keyboard shortcut: off, remembered, then on again.
 arrivals_by_load() { # RUN LOAD PATH
     awk -v page="/index.html?run=$1 " -v want="/$3?run=$1 " -v load="$2" \
         'index($0, page) { n++ } n == load && index($0, want) { found = 1 } END { exit !found }' "$work/log"
 }
-visit switch-off b 0 --filters "$work/block.filters" --press-toggle
-grep -q 'blocking is now off for 127.0.0.1' "$work/switch-off.txt" || fail "switch-off: the shortcut did nothing"
-if arrivals_by_load switch-off 1 blocked/img; then fail "switch-off: blocked before the switch"; fi
-arrivals_by_load switch-off 2 blocked/img || fail "switch-off: still blocked after the switch"
-[ "$(cat "$work/b/sites-off.txt")" = "127.0.0.1" ] || fail "switch-off: not saved"
-visit remembered b 0 --filters "$work/block.filters"
-every expect blocked remembered
-expect x-300x600.png remembered
-visit switch-on b 0 --filters "$work/block.filters" --press-toggle
-arrivals_by_load switch-on 1 blocked/img || fail "switch-on: blocked while still off"
-if arrivals_by_load switch-on 2 blocked/img; then fail "switch-on: not blocked after the switch"; fi
-[ -z "$(cat "$work/b/sites-off.txt")" ] || fail "switch-on: not saved"
+switch_steps='wait
+key cmd+shift+b
+wait
+report'
+check_switch() {
+    visit switch-off switch 0 --filters "$work/block.filters" --script "$switch_steps"
+    grep -q 'blocking is now off for 127.0.0.1' "$work/switch-off.txt" || fail "switch-off: the shortcut did nothing"
+    if arrivals_by_load switch-off 1 blocked/img; then fail "switch-off: blocked before the switch"; fi
+    arrivals_by_load switch-off 2 blocked/img || fail "switch-off: still blocked after the switch"
+    [ "$(cat "$work/switch/sites-off.txt")" = "127.0.0.1" ] || fail "switch-off: not saved"
+    visit remembered switch 0 --filters "$work/block.filters"
+    every expect blocked remembered
+    expect x-300x600.png remembered
+    visit switch-on switch 0 --filters "$work/block.filters" --script "$switch_steps"
+    arrivals_by_load switch-on 1 blocked/img || fail "switch-on: blocked while still off"
+    if arrivals_by_load switch-on 2 blocked/img; then fail "switch-on: not blocked after the switch"; fi
+    [ -z "$(cat "$work/switch/sites-off.txt")" ] || fail "switch-on: not saved"
+    [ "$(stored switch)" -le 2 ] || fail "old compiled lists are piling up"
+}
 
-# The bundled list is compiled once and reused.
 stored() { ls "$work/$1/rules" | grep -c '^ContentRuleList-bundled-'; }
-stamp() { stat -f '%m %z' "$work/a/rules/"ContentRuleList-bundled-* | sort; }
-before=$(stamp)
-sleep 1
-visit cached a 0
-[ "$before" = "$(stamp)" ] || fail "cached: the bundled list was compiled again"
-[ "$(stored b)" -le 2 ] || fail "old compiled lists are piling up"
+stamp() { stat -f '%m %z' "$work/$1/rules/"ContentRuleList-bundled-* | sort; }
 
-# Rules that do not compile: say so, exit 2, and request nothing at all.
-visit broken a 2 --bad-rules
-grep -q 'ad blocking could not start' "$work/broken.txt" || fail "bad rules: no message"
-refuse index.html broken
+check_broken() {
+    # Rules that do not compile: say so, exit 2, and request nothing at all.
+    visit broken broken 2 --bad-rules
+    grep -q 'ad blocking could not start' "$work/broken.txt" || fail "bad rules: no message"
+    refuse index.html broken
+}
 
-[ "$failures" -eq 0 ] && echo "PASS: blocking" || { echo "$failures failure(s)"; exit 1; }
+groups=""
+for group in lists control bundled custom types top_level switch broken; do
+    "check_$group" &
+    groups="$groups $!"
+done
+for group in $groups; do wait "$group" || fail "a group stopped early"; done
+
+if [ -s "$work/failures" ]; then echo "$(wc -l <"$work/failures") failure(s)"; exit 1; fi
+echo "PASS: blocking"

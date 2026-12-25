@@ -1,0 +1,15 @@
+namespace vein;
+
+test "text from outside cannot add markup" {
+    let page = error_page("https://a.test/", -1003, "<img src=x onerror=\"x\"> & more")
+    assert !page.contains("<img")
+    assert page.contains("&lt;img src=x onerror=&quot;x&quot;&gt; &amp; more")
+}
+
+test "a certificate error offers no way past it" {
+    for code in [-1200i64, -1202, -1206] {
+        let page = error_page("https://bad.test/", code, "The certificate is invalid.")
+        assert page.contains("bad.test") && !page.contains("<a ")
+    }
+    assert !is_certificate_error(-1199) && !is_certificate_error(-1207)
+}

@@ -32,12 +32,14 @@ A web browser for macOS, written in the Blood language.
 - `blood check`, `blood lint`, `blood test`, `blood run`.
 - `scripts/build-app.sh` builds `build/Vein.app`.
 - `blood run vein.main -- --smoke` loads the home page, prints URL and title, and exits (1 if nothing loaded).
-- `tests/blocking_test.sh` proves blocking against a local server (needs a macOS login session).
+- `tests/blocking_test.sh` and `tests/browser_test.sh` run a Vein that never appears on screen, against
+  a local server. Test this way; do not open windows. `VEIN=binary` skips the build.
 
 ## Notes
 - Fail closed: if the rule list does not compile, load nothing, say why, exit 2.
 - Filter lists and converted rules live in `filterlists/` (CC BY-SA). Regenerate with
   `blood run vein.tools.main -- filterlists`. Skip any filter that cannot be converted exactly.
-- `shim/rules.m` talks to WebKit's rule store (completion-handler blocks) and embeds the rules. Everything
-  else is Blood, including all `@objc` bindings (`cocoa.blood`).
+- `shim/` turns delegates, KVO and completion blocks into events (`shim/events.h`). `browser/browser.blood`
+  handles them one at a time and holds all state. Decisions belong in Blood, never in the shim.
+- After changing a binding in `cocoa.blood`, run `scripts/ffi-symbols.sh`.
 - No `pkg/objc` dependency: it fails `blood check` and `blood lint` from an outside project.

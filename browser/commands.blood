@@ -1,0 +1,55 @@
+/// Everything the user can ask for by name. Menus, buttons and shortcuts all send these.
+namespace vein;
+
+@derive(Copy, Eq)
+priv enum Command {
+    OpenAddress,
+    Back,
+    Forward,
+    Reload,
+    Stop,
+    ToggleBlocking,
+}
+
+@derive(Copy, Eq)
+priv enum MenuName { App, File, View, History }
+
+priv const COMMAND_KEY: u64 = 1048576
+priv const SHIFT_KEY: u64 = 131072
+priv const OPTION_KEY: u64 = 524288
+priv const CONTROL_KEY: u64 = 262144
+
+priv struct Entry {
+    command: Command,
+    menu: MenuName,
+    title: str,
+    /// Lowercase; empty for no shortcut.
+    key: str,
+    modifiers: u64 = COMMAND_KEY,
+}
+
+/// In menu order. A command's place here, counted from 1, is the tag its menu item carries.
+priv fn entries() -> Vec<Entry> {
+    [
+        Entry { command: .ToggleBlocking, menu: .App, title: "Turn Blocking On or Off for This Site", key: "b", modifiers: COMMAND_KEY | SHIFT_KEY },
+        Entry { command: .OpenAddress, menu: .File, title: "Open Address…", key: "l" },
+        Entry { command: .Reload, menu: .View, title: "Reload Page", key: "r" },
+        Entry { command: .Stop, menu: .View, title: "Stop Loading", key: "." },
+        Entry { command: .Back, menu: .History, title: "Back", key: "[" },
+        Entry { command: .Forward, menu: .History, title: "Forward", key: "]" },
+    ]
+}
+
+priv fn tag_of(command: Command) -> u64 {
+    let all = entries()
+    for i in 0..all.len() {
+        if all[i].command == command { return i + 1 }
+    }
+    0
+}
+
+priv fn command_for(tag: u64) -> Option<Command> {
+    let all = entries()
+    if tag == 0 || tag > all.len() { return .None }
+    .Some(all[tag - 1].command)
+}

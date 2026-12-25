@@ -4,8 +4,10 @@ namespace vein;
 priv const HOME_URL: str = "https://example.com"
 
 priv struct Options {
-    /// Load the page, report it and exit.
-    smoke: bool,
+    /// Run without ever appearing on screen.
+    hidden: bool,
+    /// Steps to run while hidden, then exit; see `browser/script.blood`.
+    script: str,
     url: str,
     /// Where compiled rules and settings are kept; empty means the user's Library folder.
     data_dir: str,
@@ -15,41 +17,42 @@ priv struct Options {
     sites_off: Vec<str>,
     /// Feed WebKit an invalid rule list, to exercise the failure path.
     bad_rules: bool,
-    /// With `--smoke`: press the off switch's shortcut and load the page again.
-    press_toggle: bool,
 }
 
-/// `[--smoke] [--url URL] [--data-dir DIR] [--filters FILE] [--site-off DOMAIN]...
-/// [--bad-rules] [--press-toggle]`
+/// Loads the page and says what happened.
+priv const SMOKE: str = "wait\nreport"
+
+/// `[--smoke | --script STEPS] [--url URL] [--data-dir DIR] [--filters FILE]
+/// [--site-off DOMAIN]... [--bad-rules]`
 priv fn parse_options(args: Vec<str>) -> Options fails { std.Malformed } {
     let options = Options {
-        smoke: false,
+        hidden: false,
+        script: "",
         url: HOME_URL,
         data_dir: "",
         filters: "",
         sites_off: [],
         bad_rules: false,
-        press_toggle: false,
     }
     loop (i: u64 = 0) {
         if i >= args.len() { break }
         let arg = args[i]
         if arg == "--smoke" {
-            options.smoke = true
+            options.hidden = true
+            options.script = SMOKE
             continue(i + 1)
         }
         if arg == "--bad-rules" {
             options.bad_rules = true
             continue(i + 1)
         }
-        if arg == "--press-toggle" {
-            options.press_toggle = true
-            continue(i + 1)
-        }
         if i + 1 >= args.len() { fail std.Malformed { at: i } }
         let value = args[i + 1]
         if arg == "--url" {
             options.url = value.clone()
+        } else if arg == "--script" {
+            options.hidden = true
+            options.script = value.clone()
         } else if arg == "--data-dir" {
             options.data_dir = value.clone()
         } else if arg == "--filters" {

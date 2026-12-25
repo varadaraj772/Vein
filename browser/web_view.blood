@@ -1,0 +1,65 @@
+/// Web views. They can only be made from a configuration, and every configuration carries the
+/// block rules.
+namespace vein;
+
+/// Sites look for a Safari version to decide what the system's engine can do.
+priv const USER_AGENT_NAME: str = "Version/26.0 Safari/605.1.15"
+
+priv fn attach(controller: Obj, blocking: Blocking) needs { Cocoa } {
+    for list in blocking.lists {
+        Cocoa.add_rule_list(controller, list)
+    }
+}
+
+priv fn web_config(blocking: Blocking, keep_data: bool) -> Obj needs { Host } fails { std.Malformed } {
+    let config = Cocoa.new(Cocoa.web_config_class())
+    attach(Cocoa.user_content_controller(config), blocking)
+    if !keep_data {
+        Cocoa.set_data_store(config, Cocoa.non_persistent_data_store(Cocoa.data_store_class()))
+    }
+    Cocoa.set_user_agent_name(config, ns_string(USER_AGENT_NAME)?)
+    let preferences = Cocoa.preferences(config)
+    Cocoa.set_fullscreen_enabled(preferences, true)
+    // A page may open a window only in answer to a click or key.
+    Cocoa.set_automatic_windows(preferences, false)
+    config
+}
+
+priv fn prepare_view(view: Obj) needs { Cocoa } {
+    Cocoa.set_swipe_enabled(view, true)
+    Cocoa.set_magnification_enabled(view, true)
+}
+
+priv fn new_view(config: Obj) -> Obj needs { Host } {
+    let view = Cocoa.init_web_view(
+        Cocoa.alloc(Cocoa.web_view_class()),
+        Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT - TOOLBAR },
+        config,
+    )
+    Events.watch_view(view)
+    prepare_view(view)
+    view
+}
+
+/// Views made from one configuration share its rules, so this changes all of them.
+priv fn replace_rules(config: Obj, blocking: Blocking) needs { Cocoa } {
+    let controller = Cocoa.user_content_controller(config)
+    Cocoa.remove_all_rule_lists(controller)
+    attach(controller, blocking)
+}
+
+priv fn request_for(url: str) -> Option<Obj> needs { Host } fails { std.Malformed } {
+    let .Some(address) = Cocoa.url(Cocoa.url_class(), ns_string(url)?) else { return .None }
+    .Some(Cocoa.request(Cocoa.request_class(), address))
+}
+
+/// The address of the page being shown, or "".
+priv fn view_url(view: Obj) -> str needs { Cocoa } {
+    let .Some(url) = Cocoa.page_url(view) else { return "" }
+    read_string(Cocoa.absolute_string(url))
+}
+
+priv fn view_title(view: Obj) -> str needs { Cocoa } {
+    let .Some(title) = Cocoa.page_title(view) else { return "" }
+    read_string(title)
+}

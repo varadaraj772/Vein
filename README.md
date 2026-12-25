@@ -3,12 +3,13 @@
 A small web browser for macOS, written in [Blood](https://github.com/anomalyco/blood) on top of the
 system `WKWebView`. It ships no browser engine of its own.
 
-> **Status: early.** Vein opens one window on one page. There is no address bar, no back or forward
-> and no tabs yet. It is not ready for everyday browsing. Blood itself is pre-alpha.
+> **Status: early.** Vein is being turned into an everyday browser; see [the roadmap](PLAN.md).
+> Blood itself is pre-alpha.
 
 ## What works
 
-- One window showing `https://example.com`, or the page given with `--url`.
+- An address field that takes addresses and searches (DuckDuckGo), back, forward, reload and a
+  loading line. A page that fails to load says why.
 - Ads and trackers are blocked before the first page loads, using
   [EasyList and EasyPrivacy](filterlists/README.md) by The EasyList authors.
 - Blocking can be switched off for one site, and Vein remembers it.
@@ -33,7 +34,7 @@ blood run                          # open the browser
 blood build vein.main -o vein      # or build a binary, then run ./vein
 ```
 
-Quit with Cmd-Q or the window's close button.
+Quit with Cmd-Q or the window's close button. Every other shortcut is in the menus.
 
 ### The app bundle
 
@@ -66,9 +67,9 @@ Pass them after `--`, as in `blood run vein.main -- --url https://www.wikipedia.
 | `--filters FILE` | Also apply the Adblock filters in this file |
 | `--site-off DOMAIN` | Switch blocking off for this site, this run only; repeatable |
 | `--data-dir DIR` | Keep compiled rules and settings here instead of `~/Library/Application Support/Vein` |
-| `--smoke` | Load the page, print what happened and exit (status 1 if nothing loaded) |
+| `--smoke` | Load the page without showing a window, print what happened and exit (status 1 if nothing loaded) |
+| `--script STEPS` | For testing: run these steps without showing a window; see [script.blood](browser/script.blood) |
 | `--bad-rules` | For testing: compile an invalid block list, to see the failure path (status 2) |
-| `--press-toggle` | For testing, with `--smoke`: press Cmd-Shift-B and load the page again |
 
 ## Test
 
@@ -76,11 +77,12 @@ Pass them after `--`, as in `blood run vein.main -- --url https://www.wikipedia.
 blood check
 blood lint
 blood test                  # unit tests
-tests/blocking_test.sh      # end to end; needs a logged-in macOS session
+tests/blocking_test.sh      # end to end: what is blocked
+tests/browser_test.sh       # end to end: everything else
 ```
 
-The end-to-end test builds Vein, serves a page from a local server and reads the server's log to see
-which requests arrived. It checks that the committed rules match the lists, that requests arrive
+The end-to-end tests need a logged-in macOS session, but no window appears. The blocking test serves
+a page from a local server and reads the server's log to see which requests arrived. It checks that the committed rules match the lists, that requests arrive
 when blocking is off and not when it is on, exceptions, `$` options, the off switch, caching and the
 failure path. `tests/measure.py` reports launch time and memory for a built binary.
 
@@ -95,7 +97,7 @@ before it exists. WebKit enforces them.
 
 | File | Contents |
 |---|---|
-| `main.blood` | Entry point |
+| `main.blood` | Entry point and event loop |
 | `options.blood` | Command-line options |
 | `convert.blood`, `pattern.blood` | One Adblock filter to content rules |
 | `rule_list.blood`, `rules.blood` | Whole lists to one ordered rule list |
@@ -104,14 +106,15 @@ before it exists. WebKit enforces them.
 | `filterlists/` | EasyList and EasyPrivacy, their license and the converted rules |
 | `blocking.blood` | Loading the rules, and refusing to browse if that fails |
 | `sites.blood` | Sites with blocking switched off |
-| `web_view.blood`, `window.blood` | Web view, window and menu |
-| `smoke.blood` | `--smoke` mode |
+| `browser/` | The browser: state and events, commands and menus, the window, Vein's own pages |
+| `browser/script.blood` | Test scripts for a browser that is never shown |
 | `cocoa.blood` | Objective-C and C bindings |
 | `strings.blood` | String conversions |
-| `shim/rules.m` | The one piece of Objective-C, and why it is needed |
+| `shim/` | Small pieces of Objective-C; each file says why it is needed |
 | `assets/icon/` | App icon; the small drawing is used at 64 px and below |
 | `packaging/`, `scripts/build-app.sh` | The app bundle |
-| `tests/` | End-to-end test |
+| `scripts/ffi-symbols.sh` | Lists the bindings in `package.blood` |
+| `tests/` | End-to-end tests |
 
 ## License
 

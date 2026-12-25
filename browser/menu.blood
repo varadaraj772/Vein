@@ -1,0 +1,51 @@
+/// The menu bar.
+namespace vein;
+
+priv fn menu_item(title: str, action: str, key: str, modifiers: u64) -> Obj needs { Host } fails { std.Malformed } {
+    let item = Cocoa.init_menu_item(
+        Cocoa.alloc(Cocoa.menu_item_class()),
+        ns_string(title)?,
+        Runtime.sel(c_name(action)?),
+        ns_string(key)?,
+    )
+    Cocoa.set_key_modifiers(item, modifiers)
+    item
+}
+
+priv fn add_menu(bar: Obj, title: str) -> Obj needs { Host } fails { std.Malformed } {
+    let menu = Cocoa.init_menu(Cocoa.alloc(Cocoa.menu_class()), ns_string(title)?)
+    let holder = Cocoa.new(Cocoa.menu_item_class())
+    Cocoa.set_submenu(holder, menu)
+    Cocoa.add_item(bar, holder)
+    menu
+}
+
+/// Adds Vein's own commands that belong in `name`.
+priv fn add_commands(menu: Obj, name: MenuName) needs { Host } fails { std.Malformed } {
+    for entry in entries() {
+        if entry.menu != name { continue }
+        let item = menu_item(entry.title, "command:", entry.key, entry.modifiers)?
+        Cocoa.set_target(item, Events.target())
+        Cocoa.set_tag(item, tag_of(entry.command).to_i64())
+        Cocoa.add_item(menu, item)
+    }
+}
+
+priv fn add_separator(menu: Obj) needs { Host } {
+    Cocoa.add_item(menu, Cocoa.separator(Cocoa.menu_item_class()))
+}
+
+priv fn install_menus(app: Obj) needs { Host } fails { std.Malformed } {
+    let bar = Cocoa.new(Cocoa.menu_class())
+
+    let app_menu = add_menu(bar, "Vein")?
+    add_commands(app_menu, .App)?
+    add_separator(app_menu)
+    Cocoa.add_item(app_menu, menu_item("Quit Vein", "terminate:", "q", COMMAND_KEY)?)
+
+    add_commands(add_menu(bar, "File")?, .File)?
+    add_commands(add_menu(bar, "View")?, .View)?
+    add_commands(add_menu(bar, "History")?, .History)?
+
+    Cocoa.set_main_menu(app, bar)
+}

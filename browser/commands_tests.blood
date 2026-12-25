@@ -1,0 +1,13 @@
+namespace vein;
+
+test "every command has its own tag and shortcut" {
+    let all = entries()
+    for i in 0..all.len() {
+        assert command_for(tag_of(all[i].command)) == Option.Some(all[i].command)
+        for j in 0..i {
+            assert all[i].command != all[j].command
+            assert all[i].key == "" || all[i].key != all[j].key || all[i].modifiers != all[j].modifiers
+        }
+    }
+    assert command_for(0) == Option<Command>.None && command_for(9999) == Option<Command>.None
+}

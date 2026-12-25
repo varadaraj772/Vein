@@ -2,15 +2,20 @@ namespace vein;
 
 test "no arguments opens the home page over https" {
     let options = parse_options([])?
-    assert !options.smoke && !options.bad_rules && !options.press_toggle
+    assert !options.hidden && !options.bad_rules && options.script == ""
     assert options.filters == "" && options.data_dir == "" && options.sites_off.is_empty()
     assert options.url == HOME_URL && HOME_URL.starts_with("https://")
 }
 
 test "flags are read in any order" {
     let options = parse_options(["--site-off", "a.test", "--smoke", "--url", "http://x/", "--filters", "f"])?
-    assert options.smoke && options.url == "http://x/" && options.filters == "f"
+    assert options.hidden && options.script == SMOKE && options.url == "http://x/" && options.filters == "f"
     assert options.sites_off.len() == 1 && options.sites_off[0] == "a.test"
+}
+
+test "a script runs hidden" {
+    let options = parse_options(["--script", "go a.test\nwait"])?
+    assert options.hidden && options.script == "go a.test\nwait"
 }
 
 test "unknown, incomplete or invalid arguments are refused" {
