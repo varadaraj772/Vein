@@ -36,13 +36,13 @@ const char *vein_menu_text(void)
     return kept.UTF8String;
 }
 
-static NSButton *button_with_hint(NSView *view, NSString *hint)
+static NSView *view_with_hint(NSView *view, NSString *hint, Class kind)
 {
-    if ([view isKindOfClass:NSButton.class] && !view.isHiddenOrHasHiddenAncestor && [view.toolTip containsString:hint]) {
-        return (NSButton *)view;
+    if ([view isKindOfClass:kind] && !view.isHiddenOrHasHiddenAncestor && [view.toolTip containsString:hint]) {
+        return view;
     }
     for (NSView *child in view.subviews) {
-        NSButton *found = button_with_hint(child, hint);
+        NSView *found = view_with_hint(child, hint, kind);
         if (found) {
             return found;
         }
@@ -53,7 +53,7 @@ static NSButton *button_with_hint(NSView *view, NSString *hint)
 // Presses the visible, enabled button whose tool tip contains `hint`.
 bool vein_click(void *window_handle, const char *hint)
 {
-    NSButton *button = button_with_hint(((__bridge NSWindow *)window_handle).contentView, @(hint));
+    NSButton *button = (NSButton *)view_with_hint(((__bridge NSWindow *)window_handle).contentView, @(hint), NSButton.class);
     // Clicks at the button's middle must reach it, not something drawn over it or the title bar.
     NSView *root = button.window.contentView.superview;
     NSPoint middle = [button convertPoint:NSMakePoint(NSMidX(button.bounds), NSMidY(button.bounds)) toView:root];
@@ -64,14 +64,16 @@ bool vein_click(void *window_handle, const char *hint)
     return true;
 }
 
-// Where the button whose tool tip contains `hint` is, or the window's own close button: left, top, width
+// Where the view whose tool tip contains `hint` is, or the window's own close button: left, top, width
 // and height, from the window's top left corner. Empty if there is none.
 const char *vein_frame_text(void *window_handle, const char *hint)
 {
     NSWindow *window = (__bridge NSWindow *)window_handle;
     [window layoutIfNeeded];
-    NSView *found = strcmp(hint, "close") ? button_with_hint(window.contentView, @(hint))
-                                          : [window standardWindowButton:NSWindowCloseButton];
+    NSView *found = [window standardWindowButton:NSWindowCloseButton];
+    if (strcmp(hint, "close")) {
+        found = view_with_hint(window.contentView, @(hint), NSButton.class) ?: view_with_hint(window.contentView, @(hint), NSView.class);
+    }
     NSRect frame = [found convertRect:found.bounds toView:nil];
     static NSString *kept;
     kept = found ? [NSString stringWithFormat:@"%g %g %g %g", frame.origin.x, window.frame.size.height - NSMaxY(frame),

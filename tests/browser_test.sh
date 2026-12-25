@@ -344,6 +344,8 @@ check_private() {
 key cmd+shift+n
 wait
 report
+where keeps no history
+js matchMedia('(prefers-color-scheme: dark)').matches
 go $site/secret
 wait
 js 'cookie:' + document.cookie
@@ -360,10 +362,12 @@ report
 js 'cookie:' + document.cookie
 pause 5"
     same "a private window starts empty" "$(tabs private 1)" "*New Tab"
+    same "it is dark" "$(line private 2 'js: ')" 1
+    same "it says so" "$(line private 1 'where: ')" "994 9 62 22"
     same "normal history is still there to search" "$(rows private 2)" "*start"
-    same "cookies do not come in" "$(line private 2 'js: ')" "cookie:"
+    same "cookies do not come in" "$(line private 3 'js: ')" "cookie:"
     same "back in the first window" "$(tabs private 3)" "*start"
-    same "cookies do not go out" "$(line private 4 'js: ')" "cookie:seen=yes"
+    same "cookies do not go out" "$(line private 5 'js: ')" "cookie:seen=yes"
     if grep -rq secret "$work/data-private/history.tsv" "$work/data-private/sites-off.txt" 2>/dev/null; then fail "a private page was saved"; fi
     [ ! -e "$work/data-private/sites-off.txt" ] || fail "a private window's blocking choice was saved"
 }

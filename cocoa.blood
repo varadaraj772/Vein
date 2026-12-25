@@ -196,6 +196,8 @@ priv extern service Cocoa {
     @objc("labelWithString:") fn label(cls: Class, text: Obj) -> Obj
     @objc("setFont:") fn set_font(control: Obj, font: Obj)
     @objc("systemFontOfSize:") fn system_font(cls: Class, size: f64) -> Obj
+    @objc("boldSystemFontOfSize:") fn bold_font(cls: Class, size: f64) -> Obj
+    @objc("setAlignment:") fn set_alignment(field: Obj, alignment: i64)
     @objc("setTextColor:") fn set_text_color(field: Obj, color: Obj)
     @objc("setLineBreakMode:") fn set_line_break(field: Obj, mode: u64)
     @objc("setUsesSingleLineMode:") fn set_single_line(field: Obj, on: bool)

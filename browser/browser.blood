@@ -169,7 +169,7 @@ priv fn load(mut b: Browser, at: Place, url: str) needs { Host } fails { std.Mal
 
 priv fn show_start_page(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
     b.windows[at.window].tabs[at.tab].url = BLANK
-    let _ = Cocoa.load_html(b.windows[at.window].tabs[at.tab].view, ns_string(pages.start_page())?, .None)
+    let _ = Cocoa.load_html(b.windows[at.window].tabs[at.tab].view, ns_string(if b.windows[at.window].private { pages.private_start_page() } else { pages.start_page() })?, .None)
 }
 
 /// Shows `html` as the page at `url`, so Back, Forward and Reload treat it as that page.

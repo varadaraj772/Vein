@@ -16,9 +16,13 @@ priv const FIRST_BUTTON: i64 = 1000
 priv const PROGRESS: f64 = 2.0
 /// Keeps the progress line clear of the round corners.
 priv const PROGRESS_INSET: f64 = 7.0
+/// `NSTextAlignmentCenter`.
+priv const CENTERED: i64 = 1
 /// `NSFocusRingTypeNone`: the box shows the focus instead.
 priv const NO_FOCUS_RING: u64 = 1
 priv const ADDRESS_LEFT: f64 = 188.0
+/// The word "Private" and the space after it.
+priv const BADGE: f64 = 70.0
 priv const ADDRESS_HEIGHT: f64 = 28.0
 /// Wider than this, an address is no easier to read.
 priv const ADDRESS_WIDEST: f64 = 720.0
@@ -167,7 +171,8 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
     Cocoa.set_min_size(window, Size { width: 480.0, height: 320.0 })
     Cocoa.set_delegate(window, Events.target())
     let root = Cocoa.content_view(window)
-    place(root, fill(theme(.Surface)), Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT }, FREE_WIDTH | FREE_HEIGHT)
+    if private { set_look(window, true)? }
+    place(root, fill(theme(if private { .PrivateSurface } else { .Surface })), Rect { x: 0.0, y: 0.0, width: WIDTH, height: HEIGHT }, FREE_WIDTH | FREE_HEIGHT)
 
     let page = Cocoa.new(Cocoa.view_class())
     place(root, page, Rect { x: SIDEBAR, y: 0.0, width: WIDTH - SIDEBAR, height: HEIGHT - TOOLBAR }, FREE_WIDTH | FREE_HEIGHT)
@@ -192,7 +197,9 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
     // Constraints need the box to have a size of its own first.
     Cocoa.set_frame(address_box, Rect { x: 0.0, y: 0.0, width: ADDRESS_WIDEST, height: ADDRESS_HEIGHT })
     Cocoa.add_subview(toolbar, address_box)
-    center_address(toolbar, address_box)
+    let right = if private { ADDRESS_RIGHT + BADGE } else { ADDRESS_RIGHT }
+    if private { place(toolbar, private_badge()?, Rect { x: WIDTH - right, y: 9.0, width: BADGE - 8.0, height: 22.0 }, FREE_LEFT) }
+    center_address(toolbar, address_box, if private { right + 8.0 } else { right })
     let field = Cocoa.content_view(address_box)
     let room = Cocoa.bounds(field)
 
@@ -254,15 +261,30 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
     }
 }
 
+/// Says "Private", in white on crimson.
+priv fn private_badge() -> Obj needs { Host } fails { std.Malformed } {
+    let badge = fill(Cocoa.color(Cocoa.color_class(), 220.0 / 255.0, 31.0 / 255.0, 58.0 / 255.0, 1.0))
+    Cocoa.set_corner_radius(badge, 11.0)
+    Cocoa.set_margins(badge, Size { width: 0.0, height: 0.0 })
+    Cocoa.set_tool_tip(badge, ns_string("This window keeps no history, cookies or cache")?)
+    let word = Cocoa.label(Cocoa.text_field_class(), ns_string("Private")?)
+    Cocoa.set_font(word, Cocoa.bold_font(Cocoa.font_class(), 11.0))
+    Cocoa.set_text_color(word, Cocoa.color(Cocoa.color_class(), 1.0, 1.0, 1.0, 1.0))
+    Cocoa.set_alignment(word, CENTERED)
+    Cocoa.set_frame(badge, Rect { x: 0.0, y: 0.0, width: BADGE - 8.0, height: 22.0 })
+    place(Cocoa.content_view(badge), word, Rect { x: 0.0, y: 4.0, width: BADGE - 8.0, height: 14.0 }, FREE_WIDTH)
+    badge
+}
+
 /// In the middle of the window, as wide as there is room for but no wider than `ADDRESS_WIDEST`.
-priv fn center_address(toolbar: Obj, box: Obj) needs { Cocoa } {
+priv fn center_address(toolbar: Obj, box: Obj, right: f64) needs { Cocoa } {
     Cocoa.set_uses_mask(box, false)
     let width = Cocoa.width_of(box)
     require(Cocoa.equal(Cocoa.height_of(box), ADDRESS_HEIGHT))
     require(Cocoa.same_place(Cocoa.middle_y(box), Cocoa.middle_y(toolbar)))
     require(Cocoa.at_most(width, ADDRESS_WIDEST))
     require(Cocoa.right_of(Cocoa.left_edge(box), Cocoa.left_edge(toolbar), ADDRESS_LEFT))
-    require(Cocoa.left_of(Cocoa.right_edge(box), Cocoa.right_edge(toolbar), -ADDRESS_RIGHT))
+    require(Cocoa.left_of(Cocoa.right_edge(box), Cocoa.right_edge(toolbar), -right))
     // From the strongest wish to the weakest.
     prefer(Cocoa.at_least(width, ADDRESS_NARROW), 480.0)
     prefer(Cocoa.same_place(Cocoa.middle_x(box), Cocoa.middle_x(toolbar)), 470.0)

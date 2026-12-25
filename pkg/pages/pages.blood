@@ -76,6 +76,11 @@ ${look.style}</style></head><body><main>${body}</main></body></html>
 
 pub fn start_page() -> str { page_html("New Tab", "") }
 
+/// The same in a private window, with what that does and does not hide.
+pub fn private_start_page() -> str {
+    page_html("New Tab", "<h1>Private window</h1><p>Vein keeps no history, cookies or cache from this window, and forgets the rest when it closes. Bookmarks you add and files you download stay.</p><p>Websites, your employer and your internet provider can still see what you do.</p>")
+}
+
 pub fn crash_page() -> str {
     page_html("This page stopped working", "<h1>This page stopped working</h1><p>Reload it to try again.</p>")
 }
