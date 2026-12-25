@@ -14,15 +14,15 @@
 9. A switch in the window that turns blocking off for one site.
 10. History, bookmarks, downloads, find in page, zoom and private windows.
 11. Command palette.
+12. Vertical tab sidebar that hides and reorders, and sleeping inactive tabs.
 
 ## Next
 
 A browser for daily use, in this order:
 
-1. Vertical tab sidebar, and sleeping inactive tabs.
-2. Reader mode.
-3. Start page and theme.
-4. AI sidebar.
+1. Reader mode.
+2. Start page and theme.
+3. AI sidebar.
 
 ## Later
 

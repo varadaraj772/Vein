@@ -2,6 +2,8 @@
 // 0.0.22 cannot implement here (see rules.m). Blood gives this list plain rows; it reports clicks.
 #import "events.h"
 
+static NSPasteboardType const row_type = @"io.github.varadaraj772.vein.row";
+
 @interface VeinRow : NSTableRowView
 @end
 @implementation VeinRow
@@ -42,6 +44,7 @@
     [self.table addTableColumn:[[NSTableColumn alloc] initWithIdentifier:@"row"]];
     self.table.dataSource = self;
     self.table.delegate = self;
+    [self.table registerForDraggedTypes:@[ row_type ]];
     self.table.target = self;
     self.table.action = @selector(clicked:);
     self.documentView = self.table;
@@ -104,6 +107,34 @@ static NSTextField *label(CGFloat size, NSColor *color, NSRect frame, NSAutoresi
     }
     cell.toolTip = cells[0];
     return cell;
+}
+
+// MARK: Dragging a row to another place in the same list
+
+- (id<NSPasteboardWriting>)tableView:(NSTableView *)table pasteboardWriterForRow:(NSInteger)row
+{
+    if (![self.rows[row][2] containsString:@"x"]) {
+        return nil;
+    }
+    NSPasteboardItem *item = [NSPasteboardItem new];
+    [item setString:@(row).stringValue forType:row_type];
+    return item;
+}
+
+- (NSDragOperation)tableView:(NSTableView *)table validateDrop:(id<NSDraggingInfo>)info proposedRow:(NSInteger)row
+       proposedDropOperation:(NSTableViewDropOperation)operation
+{
+    return info.draggingSource == table && operation == NSTableViewDropAbove ? NSDragOperationMove : NSDragOperationNone;
+}
+
+- (BOOL)tableView:(NSTableView *)table acceptDrop:(id<NSDraggingInfo>)info row:(NSInteger)row
+    dropOperation:(NSTableViewDropOperation)operation
+{
+    NSInteger from = [info.draggingPasteboard stringForType:row_type].integerValue;
+    // `row` is a gap between rows; the row itself leaves one when it moves down.
+    NSInteger to = row > from ? row - 1 : row;
+    vein_push(VeinRowMoved, (__bridge void *)self, from, to, nil, nil);
+    return YES;
 }
 
 - (void)clicked:(id)sender

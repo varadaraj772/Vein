@@ -20,6 +20,8 @@ enum {
     VeinDownloadStarted,   // source: download; text: suggested name; detail: URL; token: its path
     VeinDownloadEnded,     // source: download; number: 1 if it worked; text: why not
     VeinFound,             // source: view; number: 1 if the text was found
+    VeinTabIdle,           // source: view, which is not busy
+    VeinRowMoved,          // source: list; number: row; token: the row it should become
     VeinScriptResult,      // source: view; number: what vein_run_script was given; text: the result
 };
 

@@ -17,13 +17,15 @@ priv struct Options {
     sites_off: Vec<str>,
     /// Feed WebKit an invalid rule list, to exercise the failure path.
     bad_rules: bool,
+    /// Seconds out of sight before a tab sleeps.
+    sleep_after: u64,
 }
 
 /// Loads the page and says what happened.
 priv const SMOKE: str = "wait\nreport"
 
 /// `[--smoke | --script STEPS] [--url URL] [--data-dir DIR] [--filters FILE]
-/// [--site-off DOMAIN]... [--bad-rules]`
+/// [--site-off DOMAIN]... [--sleep-after SECONDS] [--bad-rules]`
 priv fn parse_options(args: Vec<str>) -> Options fails { std.Malformed } {
     let options = Options {
         hidden: false,
@@ -33,6 +35,7 @@ priv fn parse_options(args: Vec<str>) -> Options fails { std.Malformed } {
         filters: "",
         sites_off: [],
         bad_rules: false,
+        sleep_after: SLEEP_AFTER,
     }
     loop (i: u64 = 0) {
         if i >= args.len() { break }
@@ -53,6 +56,8 @@ priv fn parse_options(args: Vec<str>) -> Options fails { std.Malformed } {
         } else if arg == "--script" {
             options.hidden = true
             options.script = value.clone()
+        } else if arg == "--sleep-after" {
+            options.sleep_after = std.num.parse_u64(value) ?? { fail std.Malformed { at: i } }
         } else if arg == "--data-dir" {
             options.data_dir = value.clone()
         } else if arg == "--filters" {

@@ -7,8 +7,7 @@ priv enum PanelMode { Everything, History, Bookmarks, Downloads }
 /// What choosing a row does.
 priv enum Choice {
     Open { url: str },
-    /// Go to the tab that shows this view.
-    Tab { view: Obj },
+    Tab { id: u64 },
     Run { command: Command },
     /// Show the file in the Finder, or stop it if it is still coming.
     Download { path: str },
@@ -70,7 +69,7 @@ priv fn download_rows(mut rows: Vec<Row>, downloads: Vec<Download>, query: str) 
 priv fn everything_rows(b: Browser, mut rows: Vec<Row>, query: str) {
     for window in b.windows {
         for tab in window.tabs {
-            add_match(mut rows, query, tab_name(tab), "Tab", .Tab { view: tab.view })
+            add_match(mut rows, query, tab_name(tab), "Tab", .Tab { id: tab.id })
         }
     }
     for entry in entries() {
@@ -190,8 +189,8 @@ priv fn choose_row(mut b: Browser, window: u64, row: u64) needs { Host } fails {
     close_panel(mut b, window)
     let at = Place { window, tab: b.windows[window].active }
     match choice {
-        .Tab { view } => {
-            if find_tab(b, view) is .Some(found) {
+        .Tab { id } => {
+            if tab_with_id(b, id) is .Some(found) {
                 select_tab(mut b, found)?
                 if found.window != window && !b.options.hidden {
                     Cocoa.make_key_and_order_front(b.windows[found.window].chrome.window, .None)

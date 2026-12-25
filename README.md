@@ -10,9 +10,11 @@ system `WKWebView`. It ships no browser engine of its own.
 
 - An address field that takes addresses and searches (DuckDuckGo), back, forward, reload and a
   loading line. A page that fails to load says why.
-- Tabs in a list beside the page: new, close, reopen with its history, Cmd-1 to Cmd-9. Links that
+- Tabs in a list beside the page, which hides and can be reordered: new, close, reopen with its history, Cmd-1 to Cmd-9. Links that
   ask for a new window open as tabs; pages cannot open one unasked.
 - A command palette (Cmd-K) that finds open tabs, bookmarks, history and every command.
+- Tabs out of sight for 30 minutes sleep to free memory, and load again when chosen. A tab that plays
+  media, uses the camera or microphone, or holds text you typed stays awake.
 - History, bookmarks, several windows, and private windows that save nothing. Find in page and zoom.
 - Downloads go to your Downloads folder, marked so macOS checks them. Vein never opens one.
 - Ads and trackers are blocked before the first page loads, using
@@ -75,6 +77,7 @@ Pass them after `--`, as in `blood run vein.main -- --url https://www.wikipedia.
 | `--filters FILE` | Also apply the Adblock filters in this file |
 | `--site-off DOMAIN` | Switch blocking off for this site, this run only; repeatable |
 | `--data-dir DIR` | Keep compiled rules and settings here instead of `~/Library/Application Support/Vein` |
+| `--sleep-after SECONDS` | How long a tab must be out of sight before it sleeps (1800) |
 | `--smoke` | Load the page without showing a window, print what happened and exit (status 1 if nothing loaded) |
 | `--script STEPS` | For testing: run these steps without showing a window; see [script.blood](browser/script.blood) |
 | `--bad-rules` | For testing: compile an invalid block list, to see the failure path (status 2) |

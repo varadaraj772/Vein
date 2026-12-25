@@ -19,6 +19,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         name = self.path.split("?")[0].strip("/") or "index"
         body = f"<!DOCTYPE html><title>{name}</title><h1>{name}</h1>"
         body += '<p id="words">The quick brown fox.</p><a id="next" href="/next">next</a>'
+        if name == "form":
+            body += '<textarea id="note"></textarea>'
         if name == "popup":
             body += '<a id="blank" href="/next" target="_blank">new tab</a><script>open("/unasked")</script>'
         self.send_response(200)

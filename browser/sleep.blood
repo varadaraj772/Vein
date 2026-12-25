@@ -1,0 +1,93 @@
+/// Sleeping tabs. A tab nobody has looked at for a while gives up its web view, and with it its web
+/// process. It keeps its place, title and history, and loads again when chosen.
+namespace vein;
+
+/// Stands in for the view of a sleeping tab.
+priv const NO_VIEW: Obj = Obj { raw: 0 }
+
+/// How long a tab must be out of sight, in seconds.
+priv const SLEEP_AFTER: u64 = 1800
+/// How often to look for such tabs.
+priv const SLEEP_CHECK: i64 = 60
+
+/// Runs in the page and answers "busy" if sleeping would lose something typed.
+priv const UNSAVED_CHECK: str = """
+(() => {
+  for (const field of document.querySelectorAll('input, textarea')) {
+    if (field.type === 'checkbox' || field.type === 'radio') { if (field.checked !== field.defaultChecked) return 'busy'; }
+    else if (field.type !== 'hidden' && field.value !== field.defaultValue) return 'busy';
+  }
+  for (const editor of document.querySelectorAll('[contenteditable=""], [contenteditable="true"]')) {
+    if (editor.textContent.trim() !== '') return 'busy';
+  }
+  return 'idle';
+})()
+"""
+
+priv fn is_asleep(tab: Tab) -> bool { tab.view == NO_VIEW }
+
+priv fn now_seconds() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns / 1000000000 }
+
+/// Whether the tab at `at` could sleep, before asking its page.
+priv fn may_sleep(b: Browser, at: Place, now: i64) -> bool needs { Host } {
+    let tab = b.windows[at.window].tabs[at.tab]
+    if is_active(b, at) || is_asleep(tab) || tab.linked || tab.own_page || tab.url == BLANK { return false }
+    now - tab.last_seen >= b.options.sleep_after.to_i64() && !Cocoa.is_loading(tab.view)
+}
+
+/// Asks every tab that could sleep whether it is busy; `TabIdle` is the answer.
+priv fn check_sleep(mut b: Browser) needs { Host } fails { std.Malformed } {
+    let now = now_seconds()
+    if now - b.last_sleep_check < std.num.min(SLEEP_CHECK, b.options.sleep_after.to_i64()) { return }
+    b.last_sleep_check = now
+    // A download may belong to any tab.
+    for download in b.downloads {
+        if download.state == .Running { return }
+    }
+    for w in 0..b.windows.len() {
+        for t in 0..b.windows[w].tabs.len() {
+            if may_sleep(b, Place { window: w, tab: t }, now) {
+                Events.ask_idle(b.windows[w].tabs[t].view, c_name(UNSAVED_CHECK)?)
+            }
+        }
+    }
+}
+
+priv fn sleep_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let view = b.windows[at.window].tabs[at.tab].view
+    let history = kept_history(view)
+    let zoom = Cocoa.zoom(view)
+    b.windows[at.window].tabs[at.tab].history = history
+    b.windows[at.window].tabs[at.tab].zoom = zoom
+    b.windows[at.window].tabs[at.tab].view = NO_VIEW
+    Events.close_view(view)
+    show_tabs(b, at.window)?
+}
+
+/// Gives a sleeping tab a view again, showing the page it had.
+priv fn wake_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    if !is_asleep(b.windows[at.window].tabs[at.tab]) { return }
+    let view = new_view(b.windows[at.window].config)
+    Cocoa.set_zoom(view, b.windows[at.window].tabs[at.tab].zoom)
+    let history = b.windows[at.window].tabs[at.tab].history
+    b.windows[at.window].tabs[at.tab].view = view
+    b.windows[at.window].tabs[at.tab].history = .None
+    match history {
+        .Some(state) => {
+            Cocoa.set_history_state(view, state)
+            Runtime.release(state)
+        }
+        .None => {
+            let url = b.windows[at.window].tabs[at.tab].url.clone()
+            load(mut b, at, url)?
+        }
+    }
+}
+
+/// A view's back and forward pages, for a new view to take over. The caller releases it.
+priv fn kept_history(view: Obj) -> Option<Obj> needs { Host } {
+    match Cocoa.history_state(view) {
+        .Some(state) => .Some(Runtime.retain(state))
+        .None => .None
+    }
+}

@@ -34,6 +34,28 @@ void vein_close_view(void *handle)
     [view removeFromSuperview];
 }
 
+// Reports VeinTabIdle unless the page plays media, uses the camera or microphone, or `check`, a script
+// run in it, answers something other than "idle".
+void vein_ask_idle(void *handle, const char *check)
+{
+    WKWebView *view = (__bridge WKWebView *)handle;
+    if (view.cameraCaptureState != WKMediaCaptureStateNone || view.microphoneCaptureState != WKMediaCaptureStateNone) {
+        return;
+    }
+    NSString *code = @(check);
+    [view requestMediaPlaybackStateWithCompletionHandler:^(WKMediaPlaybackState state) {
+        if (state == WKMediaPlaybackStatePlaying) {
+            return;
+        }
+        [view evaluateJavaScript:code inFrame:nil inContentWorld:WKContentWorld.defaultClientWorld
+               completionHandler:^(id result, NSError *error) {
+            if ([result isEqual:@"idle"]) {
+                vein_push(VeinTabIdle, handle, 0, 0, nil, nil);
+            }
+        }];
+    }];
+}
+
 // Finds the next or previous match and scrolls to it. The answer comes back as an event.
 void vein_find(void *handle, const char *text, bool backwards)
 {

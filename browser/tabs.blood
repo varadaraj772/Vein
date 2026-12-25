@@ -29,7 +29,7 @@ priv fn tab_name(tab: Tab) -> str {
 priv fn show_tabs(b: Browser, window: u64) needs { Host } fails { std.Malformed } {
     let rows: str = ""
     for tab in b.windows[window].tabs {
-        rows.push(list_row(tab_name(tab), "", "x"))
+        rows.push(list_row(tab_name(tab), "", if is_asleep(tab) { "xd" } else { "x" }))
     }
     Events.set_rows(b.windows[window].chrome.tabs, c_name(rows)?, b.windows[window].active.to_i64())
 }
@@ -38,9 +38,11 @@ priv fn show_tabs(b: Browser, window: u64) needs { Host } fails { std.Malformed 
 priv fn select_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
     let old = b.windows[at.window].active
     if old != at.tab && old < b.windows[at.window].tabs.len() {
-        Cocoa.remove_from_superview(b.windows[at.window].tabs[old].view)
+        if !is_asleep(b.windows[at.window].tabs[old]) { Cocoa.remove_from_superview(b.windows[at.window].tabs[old].view) }
+        b.windows[at.window].tabs[old].last_seen = now_seconds()
     }
     b.windows[at.window].active = at.tab
+    wake_tab(mut b, at)?
     let view = b.windows[at.window].tabs[at.tab].view
     show_view(b.windows[at.window].chrome, view)
     // Also ends any typing in the address field, so it shows the new tab's address.
@@ -48,9 +50,25 @@ priv fn select_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malform
     refresh(b, at.window)?
 }
 
+priv fn new_tab_record(mut b: Browser, view: Obj, url: str) -> Tab needs { Host } {
+    b.last_id += 1
+    Tab { view, url: url.clone(), title: "", id: b.last_id, last_seen: now_seconds() }
+}
+
+/// Moves a tab within its window to the place `to`.
+priv fn move_tab(mut b: Browser, at: Place, to: u64) needs { Host } fails { std.Malformed } {
+    if to >= b.windows[at.window].tabs.len() || to == at.tab { return }
+    let active = b.windows[at.window].tabs[b.windows[at.window].active].id
+    let tab = b.windows[at.window].tabs.remove(at.tab) ?? { return }
+    b.windows[at.window].tabs.insert(to, tab) ?? { return }
+    if tab_with_id(b, active) is .Some(place) { b.windows[at.window].active = place.tab }
+    show_tabs(b, at.window)?
+}
+
 /// Adds a tab showing `view` at `at.tab`.
 priv fn insert_tab(mut b: Browser, at: Place, view: Obj, url: str, front: bool) needs { Host } fails { std.Malformed } {
-    b.windows[at.window].tabs.insert(at.tab, Tab { view, url: url.clone(), title: "" }) ?? { return Events.close_view(view) }
+    let tab = new_tab_record(mut b, view, url)
+    b.windows[at.window].tabs.insert(at.tab, tab) ?? { return Events.close_view(view) }
     if b.windows[at.window].active >= at.tab && b.windows[at.window].tabs.len() > 1 {
         b.windows[at.window].active += 1
     }
@@ -77,7 +95,7 @@ priv fn close_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malforme
     if b.windows[at.window].tabs.len() == 1 { return Cocoa.close(b.windows[at.window].chrome.window) }
     let tab = b.windows[at.window].tabs.remove(at.tab) ?? { return }
     remember_closed(mut b, at.window, tab)
-    Events.close_view(tab.view)
+    if !is_asleep(tab) { Events.close_view(tab.view) }
 
     let active = b.windows[at.window].active
     let count = b.windows[at.window].tabs.len()
@@ -95,10 +113,7 @@ priv fn close_tab(mut b: Browser, at: Place) needs { Host } fails { std.Malforme
 
 priv fn remember_closed(mut b: Browser, window: u64, tab: Tab) needs { Host } {
     if tab.url == BLANK { return }
-    let history: Option<Obj> = match Cocoa.history_state(tab.view) {
-        .Some(state) => .Some(Runtime.retain(state))
-        .None => .None
-    }
+    let history = if is_asleep(tab) { tab.history } else { kept_history(tab.view) }
     b.windows[window].closed.push(Closed { url: tab.url.clone(), history })
     if b.windows[window].closed.len() > CLOSED_KEPT {
         let oldest = b.windows[window].closed.remove(0) ?? { return }
@@ -133,7 +148,8 @@ priv fn open_window(mut b: Browser, private: bool, url: str) needs { Host } fail
     let chrome = build_chrome(private)?
     let view = new_view(config)
     let window = b.windows.len()
-    b.windows.push(Window { chrome, private, config, tabs: [Tab { view, url: BLANK, title: "" }], active: 0 })
+    let tab = new_tab_record(mut b, view, BLANK)
+    b.windows.push(Window { chrome, private, config, tabs: [tab], active: 0 })
     b.current = window
     let at = Place { window, tab: 0 }
     select_tab(mut b, at)?
@@ -150,7 +166,8 @@ priv fn open_window(mut b: Browser, private: bool, url: str) needs { Host } fail
 priv fn window_closed(mut b: Browser, window: u64) needs { Host } {
     let gone = b.windows.remove(window) ?? { return }
     for tab in gone.tabs {
-        Events.close_view(tab.view)
+        if !is_asleep(tab) { Events.close_view(tab.view) }
+        if tab.history is .Some(state) { Runtime.release(state) }
     }
     for closed in gone.closed {
         if closed.history is .Some(state) { Runtime.release(state) }

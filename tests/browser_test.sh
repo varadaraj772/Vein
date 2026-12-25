@@ -369,7 +369,72 @@ report"
     same "nothing found" "$(rows palette 7)" "*no such thing"
 }
 
-all="navigation tabs popups menus https history bookmarks private find_and_zoom downloads palette"
+check_sidebar() {
+    drive sidebar "key cmd+t
+go $site/two
+wait
+key cmd+t
+go $site/three
+wait
+key cmd+ctrl+[
+report
+key cmd+ctrl+[
+key cmd+ctrl+[
+report
+key cmd+ctrl+]
+report
+click New tab
+wait
+report
+js innerWidth
+pause 5
+key cmd+ctrl+s
+js innerWidth"
+    same "moved up" "$(tabs sidebar 1)" " start,*three, two"
+    same "stops at the top" "$(tabs sidebar 2)" "*three, start, two"
+    same "moved down" "$(tabs sidebar 3)" " start,*three, two"
+    same "the button under the tabs" "$(tabs sidebar 4)" " start, three, two,*New Tab"
+    same "the page takes the room" "$(( $(line sidebar 2 'js: ') - $(line sidebar 1 'js: ') ))" 220
+}
+
+check_sleep() {
+    drive sleep "go $site/two
+wait
+key cmd+=
+key cmd+t
+go $site/form
+wait
+js document.querySelector('#note').value = 'not sent yet'
+key cmd+t
+go $site/popup
+wait
+js document.querySelector('#blank').click()
+wait
+key cmd+t
+go $site/last
+wait
+pause 40
+report
+key cmd+k
+type two
+press Return
+wait
+report
+key cmd+[
+wait
+report
+key cmd+2
+js 'note: ' + document.querySelector('#note').value
+pause 5" --sleep-after 2
+    # Only the first sleeps: the second holds text, and the popup and its opener may be talking.
+    same "asleep" "$(tabs sleep 1)" "~two, form, popup, next,*last"
+    same "awake again" "$(tabs sleep 2 | cut -c1-4)" "*two"
+    same "still zoomed" "$(line sleep 2 'zoom: ')" 1.1
+    same "with its history" "$(line sleep 3 'url: ')" "$site/start"
+    same "typed text is still there" "$(line sleep 2 'js: ')$(line sleep 3 'js: ')" "note: not sent yet"
+}
+
+all="navigation tabs popups menus https history bookmarks private find_and_zoom downloads palette sidebar sleep"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

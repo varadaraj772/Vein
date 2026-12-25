@@ -52,6 +52,7 @@ priv extern service Events {
     fn answer_text(token: u64, answer: std.ffi.CStr) = "vein_answer_text";
     fn download_fraction(download: Obj) -> f64 = "vein_download_fraction";
     fn cancel_download(download: Obj) = "vein_cancel_download";
+    fn ask_idle(view: Obj, check: std.ffi.CStr) = "vein_ask_idle";
     fn find(view: Obj, text: std.ffi.CStr, backwards: bool) = "vein_find";
     fn answer(token: u64, answer: i64) = "vein_answer";
     fn target() -> Obj = "vein_target";

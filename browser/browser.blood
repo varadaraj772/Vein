@@ -10,6 +10,15 @@ priv struct Tab {
     own_page: bool = false,
     /// In the history without a title, because the page had none yet.
     untitled: bool = false,
+    /// Names the tab, whatever happens to its view.
+    id: u64,
+    /// When it was last in front, in seconds since 1970.
+    last_seen: i64,
+    /// It opened another tab or was opened by one, and the two pages may be talking.
+    linked: bool = false,
+    /// Kept while it sleeps.
+    history: Option<Obj> = .None,
+    zoom: f64 = 1.0,
     /// The host being tried over HTTPS, and the HTTP address that was asked for.
     tried: str = "",
     plain: str = "",
@@ -32,6 +41,7 @@ priv struct Window {
     /// Hosts the user has allowed over plain HTTP.
     accepted: Vec<str> = [],
     panel: Panel = Panel {},
+    sidebar: bool = true,
 }
 
 /// The address of a tab with no page.
@@ -54,6 +64,8 @@ priv struct Browser {
     current: u64 = 0,
     /// Set when Vein must stop.
     exit: Option<u8> = .None,
+    last_id: u64 = 0,
+    last_sleep_check: i64 = 0,
 }
 
 /// Where a tab is: its window's place and its place in that window.
@@ -64,6 +76,15 @@ priv fn find_tab(b: Browser, view: Obj) -> Option<Place> {
     for w in 0..b.windows.len() {
         for t in 0..b.windows[w].tabs.len() {
             if b.windows[w].tabs[t].view == view { return .Some(Place { window: w, tab: t }) }
+        }
+    }
+    .None
+}
+
+priv fn tab_with_id(b: Browser, id: u64) -> Option<Place> {
+    for w in 0..b.windows.len() {
+        for t in 0..b.windows[w].tabs.len() {
+            if b.windows[w].tabs[t].id == id { return .Some(Place { window: w, tab: t }) }
         }
     }
     .None
@@ -260,6 +281,12 @@ priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std
         .ShowBookmarks => toggle_panel(mut b, at.window, .Bookmarks)?
         .ShowHistory => toggle_panel(mut b, at.window, .History)?
         .ClearHistory => forget_everything(mut b)?
+        .ToggleSidebar => {
+            b.windows[at.window].sidebar = !b.windows[at.window].sidebar
+            show_sidebar(b.windows[at.window].chrome, b.windows[at.window].sidebar)
+        }
+        .MoveTabUp => if at.tab > 0 { move_tab(mut b, at, at.tab - 1)? }
+        .MoveTabDown => move_tab(mut b, at, at.tab + 1)?
         .ShowPalette => toggle_panel(mut b, at.window, .Everything)?
         .ShowDownloads => toggle_panel(mut b, at.window, .Downloads)?
         .Find => open_find(b, at.window)
@@ -346,6 +373,14 @@ priv fn page_changed(mut b: Browser, at: Place) needs { Host } fails { std.Malfo
     if is_active(b, at) { refresh(b, at.window)? } else { show_tabs(b, at.window)? }
 }
 
+/// A page whose process died. Out of sight it sleeps; in front it says so and waits, since loading
+/// it again at once could crash it again.
+priv fn page_crashed(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    if !is_active(b, at) { return sleep_tab(mut b, at)? }
+    let url = b.windows[at.window].tabs[at.tab].url.clone()
+    write_page(mut b, at, url, crash_page())?
+}
+
 priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys.IoError, std.Malformed } {
     match move event {
         .Command { tag } => {
@@ -374,6 +409,15 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
             if tab_in_list(b, list, row) is .Some(at) { return select_tab(mut b, at)? }
             for w in 0..b.windows.len() {
                 if b.windows[w].chrome.panel_list == list { return choose_row(mut b, w, row)? }
+            }
+        }
+        .RowMoved { list, row, to } => {
+            if tab_in_list(b, list, row) is .Some(at) { move_tab(mut b, at, to)? }
+        }
+        .TabIdle { view } => {
+            if find_tab(b, view) is .Some(at) {
+                // It may have been chosen since it was asked.
+                if may_sleep(b, at, now_seconds()) { sleep_tab(mut b, at)? }
             }
         }
         .RowClosed { list, row } => {
@@ -409,12 +453,17 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
             if find_tab(b, view) is .Some(at) { load_failed(mut b, at, url, code, message)? }
         }
         .PageCrashed { view } => {
-            if find_tab(b, view).is_some() { let _ = Cocoa.reload(view) }
+            if find_tab(b, view) is .Some(at) { page_crashed(mut b, at)? }
         }
         .ViewOpened { view, opener } => {
             prepare_view(view)
             match find_tab(b, opener) {
-                .Some(at) => insert_tab(mut b, Place { window: at.window, tab: at.tab + 1 }, view, BLANK, true)?
+                .Some(at) => {
+                    let beside = Place { window: at.window, tab: at.tab + 1 }
+                    insert_tab(mut b, beside, view, BLANK, true)?
+                    b.windows[at.window].tabs[at.tab].linked = true
+                    b.windows[at.window].tabs[beside.tab].linked = true
+                }
                 .None => Events.close_view(view)
             }
         }

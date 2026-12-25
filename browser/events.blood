@@ -24,6 +24,8 @@ priv enum Event {
     DownloadStarted { download: Obj, token: u64, name: str },
     DownloadEnded { download: Obj, worked: bool },
     Found { view: Obj, found: bool },
+    TabIdle { view: Obj },
+    RowMoved { list: Obj, row: u64, to: u64 },
     ScriptResult { view: Obj, label: i64, text: str },
     Unknown,
 }
@@ -88,7 +90,9 @@ priv fn read_event() -> Event needs { Events } {
         16 => .DownloadStarted { download: source, token: Events.token(), name: text }
         17 => .DownloadEnded { download: source, worked: number == 1 }
         18 => .Found { view: source, found: number == 1 }
-        19 => .ScriptResult { view: source, label: number, text }
+        19 => .TabIdle { view: source }
+        20 => .RowMoved { list: source, row: number.to_u64(), to: Events.token() }
+        21 => .ScriptResult { view: source, label: number, text }
         _ => .Unknown
     }
 }

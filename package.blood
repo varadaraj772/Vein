@@ -135,6 +135,7 @@ Package {
             "userContentController",
             "vein_answer",
             "vein_answer_text",
+            "vein_ask_idle",
             "vein_bundled_rules",
             "vein_cancel_download",
             "vein_clear_website_data",

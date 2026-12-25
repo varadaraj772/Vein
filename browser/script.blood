@@ -78,7 +78,8 @@ priv fn print_state(b: Browser) -> bool needs { Host } fails { std.sys.IoError }
     let active = b.windows[at.window].active
     for t in 0..b.windows[at.window].tabs.len() {
         let name = tab_name(b.windows[at.window].tabs[t])
-        let mark: str = if t == active { "*" } else { " " }
+        // "~" is asleep.
+        let mark: str = if t == active { "*" } else if is_asleep(b.windows[at.window].tabs[t]) { "~" } else { " " }
         std.sys.Stdio.write_out("tab:${mark}${name}\n")?
     }
     for i in 0..b.windows[at.window].panel.rows.len() {

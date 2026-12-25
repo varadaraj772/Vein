@@ -26,6 +26,7 @@ priv fn run(mut b: Browser) -> u8 needs { Host } fails { std.sys.IoError, std.Ma
         } else if b.options.hidden {
             advance(mut b, mut script)?
         }
+        check_sleep(mut b)?
         if b.exit is .Some(status) { return status }
     }
 }
