@@ -33,7 +33,7 @@ priv fn install_menu(app: Obj) needs { Cocoa, Runtime, std.mem.Arena } fails { s
     Cocoa.set_main_menu(app, bar)
 }
 
-/// A centered window whose close button quits the app.
+/// A centered window whose close button quits the app. It is not on screen until shown.
 priv fn open_window(app: Obj, content: Obj) -> Obj needs { Cocoa, Runtime, std.mem.Arena } fails { std.Malformed } {
     let window = Cocoa.init_window(
         Cocoa.alloc(Cocoa.window_class()),
@@ -50,8 +50,12 @@ priv fn open_window(app: Obj, content: Obj) -> Obj needs { Cocoa, Runtime, std.m
     Cocoa.set_action(close, Runtime.sel(c"terminate:"))
 
     Cocoa.center(window)
-    Cocoa.make_key_and_order_front(window, .None)
     window
+}
+
+priv fn show_window(app: Obj, window: Obj) needs { Cocoa } {
+    Cocoa.make_key_and_order_front(window, .None)
+    Cocoa.activate(app)
 }
 
 priv fn show_message(app: Obj, title: str, detail: str) needs { Cocoa, std.mem.Arena } fails { std.Malformed } {

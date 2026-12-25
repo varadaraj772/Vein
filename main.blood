@@ -7,6 +7,8 @@ namespace vein;
 priv const WIDTH: f64 = 1100.0
 priv const HEIGHT: f64 = 760.0
 priv const REGULAR_APP: i64 = 0
+/// No Dock icon and never in front: `--smoke` must not interrupt whoever is using the Mac.
+priv const BACKGROUND_APP: i64 = 2
 
 priv fn data_directory(chosen: str) -> str needs { std.sys.Env } fails { std.Malformed } {
     if chosen != "" { return chosen.clone() }
@@ -40,7 +42,7 @@ priv fn toggle_site(app: Obj, view: Obj, options: Options, directory: str, custo
 
 priv fn browse(options: Options) -> u8 needs { Runtime, Cocoa, Shim, std.mem.Arena, std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     let app = Cocoa.shared_application(Cocoa.application_class())
-    let _ = Cocoa.set_activation_policy(app, REGULAR_APP)
+    let _ = Cocoa.set_activation_policy(app, if options.smoke { BACKGROUND_APP } else { REGULAR_APP })
     install_menu(app)?
 
     let directory = data_directory(options.data_dir)?
@@ -68,7 +70,7 @@ priv fn browse(options: Options) -> u8 needs { Runtime, Cocoa, Shim, std.mem.Are
         .Ok(blocking) => {
             let view = open_web_view(options.url, blocking, options.smoke)?
             let window = open_window(app, view)?
-            Cocoa.activate(app)
+            if !options.smoke { show_window(app, window) }
 
             if options.smoke {
                 let status = smoke(view, window)?
