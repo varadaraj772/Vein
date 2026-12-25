@@ -12,11 +12,13 @@
 ///   drag N M     drag tab N to where tab M is, counted from 0
 ///   where HINT   print where that button is; "close" is the window's own
 ///   login N P    answer the next password prompt with name N and password P
+///   resize W H   make the window that size
 ///   look KIND    switch to light or dark mode
 ///   menus        print every menu item
 ///   perform SEL  carry out a standard command, such as selectAll:, where the keyboard is
 ///   js CODE      run a script on the page and print its result
 ///   shot FILE    save a picture of the window as PNG
+///   shot-settings FILE   the same of the settings window
 ///   report       print the page's state; the run fails if nothing loaded
 namespace vein;
 
@@ -116,7 +118,9 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
         let key: Key = if rest == "Return" { .Return } else if rest == "Escape" { .Escape } else if rest == "Up" { .Up } else { .Down }
         panel_key(mut b, window, key)?
     } else if word == "click" {
-        if !Events.click(b.windows[window].chrome.window, c_name(rest)?) {
+        let settings: Option<Obj> = if b.settings_window is .Some(shown) { .Some(shown.window) } else { .None }
+        let in_settings = if settings is .Some(open) { Events.click(open, c_name(rest)?) } else { false }
+        if !in_settings && !Events.click(b.windows[window].chrome.window, c_name(rest)?) {
             std.sys.Stdio.eprintln("vein: no button ${rest}")
             s.failed = true
         }
@@ -130,6 +134,11 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
     } else if word == "login" {
         let gap = rest.find(" ") ?? rest.len()
         Events.test_login(c_name(rest[0..gap])?, c_name(rest[gap..rest.len()].trim())?)
+    } else if word == "resize" {
+        let gap = rest.find(" ") ?? rest.len()
+        let width = std.num.parse_u64(rest[0..gap]) ?? 0
+        let height = std.num.parse_u64(rest[gap..rest.len()].trim()) ?? 0
+        Cocoa.set_content_size(b.windows[window].chrome.window, Size { width: width.to_f64(), height: height.to_f64() })
     } else if word == "look" {
         set_look(b.app, rest == "dark")?
     } else if word == "menus" {
@@ -144,6 +153,9 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
         } else {
             Events.snapshot(b.windows[at.window].chrome.window, view, c_name(rest)?)
         }
+    } else if word == "shot-settings" {
+        let at = active_place(b)
+        if b.settings_window is .Some(shown) { Events.snapshot(shown.window, b.windows[at.window].tabs[at.tab].view, c_name(rest)?) }
     } else if word == "report" {
         if !print_state(b)? { s.failed = true }
     } else {

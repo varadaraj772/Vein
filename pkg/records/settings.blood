@@ -1,0 +1,27 @@
+/// What the user chose in Settings.
+namespace records;
+
+@derive(Copy)
+pub struct Settings {
+    /// Above the page instead of beside it.
+    pub tabs_on_top: bool = false,
+}
+
+/// One setting per line. Anything unknown is skipped, so the setting keeps its default.
+pub fn parse_settings(text: str) -> Settings {
+    let settings = Settings {}
+    for line in text.lines() {
+        if line == "tabs top" { settings.tabs_on_top = true }
+    }
+    settings
+}
+
+pub fn settings_text(settings: Settings) -> str {
+    if settings.tabs_on_top { "tabs top\n" } else { "tabs side\n" }
+}
+
+test "settings read back, and damage means the defaults" {
+    assert parse_settings(settings_text(Settings { tabs_on_top: true })).tabs_on_top
+    assert !parse_settings(settings_text(Settings {})).tabs_on_top
+    assert !parse_settings("").tabs_on_top && !parse_settings("tabs topmost\n\0tabs top").tabs_on_top
+}

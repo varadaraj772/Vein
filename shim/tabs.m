@@ -2,7 +2,9 @@
 // Blood 0.0.22 cannot define here (see rules.m). Blood says which tabs there are; this reports clicks.
 #import "events.h"
 
-static const CGFloat row_height = 32, row_gap = 2, side_inset = 8, button_height = 32;
+static const CGFloat row_height = 32, gap = 2, side_inset = 8;
+// The same when the tabs are on top.
+static const CGFloat tab_height = 28, widest_tab = 220, narrowest_tab = 90;
 static const CGFloat icon_size = 16;
 
 @class VeinTabs;
@@ -22,6 +24,7 @@ static const CGFloat icon_size = 16;
 @property (strong) NSMutableArray<VeinTab *> *tabs;
 @property (strong) NSScrollView *scroll;
 @property (strong) NSButton *add;
+@property (nonatomic) BOOL across; // on top, from left to right
 @property (weak) VeinTab *dragged;
 @property NSPoint grabbed; // where the mouse went down in the dragged tab
 @end
@@ -118,15 +121,21 @@ static const CGFloat icon_size = 16;
 {
     VeinTabs *list = self.list;
     NSPoint at = [self.superview convertPoint:event.locationInWindow fromView:nil];
-    CGFloat top = at.y - list.grabbed.y;
-    if (list.dragged != self && fabs(top - self.frame.origin.y) < 4) {
+    NSPoint origin = self.frame.origin;
+    NSSize room = self.superview.bounds.size, size = self.frame.size;
+    if (list.across) {
+        origin.x = MIN(MAX(at.x - list.grabbed.x, 0), room.width - size.width);
+    } else {
+        origin.y = MIN(MAX(at.y - list.grabbed.y, 0), room.height - size.height);
+    }
+    if (list.dragged != self && hypot(origin.x - self.frame.origin.x, origin.y - self.frame.origin.y) < 4) {
         return;
     }
     if (list.dragged != self) {
         list.dragged = self;
         [self.superview addSubview:self]; // above the others
     }
-    [self setFrameOrigin:NSMakePoint(self.frame.origin.x, MIN(MAX(top, 0), NSHeight(self.superview.bounds) - NSHeight(self.frame)))];
+    [self setFrameOrigin:origin];
     [self autoscroll:event];
 }
 
@@ -138,8 +147,14 @@ static const CGFloat icon_size = 16;
     }
     list.dragged = nil;
     NSInteger from = [list.tabs indexOfObject:self];
-    NSInteger to = lround(self.frame.origin.y / (row_height + row_gap));
-    to = MIN(MAX(to, 0), (NSInteger)list.tabs.count - 1);
+    // It changes places with each tab it has come within half a tab of.
+    NSInteger to = 0;
+    for (NSInteger i = 0; i < (NSInteger)list.tabs.count; i++) {
+        NSRect other = list.tabs[i].frame;
+        CGFloat ahead = list.across ? NSMidX(self.frame) - NSMidX(other) : NSMidY(self.frame) - NSMidY(other);
+        CGFloat half = (list.across ? NSWidth(other) : NSHeight(other)) / 2;
+        to += i != from && ahead > (i < from ? half : -half);
+    }
     if (to != from) {
         vein_push(VeinRowMoved, (__bridge void *)list, from, to, nil, nil);
     }
@@ -171,21 +186,38 @@ static const CGFloat icon_size = 16;
 
 - (BOOL)isFlipped { return YES; }
 
-// The button follows the last tab, and stops at the end of the list when there are too many to show.
+- (void)setAcross:(BOOL)across
+{
+    _across = across;
+    self.scroll.hasVerticalScroller = !across;
+    self.needsLayout = YES;
+}
+
+// The button follows the last tab, and stops at the end of the room when there are too many to show.
 - (void)layout
 {
     [super layout];
-    CGFloat width = self.bounds.size.width, height = self.bounds.size.height;
-    CGFloat length = self.tabs.count * (row_height + row_gap);
-    CGFloat shown = MAX(MIN(length, height - button_height - side_inset), 0);
-    self.scroll.frame = NSMakeRect(0, 0, width, shown);
-    self.scroll.documentView.frame = NSMakeRect(0, 0, width, length);
-    self.add.frame = NSMakeRect(side_inset + 6, shown, width - 2 * side_inset - 6, button_height);
-    [self.tabs enumerateObjectsUsingBlock:^(VeinTab *tab, NSUInteger i, BOOL *stop) {
+    NSSize room = self.bounds.size;
+    CGFloat button = self.across ? ceil(self.add.fittingSize.width) + 16 : row_height;
+    CGFloat space = (self.across ? room.width : room.height) - button - side_inset;
+    NSSize size = self.across
+        ? NSMakeSize(MIN(MAX((space - side_inset) / MAX(self.tabs.count, 1) - gap, narrowest_tab), widest_tab), tab_height)
+        : NSMakeSize(room.width - 2 * side_inset, row_height);
+
+    CGFloat length = self.across ? side_inset : 0; // of all tabs together
+    for (VeinTab *tab in self.tabs) {
         if (tab != self.dragged) {
-            tab.frame = NSMakeRect(side_inset, i * (row_height + row_gap), width - 2 * side_inset, row_height);
+            tab.frame = self.across ? NSMakeRect(length, 0, size.width, size.height)
+                                    : NSMakeRect(side_inset, length, size.width, size.height);
         }
-    }];
+        length += (self.across ? size.width : size.height) + gap;
+    }
+    CGFloat shown = MAX(MIN(length, space), 0);
+    CGFloat top = (room.height - tab_height) / 2;
+    self.scroll.frame = self.across ? NSMakeRect(0, top, shown, tab_height) : NSMakeRect(0, 0, room.width, shown);
+    self.scroll.documentView.frame = self.across ? NSMakeRect(0, 0, length, tab_height) : NSMakeRect(0, 0, room.width, length);
+    self.add.frame = self.across ? NSMakeRect(shown + 8, top, button, tab_height)
+                                 : NSMakeRect(side_inset + 6, shown, size.width - 6, row_height);
 }
 
 @end
@@ -195,6 +227,8 @@ void *vein_new_tabs(void *add)
 {
     return (__bridge_retained void *)[[VeinTabs alloc] initWithButton:(__bridge NSButton *)add];
 }
+
+void vein_set_tabs_across(void *handle, bool across) { ((__bridge VeinTabs *)handle).across = across; }
 
 // One tab per line: name, flags, title, separated by tabs. The name is the tab's own for as long as it
 // lives, so its view can be kept. Flags: "d" is dimmed.
@@ -256,8 +290,8 @@ bool vein_drag_tab(void *handle, uint64_t from, uint64_t to)
         return false;
     }
     VeinTab *tab = list.tabs[from];
-    NSPoint start = [tab convertPoint:NSMakePoint(20, 16) toView:nil];
-    NSPoint end = [list.tabs[to] convertPoint:NSMakePoint(20, 16) toView:nil];
+    NSPoint start = [tab convertPoint:NSMakePoint(20, 14) toView:nil];
+    NSPoint end = [list.tabs[to] convertPoint:NSMakePoint(20, 14) toView:nil];
     NSEvent *(^event)(NSEventType, NSPoint) = ^(NSEventType type, NSPoint at) {
         return [NSEvent mouseEventWithType:type location:at modifierFlags:0 timestamp:0
                               windowNumber:list.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];

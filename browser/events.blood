@@ -5,7 +5,8 @@ namespace vein;
 priv enum Key { Return, Escape, Up, Down }
 
 priv enum Event {
-    Command { tag: u64 },
+    /// `window` had the keyboard.
+    Command { window: Obj, tag: u64 },
     FieldChanged { field: Obj, text: str },
     FieldKey { field: Obj, key: Key, text: str },
     WindowClosed { window: Obj },
@@ -84,7 +85,7 @@ priv fn read_event() -> Event needs { Events } {
     let text: str = if Events.text_size() > limit { "" } else { Events.text() ?? "" }
     let detail: str = if Events.detail_size() > limit { "" } else { Events.detail() ?? "" }
     match Events.kind() {
-        1 => .Command { tag: number.to_u64() }
+        1 => .Command { window: source, tag: number.to_u64() }
         2 => .FieldChanged { field: source, text }
         3 => .FieldKey { field: source, key: key_from(number), text }
         4 => .WindowClosed { window: source }

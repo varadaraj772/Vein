@@ -462,6 +462,44 @@ where Back"
     same "the window's buttons line up with the toolbar's" "$(middle layout 1)" "$(middle layout 2)"
 }
 
+check_tabs_on_top() {
+    drive top "key cmd+t
+go $site/two
+wait
+js innerWidth + ' ' + innerHeight
+key cmd+opt+s
+pause 3
+js innerWidth + ' ' + innerHeight
+where New Tab
+key cmd+t
+pause 3
+where New Tab
+drag 2 0
+pause 2
+report
+key cmd+,
+key cmd+n
+pause 5
+where New Tab
+click Show tabs on top
+pause 2
+where New Tab
+click Show tabs on top"
+    set -- $(line top 1 'js: ') $(line top 2 'js: ')
+    same "the page gets the side and gives up a strip" "$(($3 - $1)) $(($2 - $4))" "220 36"
+    same "New Tab follows the last tab" "$(line top 1 'where: ' | cut -d' ' -f1,2) $(line top 2 'where: ' | cut -d' ' -f1,2)" "460 44 682 44"
+    same "dragged sideways" "$(tabs top 1)" "*New Tab, start, two"
+    same "a new window has them on top too" "$(line top 3 'where: ' | cut -d' ' -f1,2)" "238 44"
+    same "the box in Settings moves them back" "$(line top 4 'where: ' | cut -d' ' -f1,2)" "14 74"
+    status=0
+    "$work/vein" --data-dir "$work/data-top" --url "$site/start" --script "wait
+where New Tab
+key cmd+opt+s
+pause 2
+where New Tab" >"$work/top-again.txt" 2>&1 || status=$?
+    same "remembered, and back at the side" "$(line top-again 1 'where: ' | cut -d' ' -f1,2) $(line top-again 2 'where: ' | cut -d' ' -f1,2)" "238 44 14 74"
+}
+
 check_sidebar() {
     drive sidebar "key cmd+t
 go $site/two
@@ -698,7 +736,7 @@ pause 3"
     [ -z "$(ls "$work/data-changes/watched")" ] || fail "a page let go left something behind"
 }
 
-all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette layout sidebar sleep viewers save changes"
+all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette layout tabs_on_top sidebar sleep viewers save changes"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

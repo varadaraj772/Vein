@@ -53,7 +53,7 @@ priv struct Window {
     /// Hosts the user has allowed over plain HTTP.
     accepted: Vec<str> = [],
     panel: Panel = Panel {},
-    sidebar: bool = true,
+    tabs_shown: bool = true,
 }
 
 /// The address of a tab with no page.
@@ -72,6 +72,8 @@ priv struct Browser {
     bookmarks: Vec<records.Bookmark>,
     downloads: Vec<Download> = [],
     windows: Vec<Window>,
+    settings: records.Settings,
+    settings_window: Option<SettingsWindow> = .None,
     /// The window used last.
     current: u64 = 0,
     /// Set when Vein must stop.
@@ -109,7 +111,7 @@ priv fn window_with(b: Browser, handle: Obj) -> Option<u64> {
     .None
 }
 
-/// The tab a sidebar row stands for.
+/// The tab a row of the tab list stands for.
 priv fn tab_in_list(b: Browser, list: Obj, row: u64) -> Option<Place> {
     for w in 0..b.windows.len() {
         if b.windows[w].chrome.tabs == list && row < b.windows[w].tabs.len() { return .Some(Place { window: w, tab: row }) }
@@ -310,10 +312,12 @@ priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std
         .ShowBookmarks => toggle_panel(mut b, at.window, .Bookmarks)?
         .ShowHistory => toggle_panel(mut b, at.window, .History)?
         .ClearHistory => forget_everything(mut b)?
-        .ToggleSidebar => {
-            b.windows[at.window].sidebar = !b.windows[at.window].sidebar
-            show_sidebar(b.windows[at.window].chrome, b.windows[at.window].sidebar)
+        .ToggleTabs => {
+            b.windows[at.window].tabs_shown = !b.windows[at.window].tabs_shown
+            lay_out(b, at.window)
         }
+        .MoveTabBar => move_tab_bar(mut b)?
+        .ShowSettings => show_settings(mut b)?
         .MoveTabUp => if at.tab > 0 { move_tab(mut b, at, at.tab - 1)? }
         .MoveTabDown => move_tab(mut b, at, at.tab + 1)?
         .ToggleReader => toggle_reader(mut b, at)?
@@ -416,8 +420,10 @@ priv fn page_crashed(mut b: Browser, at: Place) needs { Host } fails { std.Malfo
 
 priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys.IoError, std.Malformed } {
     match move event {
-        .Command { tag } => {
-            if command_for(tag) is .Some(command) { run_command(mut b, command)? }
+        .Command { window, tag } => {
+            if command_for(tag) is .Some(command) {
+                if !closes_settings(b, window, command) { run_command(mut b, command)? }
+            }
         }
         .FieldKey { field, key, text } => {
             for w in 0..b.windows.len() {

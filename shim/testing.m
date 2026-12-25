@@ -101,7 +101,7 @@ void vein_snapshot(void *window_handle, void *view_handle, const char *path)
             [NSGraphicsContext saveGraphicsState];
             NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
             NSRect frame = [page convertRect:page.bounds toView:root];
-            if (!page.isHiddenOrHasHiddenAncestor) {
+            if (page.window == root.window && !page.isHiddenOrHasHiddenAncestor) {
                 [image drawInRect:frame];
             }
             [NSGraphicsContext restoreGraphicsState];

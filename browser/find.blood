@@ -11,7 +11,7 @@ priv fn open_find(b: Browser, window: u64) needs { Host } {
     // Added again each time, so it is above the page.
     place(Cocoa.content_view(chrome.window), chrome.find, Rect {
         x: root.width - FIND_WIDTH - 16.0,
-        y: root.height - TOOLBAR - FIND_HEIGHT - 12.0,
+        y: Cocoa.bounds(chrome.page).height - FIND_HEIGHT - 12.0,
         width: FIND_WIDTH,
         height: FIND_HEIGHT,
     }, FREE_LEFT | FREE_BELOW)

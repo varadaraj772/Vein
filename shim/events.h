@@ -2,7 +2,7 @@
 #import <WebKit/WebKit.h>
 
 enum {
-    VeinCommand = 1,       // number: tag
+    VeinCommand = 1,       // source: the window with the keyboard; number: tag
     VeinFieldChanged,      // source: field; text
     VeinFieldKey,          // source: field; number: 1 Return, 2 Escape, 3 Up, 4 Down; text
     VeinWindowClosed,      // source: window

@@ -143,6 +143,7 @@ priv fn open_window(mut b: Browser, private: bool, url: str) needs { Host } fail
     let tab = new_tab_record(mut b, view, BLANK)
     b.windows.push(Window { chrome, private, config, own_sites: b.sites.clone(), tabs: [tab], active: 0 })
     b.current = window
+    lay_out(b, window)
     let at = Place { window, tab: 0 }
     select_tab(mut b, at)?
     show_downloads(b)?

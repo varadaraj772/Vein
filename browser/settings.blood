@@ -1,0 +1,68 @@
+/// The settings file, and the small window that changes it.
+namespace vein;
+
+/// Titled and closable.
+priv const SETTINGS_STYLE: u64 = 3
+priv const SETTINGS_WIDTH: f64 = 420.0
+priv const SETTINGS_HEIGHT: f64 = 110.0
+
+/// The window is kept once made.
+@derive(Copy)
+priv struct SettingsWindow { window: Obj, tabs_on_top: Obj }
+
+priv fn load_settings(directory: str) -> records.Settings needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    records.parse_settings(read_own(directory, "settings.txt")?)
+}
+
+priv fn build_settings() -> SettingsWindow needs { Host } fails { std.Malformed } {
+    let window = Cocoa.init_window(
+        Cocoa.alloc(Cocoa.window_class()),
+        Rect { x: 0.0, y: 0.0, width: SETTINGS_WIDTH, height: SETTINGS_HEIGHT },
+        SETTINGS_STYLE,
+        BACKING_BUFFERED,
+        false,
+    )
+    Cocoa.set_released_when_closed(window, false)
+    Cocoa.set_title(window, ns_string("Settings")?)
+    let root = Cocoa.content_view(window)
+    let tabs_on_top = Cocoa.checkbox(Cocoa.button_class(), ns_string("Show tabs on top of the page")?, Events.target(), Runtime.sel(c"command:"))
+    Cocoa.set_tag(tabs_on_top, tag_of(.MoveTabBar).to_i64())
+    Cocoa.set_tool_tip(tabs_on_top, ns_string("Show tabs on top of the page")?)
+    place(root, tabs_on_top, Rect { x: 24.0, y: 62.0, width: SETTINGS_WIDTH - 48.0, height: 22.0 }, FREE_RIGHT)
+    let note = Cocoa.label(Cocoa.text_field_class(), ns_string("Otherwise they are listed at the side. ⌥⌘S switches between the two.")?)
+    Cocoa.set_font(note, Cocoa.system_font(Cocoa.font_class(), 11.0))
+    Cocoa.set_text_color(note, Cocoa.secondary_label_color(Cocoa.color_class()))
+    place(root, note, Rect { x: 44.0, y: 40.0, width: SETTINGS_WIDTH - 68.0, height: 16.0 }, FREE_RIGHT)
+    Cocoa.center(window)
+    SettingsWindow { window, tabs_on_top }
+}
+
+priv fn show_settings(mut b: Browser) needs { Host } fails { std.Malformed } {
+    let shown = match b.settings_window {
+        .Some(made) => made
+        .None => build_settings()?
+    }
+    b.settings_window = .Some(shown)
+    Cocoa.set_state(shown.tabs_on_top, if b.settings.tabs_on_top { 1 } else { 0 })
+    if !b.options.hidden { Cocoa.make_key_and_order_front(shown.window, .None) }
+}
+
+/// Puts the tabs of every window on top, or back at the side, and remembers it.
+priv fn move_tab_bar(mut b: Browser) needs { Host } fails { std.sys.IoError } {
+    b.settings.tabs_on_top = !b.settings.tabs_on_top
+    std.sys.write_text("${b.directory}/settings.txt", records.settings_text(b.settings))?
+    if b.settings_window is .Some(shown) { Cocoa.set_state(shown.tabs_on_top, if b.settings.tabs_on_top { 1 } else { 0 }) }
+    for w in 0..b.windows.len() {
+        // Whoever moves the tabs wants to see them.
+        b.windows[w].tabs_shown = true
+        lay_out(b, w)
+    }
+}
+
+/// Whether the command was meant for the settings window, which Close Tab closes.
+priv fn closes_settings(b: Browser, window: Obj, command: Command) -> bool needs { Host } {
+    let .Some(shown) = b.settings_window else { return false }
+    if shown.window != window || command != .CloseTab { return false }
+    Cocoa.close(window)
+    true
+}

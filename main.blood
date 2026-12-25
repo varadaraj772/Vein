@@ -65,7 +65,8 @@ priv fn browse(move options: Options) -> u8 needs { Host } fails { std.sys.IoErr
             let url = options.url.clone()
             let history = load_history(directory)?
             let bookmarks = load_bookmarks(directory)?
-            let b = Browser { app, options, directory, custom, sites, blocking, config, history, bookmarks, windows: [] }
+            let settings = load_settings(directory)?
+            let b = Browser { app, options, directory, custom, sites, blocking, config, history, bookmarks, settings, windows: [] }
             open_window(mut b, false, url)?
             run(mut b)?
         }

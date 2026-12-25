@@ -190,12 +190,13 @@ priv fn toggle_panel(mut b: Browser, window: u64, mode: PanelMode) needs { Host 
     Cocoa.set_text(chrome.panel_field, ns_string("")?)
     Cocoa.set_placeholder(chrome.panel_field, ns_string(panel_hint(mode))?)
     let root = Cocoa.bounds(Cocoa.content_view(chrome.window))
+    let below = Cocoa.bounds(chrome.page).height
     let width = std.num.min(PANEL_WIDTH, root.width - 40.0)
-    let height = std.num.min(PANEL_HEIGHT, root.height - TOOLBAR - 40.0)
+    let height = std.num.min(PANEL_HEIGHT, below - 40.0)
     // Added again each time, so it is above the page.
     place(Cocoa.content_view(chrome.window), chrome.panel, Rect {
         x: (root.width - width) / 2.0,
-        y: root.height - TOOLBAR - 20.0 - height,
+        y: below - 20.0 - height,
         width,
         height,
     }, FREE_LEFT | FREE_RIGHT | FREE_BELOW)

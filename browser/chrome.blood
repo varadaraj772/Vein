@@ -6,6 +6,8 @@ priv const HEIGHT: f64 = 800.0
 /// As tall as the title bar of a window with a compact toolbar, so macOS centers its own three buttons in it.
 priv const TOOLBAR: f64 = 40.0
 priv const SIDEBAR: f64 = 220.0
+/// The height of the tabs when they are on top.
+priv const TAB_STRIP: f64 = 36.0
 /// Where Back starts, right of the close, minimize and zoom buttons.
 priv const BUTTONS_LEFT: f64 = 86.0
 priv const BUTTON: f64 = 30.0
@@ -245,15 +247,28 @@ priv fn show_star(chrome: Chrome, url: str, saved: bool) needs { Host } fails { 
 
 priv fn show_progress(chrome: Chrome, loading: bool, fraction: f64) needs { Cocoa } {
     Cocoa.set_hidden(chrome.progress, !loading)
-    Cocoa.set_frame(chrome.progress, Rect { x: SIDEBAR, y: 0.0, width: (Cocoa.bounds(chrome.toolbar).width - SIDEBAR) * fraction, height: PROGRESS })
+    Cocoa.set_frame(chrome.progress, Rect { x: 0.0, y: 0.0, width: Cocoa.bounds(chrome.toolbar).width * fraction, height: PROGRESS })
 }
 
-/// Shows or hides the tab list; the page takes its room.
-priv fn show_sidebar(chrome: Chrome, on: bool) needs { Cocoa } {
+/// Gives the tabs their place, at the side or on top, and the page the rest.
+priv fn lay_out(b: Browser, window: u64) needs { Host } {
+    let chrome = b.windows[window].chrome
+    let shown = b.windows[window].tabs_shown
+    let on_top = b.settings.tabs_on_top
     let root = Cocoa.bounds(Cocoa.content_view(chrome.window))
-    let left: f64 = if on { SIDEBAR } else { 0.0 }
-    Cocoa.set_hidden(chrome.tabs, !on)
-    Cocoa.set_frame(chrome.page, Rect { x: left, y: 0.0, width: root.width - left, height: root.height - TOOLBAR })
+    let height = root.height - TOOLBAR
+    let left: f64 = if shown && !on_top { SIDEBAR } else { 0.0 }
+    let above: f64 = if shown && on_top { TAB_STRIP } else { 0.0 }
+    Cocoa.set_hidden(chrome.tabs, !shown)
+    Events.set_tabs_across(chrome.tabs, on_top)
+    if on_top {
+        Cocoa.set_frame(chrome.tabs, Rect { x: 0.0, y: height - TAB_STRIP, width: root.width, height: TAB_STRIP })
+        Cocoa.set_autoresizing(chrome.tabs, FREE_WIDTH | FREE_BELOW)
+    } else {
+        Cocoa.set_frame(chrome.tabs, Rect { x: 0.0, y: 0.0, width: SIDEBAR, height })
+        Cocoa.set_autoresizing(chrome.tabs, FREE_RIGHT | FREE_HEIGHT)
+    }
+    Cocoa.set_frame(chrome.page, Rect { x: left, y: 0.0, width: root.width - left, height: height - above })
 }
 
 /// Puts `view` in the page area, filling it.
