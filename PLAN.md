@@ -15,7 +15,7 @@ blocking on by default.
       anything more
 - [x] Property tests for the parsers; a model check of the tab and private window rules
 - [x] Size limits on everything that comes from a site or a file
-- [ ] `SECURITY.md`
+- [x] `SECURITY.md`
 
 ## Phase 2: developer features
 

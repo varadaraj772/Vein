@@ -1,17 +1,18 @@
 # Vein
 
-A small web browser for macOS, written in [Blood](https://github.com/anomalyco/blood) on top of the
-system `WKWebView`. It ships no browser engine of its own.
+A fast, lightweight web browser for developers on macOS, written in
+[Blood](https://github.com/anomalyco/blood) on top of the system `WKWebView`. It ships no browser engine
+of its own.
 
-> **Status: early.** Vein is being turned into an everyday browser; see [the roadmap](PLAN.md).
-> Blood itself is pre-alpha.
+> **Status: early.** The everyday browser is there; the developer features are next. See
+> [the roadmap](PLAN.md) and [what is and is not protected](SECURITY.md). Blood itself is pre-alpha.
 
 ## What works
 
 - An address field that takes addresses and searches (DuckDuckGo), back, forward, reload and a
   loading line. A page that fails to load says why.
-- Tabs in a list beside the page, which hides and can be reordered: new, close, reopen with its history, Cmd-1 to Cmd-9. Links that
-  ask for a new window open as tabs; pages cannot open one unasked.
+- Tabs in a list beside the page, which hides and can be reordered: new, close, reopen with its history,
+  Cmd-1 to Cmd-9. Links that ask for a new window open as tabs; pages cannot open one unasked.
 - A command palette (Cmd-K) that finds open tabs, bookmarks, history and every command.
 - Tabs out of sight for 30 minutes sleep to free memory, and load again when chosen. A tab that plays
   media, uses the camera or microphone, or holds text you typed stays awake.
@@ -91,17 +92,22 @@ blood lint
 blood test                  # unit tests
 tests/blocking_test.sh      # end to end: what is blocked
 tests/browser_test.sh       # end to end: everything else
+tests/caps_test.sh          # what the compiler refuses the packages under pkg/
 ```
 
+The unit tests use Blood's `verify` package. The first build downloads it from the Blood repository, at
+the version and hash in `package.lock`; it is not part of the browser. `blood lint` also lints it, so
+look only at findings outside `verify.` and `.blood/`.
+
 The end-to-end tests need a logged-in macOS session, but no window appears. The blocking test serves
-a page from a local server and reads the server's log to see which requests arrived. It checks that the committed rules match the lists, that requests arrive
-when blocking is off and not when it is on, exceptions, `$` options, the off switch, caching and the
-failure path. `tests/measure.py` reports size, launch time and memory for a built binary; see
+a page from a local server and reads the server's log to see which requests arrived. It checks that the
+committed rules match the lists, that requests arrive when blocking is off and not when it is on,
+exceptions, `$` options, the off switch, caching and the failure path. `tests/measure.py` reports size, launch time and memory for a built binary; see
 [the results so far](docs/measurements.md).
 
 ## How blocking works
 
-`convert.blood` turns Adblock filters into WebKit content rules. A filter that cannot be expressed
+`pkg/filters` turns Adblock filters into WebKit content rules. A filter that cannot be expressed
 exactly is skipped; [the report](filterlists/REPORT.txt) counts them. The converted rules are built
 into the binary, compiled by WebKit when they first run or change, and attached to the web view
 before it exists. WebKit enforces them.
@@ -112,14 +118,17 @@ before it exists. WebKit enforces them.
 |---|---|
 | `main.blood` | Entry point and event loop |
 | `options.blood` | Command-line options |
-| `convert.blood`, `pattern.blood` | One Adblock filter to content rules |
-| `rule_list.blood`, `rules.blood` | Whole lists to one ordered rule list |
-| `vein_filters.blood` | Vein's own filters |
+| `pkg/` | Packages that only compute: no files, no network, no C |
+| `pkg/address/` | What was typed, web addresses, HTTPS first |
+| `pkg/filters/` | Adblock filters to content rules, and Vein's own filters |
+| `pkg/records/` | History, bookmarks and sites as text; safe file names |
+| `pkg/pages/` | The pages Vein writes itself, reader mode included |
+| `pkg/session/` | Rules for tabs and private windows, with their model check |
 | `tools/convert.blood` | Regenerates the bundled rules |
 | `filterlists/` | EasyList and EasyPrivacy, their license and the converted rules |
 | `blocking.blood` | Loading the rules, and refusing to browse if that fails |
-| `sites.blood` | Sites with blocking switched off |
-| `browser/` | The browser: state and events, commands and menus, the window, Vein's own pages |
+| `files.blood`, `sites.blood` | Vein's own files; the one of sites with blocking switched off |
+| `browser/` | The browser: state and events, commands and menus, the window |
 | `browser/script.blood` | Test scripts for a browser that is never shown |
 | `cocoa.blood` | Objective-C and C bindings |
 | `strings.blood` | String conversions |

@@ -36,7 +36,7 @@ to build, so do not delete it first.
 
 ## What is converted
 
-A network filter is converted only if WebKit can express what it means in Vein; `convert.blood`
+A network filter is converted only if WebKit can express what it means in Vein; `pkg/filters/convert.blood`
 holds the rules. The rest are skipped and counted in `REPORT.txt`. Element hiding is not converted,
 so empty ad boxes can remain.
 
