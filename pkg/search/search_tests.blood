@@ -1,0 +1,52 @@
+namespace search;
+
+priv fn first(query: str, lines: Vec<str>) -> str {
+    let found = best(query, lines, 10)
+    if found.is_empty() { "" } else { lines[found[0].index].clone() }
+}
+
+test "letters may be apart, in any case" {
+    let commands: Vec<str> = ["New Tab", "New Private Window", "Reload Page", "Reopen Closed Tab", "Show Downloads"]
+    assert first("npw", commands) == "New Private Window"
+    assert first("RELPG", commands) == "Reload Page"
+    assert first("tab new", commands) == "New Tab"
+    assert first("dwnl", commands) == "Show Downloads"
+    assert first("zzz", commands) == ""
+}
+
+test "scattered letters in a long address are not a match" {
+    let pages: Vec<str> = [line("Weekly news about gardens", "https://garden.test/archive/2026/winter/roses?ref=letter&page=12")]
+    assert first("blood lang", pages) == "" && first("rwpg", pages) == ""
+    assert first("roses", pages) != "" && first("garden winter", pages) != ""
+}
+
+test "a whole word beats its letters apart" {
+    assert first("news", ["No events we saved", "The News"]) == "The News"
+}
+
+test "an empty query keeps the order" {
+    let found = best("  ", ["long one", "b", "c"], 2)
+    assert found.len() == 2 && found[0].index == 0 && found[1].index == 1
+}
+
+test "any query gives rows that exist, best first, within the limit" {
+    verify.property(.{ name: "search", trials: 3000 }) { mut t =>
+        let pieces: Vec<str> = ["'", "!", "^", "$$", "\\", "\\ ", " ", "\t", "a", "B", "é", "ſ", "\0", "/", "news", "日本"]
+        let texts: Vec<str> = []
+        for _ in 0..4 {
+            let text: str = ""
+            for _ in 0..t.uint_span(0, 6) {
+                text.push(pieces[t.pick(pieces.len())])
+            }
+            if t.pick(20) == 0 { text = std.text.repeat(text, 300) }
+            texts.push(text)
+        }
+        let query = texts[0].clone()
+        let found = best(query, texts, 3)
+        let sound = found.len() <= 3
+        for i in 0..found.len() {
+            if found[i].index >= texts.len() || (i > 0 && found[i].score > found[i - 1].score) { sound = false }
+        }
+        sound
+    }
+}

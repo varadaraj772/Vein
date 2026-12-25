@@ -19,7 +19,7 @@ blocking on by default.
 
 ## Phase 2: developer features
 
-- [ ] Cmd-K fuzzy search over tabs, history, bookmarks and actions (it matches whole words today)
+- [x] Cmd-K fuzzy search over tabs, history, bookmarks and actions
 - [ ] Viewers for CSV, Markdown, YAML and Mermaid, with "show raw"
 - [ ] Save page as Markdown
 - [ ] "What changed?" for chosen pages: local snapshots, never from private windows

@@ -438,15 +438,19 @@ report
 press Escape
 key cmd+k
 type no such thing
+report
+type rldpg
 report"
-    # "tw": the tab, no command, no bookmark, the page in history, then a web search.
-    same "finds a tab first" "$(rows palette 1)" "*two, two, tw"
+    # "tw": the tab, which hides the same page in history, and a web search at the end.
+    same "finds a tab first" "$(rows palette 1 | sed 's/two, .*, /two, /')" "*two, tw"
+    same "lists a page once" "$(rows palette 1 | grep -o two | wc -l | tr -d ' ')" 1
     same "goes to the tab" "$(tabs palette 2)" "*two, three"
     same "a bookmark hides its history row" "$(rows palette 3)" "*start, start"
     same "opens a bookmark" "$(tabs palette 4)" "*start, three"
     same "runs a command" "$(tabs palette 5)" " start, three,*New Tab"
     rows palette 6 | grep -q "Reopen Closed Tab" || fail "palette: no commands listed"
     same "nothing found" "$(rows palette 7)" "*no such thing"
+    same "letters apart" "$(rows palette 8)" "*Reload Page, rldpg"
 }
 
 check_sidebar() {

@@ -13,7 +13,8 @@ of its own.
   loading line. A page that fails to load says why.
 - Tabs in a list beside the page, which hides and can be reordered: new, close, reopen with its history,
   Cmd-1 to Cmd-9. Links that ask for a new window open as tabs; pages cannot open one unasked.
-- A command palette (Cmd-K) that finds open tabs, bookmarks, history and every command.
+- A command palette (Cmd-K) that finds open tabs, bookmarks, history and every command from a few of
+  their letters: `npw` finds New Private Window. `'exact`, `^start`, `end$` and `!not` work too.
 - Tabs out of sight for 30 minutes sleep to free memory, and load again when chosen. A tab that plays
   media, uses the camera or microphone, or holds text you typed stays awake.
 - Reader mode (Cmd-Shift-R) shows an article without the page around it.
@@ -96,9 +97,9 @@ tests/browser_test.sh       # end to end: everything else
 tests/caps_test.sh          # what the compiler refuses the packages under pkg/
 ```
 
-The unit tests use Blood's `verify` package. The first build downloads it from the Blood repository, at
-the version and hash in `package.lock`; it is not part of the browser. `blood lint` also lints it, so
-look only at findings outside `verify.` and `.blood/`.
+The first build downloads the Blood packages named in `package.lock` from the Blood repository, each at a
+fixed version and hash. `verify` is for the tests and is not part of the browser. `blood lint` also lints
+these packages, so look only at findings in Vein's own files.
 
 The end-to-end tests need a logged-in macOS session, but no window appears. The blocking test serves
 a page from a local server and reads the server's log to see which requests arrived. It checks that the
@@ -124,6 +125,7 @@ before it exists. WebKit enforces them.
 | `pkg/filters/` | Adblock filters to content rules, and Vein's own filters |
 | `pkg/records/` | History, bookmarks and sites as text; safe file names |
 | `pkg/pages/` | The pages Vein writes itself, reader mode included |
+| `pkg/search/` | Fuzzy search for the command palette and lists |
 | `pkg/session/` | Rules for tabs and private windows, with their model check |
 | `tools/convert.blood` | Regenerates the bundled rules |
 | `filterlists/` | EasyList and EasyPrivacy, their license and the converted rules |

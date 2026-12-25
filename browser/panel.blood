@@ -25,88 +25,135 @@ priv const PALETTE_HISTORY: u64 = 20
 /// Its rows are what the list shows, in order. Closed when there is no mode.
 priv struct Panel { mode: Option<PanelMode> = .None, rows: Vec<Row> = [], selected: u64 = 0 }
 
-/// Whether every word of `query` is in the title or the address, whatever its case.
-priv fn matches(query: str, title: str, detail: str) -> bool {
-    let text = std.text.lower(title)
-    text.push(" ")
-    text.push(std.text.lower(detail))
-    for word in std.text.lower(query).split(" ") {
-        if word != "" && !text.contains(word) { return false }
-    }
-    true
+/// Added to the score of what is closer at hand, so it comes before a page that fits as well. A letter
+/// at the start of a word is worth about 8.
+priv const TAB_BONUS: i64 = 24
+priv const COMMAND_BONUS: i64 = 16
+priv const BOOKMARK_BONUS: i64 = 8
+
+/// A row with how well it fits what was typed.
+priv struct Match { row: Row, score: i64 }
+
+priv fn row(title: str, detail: str, move choice: Choice) -> Row {
+    Row { title: if title == "" { detail.clone() } else { title.clone() }, detail: detail.clone(), choice }
 }
 
-priv fn add_match(mut rows: Vec<Row>, query: str, title: str, detail: str, move choice: Choice) {
-    if rows.len() < ROWS_SHOWN && matches(query, title, detail) {
-        let shown: str = if title == "" { detail.clone() } else { title.clone() }
-        rows.push(Row { title: shown, detail: detail.clone(), choice })
+/// Orders `matches` with the best first. Rows that fit equally well keep their order.
+priv fn sorted(move matches: Vec<Match>, limit: u64) -> Vec<Row> {
+    matches.sort_by { a, b => std.Ord.cmp(b.score, a.score) }
+    let rows: Vec<Row> = []
+    for found in matches {
+        if rows.len() == limit { break }
+        rows.push(found.row.clone())
     }
+    rows
 }
 
-priv fn history_rows(mut rows: Vec<Row>, history: Vec<records.Visit>, query: str) {
+/// History rows, best first, or newest first for an empty query.
+priv fn history_matches(history: Vec<records.Visit>, query: str, limit: u64) -> Vec<Match> {
+    let lines: Vec<str> = []
     for i in 0..history.len() {
-        if rows.len() >= ROWS_SHOWN { return }
         let visit = history[history.len() - 1 - i]
-        add_match(mut rows, query, visit.title, visit.url, .Open { url: visit.url.clone() })
+        lines.push(search.line(visit.title, visit.url))
     }
+    let out: Vec<Match> = []
+    for found in search.best(query, lines, limit) {
+        let visit = history[history.len() - 1 - found.index]
+        out.push(Match { row: row(visit.title, visit.url, .Open { url: visit.url.clone() }), score: found.score })
+    }
+    out
 }
 
-priv fn bookmark_rows(mut rows: Vec<Row>, bookmarks: Vec<records.Bookmark>, query: str) {
+priv fn bookmark_matches(bookmarks: Vec<records.Bookmark>, query: str) -> Vec<Match> {
+    let lines: Vec<str> = []
     for bookmark in bookmarks {
-        add_match(mut rows, query, bookmark.title, bookmark.url, .Open { url: bookmark.url.clone() })
+        lines.push(search.line(bookmark.title, bookmark.url))
     }
+    let out: Vec<Match> = []
+    for found in search.best(query, lines, ROWS_SHOWN) {
+        let bookmark = bookmarks[found.index]
+        out.push(Match { row: row(bookmark.title, bookmark.url, .Open { url: bookmark.url.clone() }), score: found.score + BOOKMARK_BONUS })
+    }
+    out
 }
 
 /// Newest first.
-priv fn download_rows(mut rows: Vec<Row>, downloads: Vec<Download>, query: str) needs { Host } {
+priv fn download_rows(downloads: Vec<Download>, query: str) -> Vec<Row> needs { Host } {
+    let lines: Vec<str> = []
     for i in 0..downloads.len() {
-        let download = downloads[downloads.len() - 1 - i]
-        add_match(mut rows, query, records.file_name(download.path), download_note(download), .Download { path: download.path.clone() })
+        lines.push(records.file_name(downloads[downloads.len() - 1 - i].path))
     }
+    let out: Vec<Row> = []
+    for found in search.best(query, lines, ROWS_SHOWN) {
+        let download = downloads[downloads.len() - 1 - found.index]
+        out.push(row(lines[found.index], download_note(download), .Download { path: download.path.clone() }))
+    }
+    out
 }
 
-/// Tabs, then commands, bookmarks and history, and at the end a way to look the words up.
-priv fn everything_rows(b: Browser, mut rows: Vec<Row>, query: str) {
-    for window in b.windows {
+/// Open tabs, and in `open` their addresses.
+priv fn tab_matches(windows: Vec<Window>, query: str, mut open: Set<str>) -> Vec<Match> {
+    let lines: Vec<str> = []
+    let rows: Vec<Row> = []
+    for window in windows {
         for tab in window.tabs {
-            add_match(mut rows, query, tab_name(tab), "Tab", .Tab { id: tab.id })
+            lines.push(search.line(tab_name(tab), tab.url))
+            rows.push(row(tab_name(tab), "Tab", .Tab { id: tab.id }))
+            let _ = open.insert(tab.url.clone())
         }
     }
+    let out: Vec<Match> = []
+    for found in search.best(query, lines, ROWS_SHOWN) {
+        out.push(Match { row: rows[found.index].clone(), score: found.score + TAB_BONUS })
+    }
+    out
+}
+
+priv fn command_matches(query: str) -> Vec<Match> {
+    let lines: Vec<str> = []
+    let rows: Vec<Row> = []
     for entry in entries() {
         if entry.command is .GoToTab { .. } || entry.command == .ShowPalette { continue }
-        add_match(mut rows, query, entry.title, shortcut_text(entry), .Run { command: entry.command })
+        lines.push(entry.title.clone())
+        rows.push(row(entry.title, shortcut_text(entry), .Run { command: entry.command }))
     }
-    if query.trim() == "" { return }
-    let found = rows.len()
-    bookmark_rows(mut rows, b.bookmarks, query)
-    let history: Vec<Row> = []
-    history_rows(mut history, b.history, query)
-    let history_shown: u64 = 0
-    for row in history {
-        if history_shown == PALETTE_HISTORY { break }
-        let known = false
-        for i in found..rows.len() {
-            if rows[i].detail == row.detail { known = true }
-        }
-        if !known {
-            rows.push(row.clone())
-            history_shown += 1
-        }
+    let out: Vec<Match> = []
+    for found in search.best(query, lines, ROWS_SHOWN) {
+        out.push(Match { row: rows[found.index].clone(), score: found.score + COMMAND_BONUS })
     }
+    out
+}
+
+/// Tabs, commands, bookmarks and history together, best first, and at the end a way to look the words
+/// up. A page is listed once: as a tab, else as a bookmark, else from history.
+priv fn everything_rows(b: Browser, query: str) -> Vec<Row> {
+    let known: Set<str> = Set.new<str>()
+    let all = tab_matches(b.windows, query, mut known)
+    for found in command_matches(query) {
+        all.push(found.clone())
+    }
+    // Everything has the same score then, so these stay in order.
+    if query.trim() == "" { return sorted(move all, ROWS_SHOWN) }
+    for found in bookmark_matches(b.bookmarks, query) {
+        if known.insert(found.row.detail.clone()) { all.push(found.clone()) }
+    }
+    for found in history_matches(b.history, query, PALETTE_HISTORY) {
+        if known.insert(found.row.detail.clone()) { all.push(found.clone()) }
+    }
+    let rows = sorted(move all, ROWS_SHOWN)
     let url = address.resolve_input(query)
     let detail: str = if url.starts_with(address.SEARCH_URL) { "Search the web" } else { "Open this address" }
     rows.push(Row { title: query.trim(), detail, choice: .Open { url } })
+    rows
 }
 
 priv fn panel_rows(b: Browser, mode: PanelMode, query: str) -> Vec<Row> needs { Host } {
-    let rows: Vec<Row> = []
     match mode {
-        .Everything => everything_rows(b, mut rows, query)
-        .History => history_rows(mut rows, b.history, query)
-        .Bookmarks => bookmark_rows(mut rows, b.bookmarks, query)
-        .Downloads => download_rows(mut rows, b.downloads, query)
+        .Everything => everything_rows(b, query)
+        .History => sorted(history_matches(b.history, query, ROWS_SHOWN), ROWS_SHOWN)
+        .Bookmarks => sorted(bookmark_matches(b.bookmarks, query), ROWS_SHOWN)
+        .Downloads => download_rows(b.downloads, query)
     }
-    rows
 }
 
 priv fn panel_hint(mode: PanelMode) -> str {

@@ -18,6 +18,9 @@ mkdir "$work/clean"
 cp -R pkg "$work/clean/pkg"
 find "$work/clean" -name '*_tests.blood' -delete
 sed -i '' '/test_deps:/d' "$work"/clean/pkg/*/package.blood
+# Packages from elsewhere, at the versions the lock names.
+cp package.lock "$work/clean/"
+if [ -d .blood/pkgs ]; then mkdir "$work/clean/.blood"; cp -R .blood/pkgs "$work/clean/.blood/pkgs"; fi
 printf 'Workspace {\n    members: ["pkg/*"]\n    toolchain: "0.0.22"\n}\n' >"$work/clean/workspace.blood"
 
 # check NAME: the compiler's verdict on that copy.

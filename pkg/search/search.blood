@@ -1,0 +1,54 @@
+/// Fuzzy search over tabs, pages and commands. The letters typed must appear in order, not together;
+/// `fuzzy` scores how well they fit. Its signs work too: `'exact`, `^start`, `end$` and `!not`.
+namespace search;
+
+/// Bytes of the query and of each text that are looked at.
+priv const QUERY_LIMIT: u64 = 200
+priv const TEXT_LIMIT: u64 = 500
+
+/// What `fuzzy` gives a letter that matches, before bonuses and gaps.
+priv const LETTER_SCORE: i64 = 16
+
+/// One found text: its place in the list searched, and how well it fits.
+@derive(Copy)
+pub struct Found { pub index: u64, pub score: i64 }
+
+priv fn clipped(text: str, limit: u64) -> str {
+    if text.len() <= limit { text.clone() } else { text[0..text.floor_char_boundary(limit)].clone() }
+}
+
+/// One line to search, from a title and an address.
+pub fn line(title: str, detail: str) -> str {
+    let out = clipped(title, TEXT_LIMIT)
+    out.push(" ")
+    out.push(clipped(detail, TEXT_LIMIT))
+    out
+}
+
+/// Letters scattered over a long address are not a match anyone meant, so more must be gained by
+/// letters at the start of words and side by side than is lost by the gaps.
+priv fn least_score(query: str) -> i64 {
+    let letters: i64 = 0
+    for term in fuzzy.parse_terms(query, fuzzy.QueryMode.Fuzzy) {
+        if term.kind is .Fuzzy && !term.negate { letters += term.text.len().to_i64() }
+    }
+    letters * LETTER_SCORE
+}
+
+/// The best `limit` of `lines`, best first, then shortest first. An empty query finds the first ones.
+pub fn best(query: str, lines: Vec<str>, limit: u64) -> Vec<Found> {
+    let out: Vec<Found> = []
+    let asked = clipped(query.trim(), QUERY_LIMIT)
+    if asked == "" {
+        for index in 0..std.num.min(limit, lines.len()) {
+            out.push(Found { index, score: 0 })
+        }
+        return out
+    }
+    let least = least_score(asked)
+    let matcher = fuzzy.Matcher.new(fuzzy.CaseMode.Insensitive)
+    for hit in matcher.rank_lines(asked, lines, limit, fuzzy.QueryMode.Fuzzy) {
+        if hit.score >= least { out.push(Found { index: hit.index, score: hit.score }) }
+    }
+    out
+}

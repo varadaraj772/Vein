@@ -1,0 +1,8 @@
+/// Finds and orders what the user is looking for. Computes only: no files, no network, no C.
+Package {
+    name: "search"
+    src: "."
+    caps: []
+    deps: [Dep { name: "fuzzy", source: .Blood, caps: [] }]
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}
