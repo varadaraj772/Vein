@@ -22,6 +22,9 @@ FILES = {
 }
 
 
+news = 0
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         secure = isinstance(self.connection, ssl.SSLSocket)
@@ -60,6 +63,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     + f"<script>document.title += '!'</script><p>{text}&lt;b&gt;</p></article>")
         if name == "embeds":
             body += f'<iframe src="http://localhost:{server.server_port}/members-frame"></iframe>'
+        if name == "news":
+            global news
+            news += 1
+            body = f"<title>news</title><p>Always here</p><p>Edition {news}</p><p>&lt;b&gt;The end</p>"
         if name == "form":
             body += '<textarea id="note"></textarea>'
         if name == "popup":

@@ -44,5 +44,7 @@ A web browser for macOS, written in the Blood language.
   handles them one at a time and holds all state. Decisions belong in Blood, never in the shim.
 - Code that reads untrusted text goes in `pkg/`: `caps: []`, no FFI, no `needs`, a size limit and a
   property test. `caps: []` alone lets a function borrow its caller's access, so `needs` is banned there.
+- Other Blood packages come from the official repository at this tag only, pinned in `package.lock`, with
+  `caps: []`. Ask before adding one.
 - After changing a binding in `cocoa.blood`, run `scripts/ffi-symbols.sh`.
 - No `pkg/objc` dependency: it fails `blood check` and `blood lint` from an outside project.

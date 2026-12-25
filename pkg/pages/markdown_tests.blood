@@ -1,0 +1,30 @@
+namespace pages;
+
+test "an article becomes a Markdown file" {
+    let runs: Vec<Run> = [Run { text: "See  the ", link: "" }, Run { text: "docs", link: "https://a.test/x(1)" }]
+    let blocks: Vec<Block> = [
+        Block { kind: "h2", source: "", runs: [Run { text: "Part 1", link: "" }] },
+        Block { kind: "p", source: "", runs },
+        Block { kind: "li", source: "", runs: [Run { text: "one", link: "" }] },
+        Block { kind: "li", source: "", runs: [Run { text: "two", link: "javascript:x" }] },
+        Block { kind: "pre", source: "", runs: [Run { text: "a ``` b", link: "" }] },
+        Block { kind: "img", source: "https://a.test/i.png", runs: [Run { text: "A [cat]", link: "" }] },
+    ]
+    let file = article_markdown(Article { title: "On *veins*", byline: "Ada", blocks }, "https://a.test/veins")
+    assert file == "# On \\*veins\\*\n\n<https://a.test/veins>\n\nAda\n\n## Part 1\n\nSee the [docs](<https://a.test/x(1)>)\n\n- one\n- two\n\n````\na ``` b\n````\n\n![A \\[cat\\]](<https://a.test/i.png>)\n\n"
+}
+
+/// What a reader of the file sees: `md` turns it back into HTML.
+test "text of a page's never becomes Markdown of its own" {
+    verify.property(.{ name: "markdown", trials: 4000 }) { mut t =>
+        let pieces: Vec<str> = ["*", "_", "**", "`", "```", "#", "# ", "-", "- ", "+ ", "1. ", "1) ", ">", "<b>", "[a](b)", "![", "]", "|", "|-|", "~~", "\\", "&amp;", "&", "\n", "\n\n", " ", "    ", "=", "---", "a", "é", "$$", ":"]
+        let text: str = "x"
+        for _ in 0..t.uint_span(0, 9) {
+            text.push(pieces[t.pick(pieces.len())])
+        }
+        let words: str = std.text.join(text.split_whitespace(), " ")
+        let file = article_markdown(Article { title: "", byline: "", blocks: [Block { kind: "p", source: "", runs: [Run { text, link: "" }] }] }, "")
+        let html = md.to_html_with(file, md.Options.gfm())
+        html.trim() == "<p>${escape_html(words)}</p>"
+    }
+}

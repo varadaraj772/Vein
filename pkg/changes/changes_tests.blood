@@ -1,0 +1,77 @@
+namespace changes;
+
+priv fn shown(old: str, new: str) -> str {
+    let out: str = ""
+    for line in compare(old, new) {
+        out.push(match line.mark { .Same => " ", .Added => "+", .Removed => "-" })
+        out.push(line.text)
+    }
+    out
+}
+
+test "added, removed and changed lines" {
+    assert shown("a\nb\nc", "a\nb\nc") == " a b c"
+    assert shown("a\nc", "a\nb\nc") == " a+b c"
+    assert shown("a\nb\nc", "a\nc") == " a-b c"
+    assert shown("a\nold\nc", "a\nnew\nc") == " a-old+new c"
+    assert shown("", "a") == "+a" && shown("a", "") == "-a" && shown("", "") == ""
+    assert shown("  a  \n\n", "a") == " a"
+}
+
+test "a diff gives back both texts, and is no longer than it must be" {
+    verify.property(.{ name: "diff", trials: 4000 }) { mut t =>
+        let old: str = ""
+        let new: str = ""
+        for _ in 0..t.uint_span(0, 9) {
+            old.push(["a\n", "b\n", "c\n"][t.pick(3)])
+        }
+        for _ in 0..t.uint_span(0, 9) {
+            new.push(["a\n", "b\n", "c\n"][t.pick(3)])
+        }
+        let before: str = ""
+        let after: str = ""
+        let kept: u64 = 0
+        for line in compare(old, new) {
+            if line.mark != .Added { before.push("${line.text}\n") }
+            if line.mark != .Removed { after.push("${line.text}\n") }
+            if line.mark == .Same { kept += 1 }
+        }
+        before == old && after == new && kept == longest_common(old, new)
+    }
+}
+
+/// The textbook answer, for comparison.
+priv fn longest_common(old: str, new: str) -> u64 {
+    let a = lines_of(old)
+    let b = lines_of(new)
+    let row = Vec.filled<u64>(b.len() + 1, 0)
+    for i in 0..a.len() {
+        let diagonal: u64 = 0
+        for j in 0..b.len() {
+            let above = row[j + 1]
+            row[j + 1] = if a[i] == b[j] { diagonal + 1 } else { std.num.max(above, row[j]) }
+            diagonal = above
+        }
+    }
+    row[b.len()]
+}
+
+test "texts with nothing in common are quick, and the page stays short" {
+    let old: str = ""
+    let new: str = ""
+    for i in 0u64..20000 {
+        old.push("old ${i}\n")
+        new.push("new ${i}\n")
+    }
+    let html = page("https://a.test/", Snapshot { when: 0, text: old }, Snapshot { when: 90000, text: new }, 180000)
+    assert html.contains("20000 lines added, 20000 removed") && html.contains("2 days ago and 1 day ago")
+    assert html.split("<del>").len() + html.split("<ins>").len() <= LINES_SHOWN + 2
+}
+
+test "changes cannot add markup, and snapshots read back" {
+    let html = page("https://a.test/<b>", Snapshot { when: 1, text: "x" }, Snapshot { when: 2, text: "<script>y" }, 3)
+    assert html.contains("<ins>&lt;script&gt;y</ins>") && !html.contains("<script") && !html.contains("<b>")
+    let .Some(read) = parse_snapshot(snapshot_text(Snapshot { when: 5, text: "a\nb" })) else { assert false; return }
+    assert read.when == 5 && read.text == "a\nb"
+    assert parse_snapshot("") is .None && parse_snapshot("x\ny") is .None
+}

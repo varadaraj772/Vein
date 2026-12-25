@@ -19,6 +19,9 @@ of its own.
   media, uses the camera or microphone, or holds text you typed stays awake.
 - CSV, TSV, Markdown, YAML and Mermaid files open laid out, with a "Show raw" switch. Mermaid diagrams
   are drawn inside Markdown too; only flowcharts for now.
+- Save a page as Markdown (Cmd-S), to your Downloads folder.
+- "What changed?" (Cmd-Shift-D) for pages you choose to watch. Vein keeps the last two versions of their
+  text on this Mac, never from a private window. It compares when you visit, not in the background.
 - Reader mode (Cmd-Shift-R) shows an article without the page around it.
 - History, bookmarks, several windows, and private windows that save nothing. Find in page and zoom.
 - Downloads go to your Downloads folder, marked so macOS checks them. Vein never opens one.
@@ -129,6 +132,7 @@ before it exists. WebKit enforces them.
 | `pkg/pages/` | The pages Vein writes itself, reader mode included |
 | `pkg/search/` | Fuzzy search for the command palette and lists |
 | `pkg/viewers/` | CSV, Markdown, YAML and Mermaid files as pages |
+| `pkg/changes/` | What changed between two versions of a page's text |
 | `pkg/session/` | Rules for tabs and private windows, with their model check |
 | `tools/convert.blood` | Regenerates the bundled rules |
 | `filterlists/` | EasyList and EasyPrivacy, their license and the converted rules |

@@ -32,6 +32,8 @@ priv struct Tab {
     mime: str = "",
     /// The address of the file being laid out.
     viewing: str = "",
+    /// The address of the watched page whose text is being read.
+    comparing: str = "",
     /// A server waiting for the user to sign in, until the tab is in front.
     login: Option<Login> = .None,
 }
@@ -256,7 +258,7 @@ priv fn bookmark_page(mut b: Browser, at: Place) needs { Host } fails { std.sys.
 }
 
 priv fn forget_everything(mut b: Browser) needs { Host } fails { std.sys.IoError, std.Malformed } {
-    if !confirm(b, "Clear history and website data?", "This removes your history and signs you out of every site. Bookmarks stay.", "Clear")? { return }
+    if !confirm(b, "Clear history and website data?", "This removes your history and signs you out of every site. Bookmarks and watched pages stay.", "Clear")? { return }
     b.history = []
     clear_history(b.directory)?
     Events.clear_website_data()
@@ -315,6 +317,9 @@ priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std
         .MoveTabUp => if at.tab > 0 { move_tab(mut b, at, at.tab - 1)? }
         .MoveTabDown => move_tab(mut b, at, at.tab + 1)?
         .ToggleReader => toggle_reader(mut b, at)?
+        .SaveMarkdown => save_markdown(mut b, at)?
+        .WatchPage => toggle_watching(mut b, at)?
+        .ShowChanges => show_changes(mut b, at)?
         .ShowPalette => toggle_panel(mut b, at.window, .Everything)?
         .ShowDownloads => toggle_panel(mut b, at.window, .Downloads)?
         .Find => open_find(b, at.window)
@@ -466,6 +471,7 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
                 page_changed(mut b, at)?
                 record_visit(mut b, at)?
                 view_file(mut b, at)?
+                check_page(mut b, at)?
             }
         }
         .PageChanged { view } => {
@@ -518,6 +524,12 @@ priv fn handle(mut b: Browser, move event: Event) needs { Host } fails { std.sys
         .ScriptResult { view, label, text } => {
             if label == ARTICLE {
                 if find_tab(b, view) is .Some(at) { show_article(mut b, at, text)? }
+            }
+            if label == ARTICLE_TO_SAVE {
+                if find_tab(b, view) is .Some(at) { write_markdown(mut b, at, text)? }
+            }
+            if label == PAGE_TEXT {
+                if find_tab(b, view) is .Some(at) { keep_page(mut b, at, text)? }
             }
             if label == FILE_TEXT {
                 if find_tab(b, view) is .Some(at) { show_file(mut b, at, text)? }

@@ -1,0 +1,91 @@
+/// "What changed?" for the pages the user chose. The last two versions of each page's text are kept in
+/// `watched/` in Vein's folder, two files a page. Private windows never read or write them.
+namespace vein;
+
+/// Marks a page's text in a `ScriptResult`.
+priv const PAGE_TEXT: i64 = 5
+
+priv const READ_PAGE: str = "(document.body?.innerText ?? '').slice(0, 1000000)"
+
+/// The page's files are `NAME.new`, empty until its text is read, and `NAME.old` once it has changed.
+priv fn watched_name(url: str) -> str {
+    let digest = std.hash.blake3(std.bytes.of_str(address.without_fragment(url)))
+    let name = hex(digest[0..16])
+    "watched/${name}"
+}
+
+priv fn is_watched(b: Browser, url: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let name = watched_name(url)
+    std.sys.Fs.exists("${b.directory}/${name}.new")?
+}
+
+/// Whether text of the page at `at` may be kept.
+priv fn may_watch(b: Browser, at: Place) -> bool {
+    let tab = b.windows[at.window].tabs[at.tab]
+    session.keeps_snapshot(session.Visit { private: b.windows[at.window].private, own_page: tab.own_page, scheme: address.scheme_of(tab.url) })
+}
+
+priv fn toggle_watching(mut b: Browser, at: Place) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let private = b.windows[at.window].private
+    let url = b.windows[at.window].tabs[at.tab].url.clone()
+    if private { return tell(b, "Private windows are not watched", "Vein keeps nothing from this window.")? }
+    if is_watched(b, url)? {
+        let name = watched_name(url)
+        for ending in ["new", "old"] {
+            let path = "${b.directory}/${name}.${ending}"
+            if std.sys.Fs.exists(path)? { std.sys.Fs.remove(path)? }
+        }
+        return tell(b, "No longer watching this page", "What Vein kept of it is deleted.")?
+    }
+    if !may_watch(b, at) { return nothing_to(b, "watch")? }
+    std.sys.Fs.make_dir_all("${b.directory}/watched")?
+    let name = watched_name(url)
+    std.sys.write_text("${b.directory}/${name}.new", "")?
+    read_page(mut b, at)?
+    tell(b, "Watching this page", "Vein keeps its text on this Mac. After your next visits, What Changed? shows the difference.")?
+}
+
+/// Reads the text of a watched page that finished loading.
+priv fn check_page(mut b: Browser, at: Place) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    if may_watch(b, at) && is_watched(b, b.windows[at.window].tabs[at.tab].url)? { read_page(mut b, at)? }
+}
+
+priv fn read_page(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let url = b.windows[at.window].tabs[at.tab].url.clone()
+    Events.run_script(b.windows[at.window].tabs[at.tab].view, c_name(READ_PAGE)?, PAGE_TEXT)
+    b.windows[at.window].tabs[at.tab].comparing = url
+}
+
+/// Keeps the text if it is not what was kept last.
+priv fn keep_page(mut b: Browser, at: Place, text: str) needs { Host } fails { std.sys.IoError } {
+    let url = std.mem.replace(mut b.windows[at.window].tabs[at.tab].comparing, "")
+    // The tab may have moved on, or the page been let go, since.
+    if text == "" || url != b.windows[at.window].tabs[at.tab].url || !may_watch(b, at) || !is_watched(b, url)? { return }
+    let name = watched_name(url)
+    let last = changes.parse_snapshot(read_own(b.directory, "${name}.new")?)
+    if last is .Some(snapshot) {
+        if changes.same(snapshot.text, text) { return }
+        std.sys.Fs.write_atomic("${b.directory}/${name}.old", std.bytes.of_str(changes.snapshot_text(snapshot)))?
+        std.sys.Stdio.eprintln("vein: a watched page has changed")
+    }
+    let now = changes.Snapshot { when: now_seconds(), text: text.clone() }
+    std.sys.Fs.write_atomic("${b.directory}/${name}.new", std.bytes.of_str(changes.snapshot_text(now)))?
+}
+
+priv fn show_changes(mut b: Browser, at: Place) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let url = b.windows[at.window].tabs[at.tab].url.clone()
+    if b.windows[at.window].private { return tell(b, "Private windows are not watched", "Vein keeps nothing from this window.")? }
+    if !is_watched(b, url)? { return tell(b, "This page is not watched", "Choose Watch This Page first. Vein then compares it on later visits.")? }
+    let name = watched_name(url)
+    let old = changes.parse_snapshot(read_own(b.directory, "${name}.old")?)
+    let new = changes.parse_snapshot(read_own(b.directory, "${name}.new")?)
+    if old is .Some(before) && new is .Some(after) {
+        return write_page(mut b, at, url, changes.page(url, before, after, now_seconds()))?
+    }
+    tell(b, "Nothing has changed yet", "The page's text is the same as when you began to watch it.")?
+}
+
+priv fn tell(b: Browser, title: str, detail: str) needs { Host } fails { std.Malformed } {
+    std.sys.Stdio.eprintln("vein: ${title}")
+    if !b.options.hidden { show_message(b.app, title, detail)? }
+}

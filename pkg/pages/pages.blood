@@ -91,6 +91,23 @@ pub fn file_page(name: str, view: FileView) -> str {
     page_with(name, Look { style: FILE_STYLE, policy: "img-src https: 'self'" }, "<header><b>${title}</b><span>${note}</span><label><input class=\"switch\" type=\"checkbox\">Show raw</label></header><div class=\"view\">${view.html}</div><pre class=\"raw\">${raw}</pre>")
 }
 
+priv const CHANGES_STYLE: str = """
+main { max-width: 820px; padding: 48px 24px 64px; }
+h1 { font-size: 24px; }
+p, ins, del { display: block; margin: 2px 0; padding: 3px 10px; border-left: 3px solid transparent; overflow-wrap: anywhere; text-decoration: none; }
+p { color: #8f8f8f; }
+ins { background: #0f2a17; border-color: #3fb950; }
+del { background: #2f1215; border-color: #dc1f3a; }
+hr { border: 0; border-top: 1px dashed #333; margin: 14px 0; }
+"""
+
+/// What changed on a page. `body` is HTML.
+pub fn changes_page(url: str, note: str, body: str) -> str {
+    let shown = escape_html(url)
+    let about = escape_html(note)
+    page_with("What changed", Look { style: CHANGES_STYLE, policy: "" }, "<h1>What changed</h1><p>${shown}</p><p>${about}</p><hr>${body}")
+}
+
 /// Where the button on the warning page leads. No site can use it; see `decide`.
 pub const PROCEED: str = "vein:proceed"
 

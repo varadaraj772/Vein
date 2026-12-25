@@ -1,0 +1,80 @@
+/// A page's text as it was, and the page that shows what changed.
+namespace changes;
+
+pub struct Snapshot {
+    /// Seconds since 1970.
+    pub when: i64,
+    pub text: str,
+}
+
+/// The time on the first line, then the text.
+pub fn snapshot_text(snapshot: Snapshot) -> str { "${snapshot.when}\n${snapshot.text}" }
+
+pub fn parse_snapshot(file: str) -> Option<Snapshot> {
+    let end = file.find("\n") ?? { return .None }
+    let when = std.num.parse_i64(file[0..end]) ?? { return .None }
+    .Some(Snapshot { when, text: file[end + 1..file.len()].clone() })
+}
+
+/// Whether two texts say the same, apart from spaces around lines and empty lines.
+pub fn same(a: str, b: str) -> bool {
+    let first = lines_of(a)
+    let second = lines_of(b)
+    if first.len() != second.len() { return false }
+    for i in 0..first.len() {
+        if first[i] != second[i] { return false }
+    }
+    true
+}
+
+/// `3 days ago`.
+priv fn ago(seconds: i64) -> str {
+    let units: Vec<(i64, str)> = [(86400, "day"), (3600, "hour"), (60, "minute")]
+    for (size, name) in units {
+        let count = seconds / size
+        if count == 1 { return "1 ${name} ago" }
+        if count > 1 { return "${count} ${name}s ago" }
+    }
+    "just now"
+}
+
+/// Unchanged lines shown around each change.
+priv const CONTEXT: u64 = 2
+priv const LINES_SHOWN: u64 = 5000
+
+/// The page for the changes from `old` to `new`, seen at `now`.
+pub fn page(url: str, old: Snapshot, new: Snapshot, now: i64) -> str {
+    let lines = compare(old.text, new.text)
+    let near = Vec.filled<bool>(lines.len(), false)
+    let added: u64 = 0
+    let removed: u64 = 0
+    for i in 0..lines.len() {
+        if lines[i].mark == .Same { continue }
+        if lines[i].mark == .Added { added += 1 } else { removed += 1 }
+        for j in (if i > CONTEXT { i - CONTEXT } else { 0 })..std.num.min(i + CONTEXT + 1, lines.len()) {
+            near[j] = true
+        }
+    }
+    let html: str = ""
+    let shown: u64 = 0
+    let skipping = false
+    for i in 0..lines.len() {
+        if !near[i] || shown == LINES_SHOWN {
+            skipping = true
+            continue
+        }
+        if skipping { html.push("<hr>") }
+        skipping = false
+        shown += 1
+        let text = pages.escape_html(lines[i].text)
+        html.push(match lines[i].mark {
+            .Same => "<p>${text}</p>"
+            .Added => "<ins>${text}</ins>"
+            .Removed => "<del>${text}</del>"
+        })
+    }
+    if skipping && shown > 0 { html.push("<hr>") }
+    let before = ago(now - old.when)
+    let after = ago(now - new.when)
+    pages.changes_page(url, "${added} lines added, ${removed} removed. Compared: ${before} and ${after}.", html)
+}

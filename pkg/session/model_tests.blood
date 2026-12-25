@@ -90,7 +90,8 @@ priv fn after(fault: Fault, world: World, step: Step) -> Option<World> {
         }
         .Finish { window } => {
             let private = next.panes[window].private
-            let kept = fault == .KeptVisits || keeps_visit(Visit { private, own_page: false, scheme: "https" })
+            let visit = Visit { private, own_page: false, scheme: "https" }
+            let kept = fault == .KeptVisits || keeps_visit(visit) || keeps_snapshot(visit)
             if kept && private { next.leaked = true }
         }
         .SwitchBlocking { window } => {

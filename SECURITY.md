@@ -21,7 +21,9 @@ Use **Report a vulnerability** on the repository's Security tab, not a public is
 - **Blocking fails closed.** If the block rules cannot be loaded, no page is loaded.
 - **Private windows** keep cookies and caches in memory and write no history and no site choices.
   WebKit compiles block rules only into a file, so switching blocking off for a site in a private
-  window writes one, which Vein removes at once. Bookmarks and downloads you make there are kept.
+  window writes one, which Vein removes at once. Bookmarks and downloads you make there, saved Markdown included, are kept.
+- **Watched pages** are the ones you choose for "What changed?". The last two versions of their text are
+  kept until you stop watching.
 - **Downloads** get a safe name, are marked so macOS checks them, and are never opened by Vein.
 - **Vein's own pages** (errors, warnings, reader mode, file viewers) run no scripts, and all text from
   sites is escaped. Raw HTML in a Markdown file is shown as text.
@@ -52,7 +54,7 @@ in these packages needs anything at all. It shows, too, that the compiler refuse
 - **The main package** (`main.blood`, `browser/` and the files beside them) has files, environment,
   clock and C, because it is the browser.
 - Vein does not run in the macOS App Sandbox. It has all the access your account has.
-- History, bookmarks and site choices are plain files in `~/Library/Application Support/Vein`.
+- History, bookmarks, site choices and watched pages are plain, unencrypted files in `~/Library/Application Support/Vein`.
 
 ## How it is tested
 

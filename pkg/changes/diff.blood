@@ -1,0 +1,126 @@
+/// The lines that differ between two texts, by Myers' shortest edit script.
+namespace changes;
+
+@derive(Copy, Eq, Show)
+pub enum Mark { Same, Added, Removed }
+
+pub struct Line { pub mark: Mark, pub text: str }
+
+/// Lines added and removed that are matched up one by one. Texts further apart than this are shown as
+/// all of the old followed by all of the new, since the work grows with the square of it.
+priv const EDITS_FOLLOWED: u64 = 1000
+
+/// Lines of `text` that say something.
+priv fn lines_of(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in text.lines() {
+        if line.trim() != "" { out.push(line.trim()) }
+    }
+    out
+}
+
+/// How to get from `old` to `new`, in order.
+pub fn compare(old: str, new: str) -> Vec<Line> {
+    let before = lines_of(old)
+    let after = lines_of(new)
+    let start: u64 = 0
+    loop {
+        if start >= before.len() || start >= after.len() || before[start] != after[start] { break }
+        start += 1
+    }
+    let end: u64 = 0
+    loop {
+        if start + end >= before.len() || start + end >= after.len() { break }
+        if before[before.len() - 1 - end] != after[after.len() - 1 - end] { break }
+        end += 1
+    }
+    let out: Vec<Line> = []
+    add(mut out, .Same, before, 0, start)
+    middle(mut out, before.slice(start, before.len() - end), after.slice(start, after.len() - end))
+    add(mut out, .Same, before, before.len() - end, before.len())
+    out
+}
+
+priv fn add(mut out: Vec<Line>, mark: Mark, lines: Vec<str>, from: u64, to: u64) {
+    for i in from..to {
+        out.push(Line { mark, text: lines[i].clone() })
+    }
+}
+
+/// How far each diagonal reaches after `edits` edits. Diagonal `k` is at `k + edits`.
+priv fn reach(round: Vec<i64>, k: i64, edits: i64) -> i64 {
+    let at = k + edits
+    if at < 0 || at >= round.len().to_i64() { -1 } else { round[at.to_u64()] }
+}
+
+/// Whether the best way onto diagonal `k` adds a line, and does not remove one.
+priv fn comes_by_adding(previous: Vec<i64>, k: i64, edits: i64) -> bool {
+    k == -edits || (k != edits && reach(previous, k - 1, edits - 1) < reach(previous, k + 1, edits - 1))
+}
+
+priv fn middle(mut out: Vec<Line>, before: Vec<str>, after: Vec<str>) {
+    let n = before.len().to_i64()
+    let m = after.len().to_i64()
+    let rounds: Vec<Vec<i64>> = []
+    let edits: i64 = 0
+    let found = false
+    loop {
+        if found || edits > n + m || edits > EDITS_FOLLOWED.to_i64() { break }
+        let round = Vec.filled<i64>((2 * edits + 1).to_u64(), -1)
+        let k = -edits
+        loop {
+            if k > edits { break }
+            let x: i64 = if edits == 0 {
+                0
+            } else if comes_by_adding(rounds[(edits - 1).to_u64()], k, edits) {
+                reach(rounds[(edits - 1).to_u64()], k + 1, edits - 1)
+            } else {
+                reach(rounds[(edits - 1).to_u64()], k - 1, edits - 1) + 1
+            }
+            loop {
+                let y = x - k
+                if x < 0 || y < 0 || x >= n || y >= m || before[x.to_u64()] != after[y.to_u64()] { break }
+                x += 1
+            }
+            round[(k + edits).to_u64()] = x
+            if x >= n && x - k >= m && x - k == m && x == n { found = true }
+            k += 2
+        }
+        rounds.push(round)
+        edits += 1
+    }
+    if !found {
+        add(mut out, .Removed, before, 0, before.len())
+        add(mut out, .Added, after, 0, after.len())
+        return
+    }
+    // Back from the end, one edit at a time.
+    let steps: Vec<Line> = []
+    let x = n
+    let y = m
+    let left = rounds.len().to_i64() - 1
+    loop {
+        let k = x - y
+        let adding = left > 0 && comes_by_adding(rounds[(left - 1).to_u64()], k, left)
+        let from: i64 = if left == 0 { 0 } else if adding { reach(rounds[(left - 1).to_u64()], k + 1, left - 1) } else { reach(rounds[(left - 1).to_u64()], k - 1, left - 1) + 1 }
+        loop {
+            if x <= from { break }
+            x -= 1
+            y -= 1
+            steps.push(Line { mark: .Same, text: before[x.to_u64()].clone() })
+        }
+        if left == 0 { break }
+        if adding {
+            y -= 1
+            steps.push(Line { mark: .Added, text: after[y.to_u64()].clone() })
+        } else {
+            x -= 1
+            steps.push(Line { mark: .Removed, text: before[x.to_u64()].clone() })
+        }
+        left -= 1
+    }
+    steps.reverse()
+    for step in steps {
+        out.push(step.clone())
+    }
+}

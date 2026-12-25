@@ -1,0 +1,8 @@
+/// What changed between two versions of a page's text. Computes only: no files, no network, no C.
+Package {
+    name: "changes"
+    src: "."
+    caps: []
+    deps: [Dep { name: "pages" }]
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

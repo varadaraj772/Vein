@@ -47,6 +47,9 @@ pub enum Keeper {
 /// Who remembers that blocking was switched off for a site in this window.
 pub fn choice_keeper(private: bool) -> Keeper { if private { .Window } else { .Everyone } }
 
+/// Whether the page's text may be kept on disk, to say later what changed.
+pub fn keeps_snapshot(visit: Visit) -> bool { keeps_visit(visit) }
+
 /// What decides whether a tab may sleep, before its page is asked.
 @derive(Copy)
 pub struct Rest {

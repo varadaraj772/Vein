@@ -1,11 +1,13 @@
 /// Reader mode: the page's article alone, as text, links and pictures that Vein lays out itself.
 namespace vein;
 
-/// Marks the article in a `ScriptResult`.
+/// Marks the article in a `ScriptResult`: to read here, or to save as Markdown.
 priv const ARTICLE: i64 = 2
+priv const ARTICLE_TO_SAVE: i64 = 4
 
 /// Finds the article and describes it as JSON: a title, a byline and a list of blocks. A block has a
-/// kind, and either runs of text with their link, or a picture. No markup of the page's is kept.
+/// kind, and either runs of text with their link, or a picture. No markup of the page's is kept. Without
+/// an article the answer is empty, or the whole page if `WHOLE` is replaced by `true`.
 priv const FIND_ARTICLE: str = r#"
 (() => {
   const SKIP = 'nav, aside, footer, form, script, style, noscript, button, iframe, svg, [aria-hidden="true"], [role="navigation"], [role="complementary"], [hidden]';
@@ -23,7 +25,7 @@ priv const FIND_ARTICLE: str = r#"
     const bonus = node.matches('article, main, [role="main"]') ? 1.5 : 1;
     if (score * bonus > best) { best = score * bonus; root = node; }
   }
-  if (!root || best < 200) return '';
+  if (!root || best < 200) { if (!WHOLE || !document.body) return ''; root = document.body; }
   const runs = node => {
     const out = [];
     const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
@@ -66,7 +68,7 @@ priv fn toggle_reader(mut b: Browser, at: Place) needs { Host } fails { std.Malf
         return
     }
     let tab = b.windows[at.window].tabs[at.tab]
-    if tab.url != BLANK { Events.run_script(tab.view, c_name(FIND_ARTICLE)?, ARTICLE) }
+    if tab.url != BLANK { Events.run_script(tab.view, c_name(FIND_ARTICLE.replace("WHOLE", "false"))?, ARTICLE) }
 }
 
 priv fn show_article(mut b: Browser, at: Place, json: str) needs { Host } fails { std.Malformed } {
@@ -78,4 +80,32 @@ priv fn show_article(mut b: Browser, at: Place, json: str) needs { Host } fails 
     let url = b.windows[at.window].tabs[at.tab].url.clone()
     write_page(mut b, at, url, pages.article_html(article))?
     b.windows[at.window].tabs[at.tab].reading = true
+}
+
+/// Saves the page's article, or all of its text, as a Markdown file in Downloads.
+priv fn save_markdown(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
+    let tab = b.windows[at.window].tabs[at.tab]
+    if tab.url == BLANK || (tab.own_page && !tab.reading) { return nothing_to(b, "save")? }
+    Events.run_script(tab.view, c_name(FIND_ARTICLE.replace("WHOLE", "true"))?, ARTICLE_TO_SAVE)
+}
+
+priv fn write_markdown(mut b: Browser, at: Place, json: str) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let .Some(article) = pages.read_article(json) else { return nothing_to(b, "save")? }
+    let url = b.windows[at.window].tabs[at.tab].url.clone()
+    let title: str = if article.title.trim() == "" { address.host_of(url) } else { article.title.clone() }
+    // The ending goes on last, so a long title cannot push it out.
+    let name = records.safe_name(title)
+    let short = name[0..name.floor_char_boundary(150)].trim()
+    let folder = downloads_folder(b)?
+    std.sys.Fs.make_dir_all(folder)?
+    let path = free_path(folder, "${short}.md", b.downloads)?
+    std.sys.Fs.write_atomic(path, std.bytes.of_str(pages.article_markdown(article, url)))?
+    std.sys.Stdio.eprintln("vein: saved a page as Markdown")
+    b.downloads.push(Download { handle: NO_VIEW, path, state: .Done })
+    show_downloads(b)?
+}
+
+priv fn nothing_to(b: Browser, what: str) needs { Host } fails { std.Malformed } {
+    std.sys.Stdio.eprintln("vein: nothing to ${what} on this page")
+    if !b.options.hidden { show_message(b.app, "Nothing to ${what} here", "Open a web page first.")? }
 }

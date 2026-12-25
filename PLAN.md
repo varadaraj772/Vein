@@ -21,8 +21,8 @@ blocking on by default.
 
 - [x] Cmd-K fuzzy search over tabs, history, bookmarks and actions
 - [x] Viewers for CSV, Markdown, YAML and Mermaid, with "show raw"
-- [ ] Save page as Markdown
-- [ ] "What changed?" for chosen pages: local snapshots, never from private windows
+- [x] Save page as Markdown
+- [x] "What changed?" for chosen pages: local snapshots, never from private windows
 - [x] Sleeping inactive tabs
 
 ## Phase 3: AI sidebar

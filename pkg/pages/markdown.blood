@@ -1,0 +1,99 @@
+/// An article as a Markdown file.
+namespace pages;
+
+/// `text` on one line, with every sign Markdown would act on taken literally.
+priv fn literal(text: str) -> str {
+    let out: str = ""
+    let space = false
+    for c in text.chars() {
+        if c <= 32 || c == 127 || c == 0xA0 {
+            space = true
+            continue
+        }
+        if space { out.push(" ") }
+        space = false
+        // ASCII signs only; any of them may follow a backslash.
+        let sign = (c >= '!' && c <= '/') || (c >= ':' && c <= '@') || (c >= '[' && c <= '`') || (c >= '{' && c <= '~')
+        let common = c == ',' || c == '\'' || c == '"' || c == '/' || c == ';' || c == '?' || c == '%' || c == '$'
+        if sign && !common { out.push("\\") }
+        std.text.push_scalar(mut out, c)
+    }
+    if space { out.push(" ") }
+    out
+}
+
+/// An address inside `<` and `>`, or "" if it is not a web address.
+priv fn target(url: str) -> str {
+    let scheme = address.scheme_of(url)
+    if scheme != "https" && scheme != "http" || !url.starts_with("http") { return "" }
+    url.replace("\\", "%5C").replace("<", "%3C").replace(">", "%3E").replace("\n", "").replace("\r", "").replace("\0", "")
+}
+
+priv fn runs_markdown(runs: Vec<Run>) -> str {
+    let out: str = ""
+    for run in runs {
+        let text = literal(run.text)
+        let link = target(run.link)
+        if link == "" || text.trim() == "" {
+            out.push(text)
+        } else {
+            let label = text.trim()
+            let before: str = if text.starts_with(" ") { " " } else { "" }
+            let after: str = if text.ends_with(" ") { " " } else { "" }
+            out.push("${before}[${label}](<${link}>)${after}")
+        }
+    }
+    out.trim()
+}
+
+/// Code as it is, in a fence longer than any inside it.
+priv fn code_markdown(runs: Vec<Run>) -> str {
+    let code: str = ""
+    for run in runs {
+        code.push(run.text.replace("\0", "").replace("\r", "\n"))
+    }
+    let fence: str = "```"
+    loop {
+        if !code.contains(fence) { break }
+        fence.push("`")
+    }
+    "${fence}\n${code}\n${fence}"
+}
+
+priv fn block_markdown(block: Block) -> str {
+    if block.kind == "pre" { return code_markdown(block.runs) }
+    let text = runs_markdown(block.runs)
+    if block.kind == "img" {
+        let source = target(block.source)
+        return if source == "" { "" } else { "![${text}](<${source}>)" }
+    }
+    if text == "" { return "" }
+    let marks: Vec<(str, str)> = [("h1", "# "), ("h2", "## "), ("h3", "### "), ("h4", "#### "), ("h5", "##### "), ("h6", "###### "), ("li", "- "), ("blockquote", "> ")]
+    for (kind, mark) in marks {
+        if block.kind == kind { return "${mark}${text}" }
+    }
+    text
+}
+
+/// The file: title, where it came from, byline, then the article.
+pub fn article_markdown(article: Article, url: str) -> str {
+    let title = literal(article.title).trim()
+    let link = target(url)
+    let out: str = if title == "" { "" } else { "# ${title}\n\n" }
+    if link != "" { out.push("<${link}>\n\n") }
+    if article.byline != "" {
+        let byline = literal(article.byline).trim()
+        out.push("${byline}\n\n")
+    }
+    let in_list = false
+    for block in article.blocks {
+        let text = block_markdown(block)
+        if text == "" { continue }
+        let item = block.kind == "li"
+        if in_list && !item { out.push("\n") }
+        out.push(text)
+        out.push(if item { "\n" } else { "\n\n" })
+        in_list = item
+    }
+    out
+}

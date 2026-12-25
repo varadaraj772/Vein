@@ -610,7 +610,68 @@ pause 5"
     same "other text stays text" "$(line viewer-rest 4 'js: ')" "0 text/plain"
 }
 
-all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette sidebar sleep viewers"
+check_save() {
+    drive save "go $site/article
+wait
+key cmd+s
+pause 5
+go $site/two
+wait
+key cmd+s
+pause 5
+key cmd+shift+j
+report"
+    file="$work/data-save/downloads/On veins!.md"
+    same "title and address" "$(sed -n '1p;3p' "$file" | tr '\n' ' ')" "# On veins\\! <$site/article> "
+    grep -qF "[More](<$site/next>)" "$file" || fail "save: the link is missing"
+    grep -qF '\<b\>' "$file" || fail "save: text was not kept literal"
+    if grep -q "Menu words" "$file"; then fail "save: the menu was saved too"; fi
+    grep -q "The quick brown fox" "$work/data-save/downloads/two.md" || fail "save: a page without an article"
+    same "listed with downloads" "$(rows save 1)" "*two.md, On veins!.md"
+}
+
+check_changes() {
+    drive changes "go $site/news
+wait
+key cmd+shift+d
+key cmd+k
+type watch page
+press Return
+pause 5
+key cmd+shift+d
+key cmd+r
+wait
+key cmd+shift+d
+wait
+js [...document.querySelectorAll('ins, del')].map(line => line.tagName + ' ' + line.textContent).join(', ')
+js document.body.textContent.includes('<b>The end') + ''
+report
+key cmd+shift+n
+wait
+go $site/news
+wait
+key cmd+shift+d
+pause 5
+key cmd+w
+pause 5"
+    same "what changed" "$(line changes 1 'js: ')" "DEL Edition 1, INS Edition 2"
+    same "around it, as text" "$(line changes 2 'js: ')" true
+    same "at the same address" "$(line changes 1 'url: ')" "$site/news"
+    same "what it said" "$(grep '^vein: ' "$work/changes.txt" | tr '\n' ',')" "vein: This page is not watched,vein: Watching this page,vein: Nothing has changed yet,vein: a watched page has changed,vein: Private windows are not watched,"
+    if grep -rq "Edition 3" "$work/data-changes"; then fail "a private window's page was kept"; fi
+    [ "$(cat "$work"/data-changes/watched/*.new | grep -c 'Edition 2')" = 1 ] || fail "the last version was not kept"
+    # Later, the choice is remembered; then the page is let go.
+    drive changes "go $site/news
+wait
+key cmd+k
+type watch page
+press Return
+pause 3"
+    same "remembered, then let go" "$(grep '^vein: ' "$work/changes.txt" | tr '\n' ',')" "vein: a watched page has changed,vein: No longer watching this page,"
+    [ -z "$(ls "$work/data-changes/watched")" ] || fail "a page let go left something behind"
+}
+
+all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette sidebar sleep viewers save changes"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

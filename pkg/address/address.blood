@@ -99,6 +99,9 @@ pub fn without_login(url: str) -> str {
     "${url[0..start]}${url[start + at + 1..url.len()]}"
 }
 
+/// `url` without its `#fragment`, which names a place on the page and not another page.
+pub fn without_fragment(url: str) -> str { url[0..(url.find("#") ?? url.len())].clone() }
+
 pub fn has_login(url: str) -> bool {
     let .Some(parsed) = parse_url(url) else { return false }
     parsed.userinfo != ""
