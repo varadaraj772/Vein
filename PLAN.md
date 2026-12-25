@@ -9,20 +9,20 @@
 
 5. Address bar with search, back, forward, reload and loading progress.
 6. Tabs.
+7. The standard Edit, View and Window menus.
 
 ## Next
 
 A browser for daily use, in this order:
 
-1. The standard Edit and Window menus.
-2. HTTPS first, with a warning before plain HTTP.
-3. The per-site blocking switch in the window.
-4. History, bookmarks, downloads, find in page, zoom, private window.
-5. Command palette.
-6. Vertical tab sidebar, and sleeping inactive tabs.
-7. Reader mode.
-8. Start page and theme.
-9. AI sidebar.
+1. HTTPS first, with a warning before plain HTTP.
+2. The per-site blocking switch in the window.
+3. History, bookmarks, downloads, find in page, zoom, private window.
+4. Command palette.
+5. Vertical tab sidebar, and sleeping inactive tabs.
+6. Reader mode.
+7. Start page and theme.
+8. AI sidebar.
 
 ## Later
 

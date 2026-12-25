@@ -137,7 +137,24 @@ report"
     [ ! -s "$work/last.txt" ] || fail "closing the last tab did not quit"
 }
 
-all="navigation tabs popups"
+check_menus() {
+    # Copy and paste themselves are not pressed: the clipboard belongs to whoever is using the Mac.
+    drive menus "menus
+perform selectAll:
+pause 5
+js getSelection().toString().includes('quick brown fox')
+key cmd+l
+perform selectAll:"
+    for item in "Undo undo: 8+z" "Redo redo: 9+z" "Cut cut: 8+x" "Copy copy: 8+c" "Paste paste: 8+v" \
+        "Select All selectAll: 8+a"; do
+        grep -qF "menu: Edit > $item" "$work/menus.txt" || fail "no menu item: $item"
+    done
+    twice=$(sed -n 's/^menu: .* \([0-9a-f]*+.\)$/\1/p' "$work/menus.txt" | sort | uniq -d)
+    same "shortcuts used twice" "$twice" ""
+    same "Select All in the page" "$(line menus 1 'js: ')" 1
+}
+
+all="navigation tabs popups menus"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

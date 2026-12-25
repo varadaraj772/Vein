@@ -35,18 +35,63 @@ priv fn add_separator(menu: Obj) needs { Host } {
     Cocoa.add_item(menu, Cocoa.separator(Cocoa.menu_item_class()))
 }
 
+/// A command macOS itself carries out, on whatever has the keyboard.
+priv struct Standard { title: str, action: str, key: str = "", modifiers: u64 = COMMAND_KEY }
+
+priv fn add_standard(menu: Obj, items: Vec<Standard>) needs { Host } fails { std.Malformed } {
+    for item in items {
+        if item.title == "" {
+            add_separator(menu)
+        } else {
+            Cocoa.add_item(menu, menu_item(item.title, item.action, item.key, item.modifiers)?)
+        }
+    }
+}
+
+priv fn edit_items() -> Vec<Standard> {
+    [
+        Standard { title: "Undo", action: "undo:", key: "z" },
+        Standard { title: "Redo", action: "redo:", key: "z", modifiers: COMMAND_KEY | SHIFT_KEY },
+        Standard { title: "", action: "" },
+        Standard { title: "Cut", action: "cut:", key: "x" },
+        Standard { title: "Copy", action: "copy:", key: "c" },
+        Standard { title: "Paste", action: "paste:", key: "v" },
+        Standard { title: "Paste and Match Style", action: "pasteAsPlainText:", key: "v", modifiers: COMMAND_KEY | SHIFT_KEY | OPTION_KEY },
+        Standard { title: "Delete", action: "delete:" },
+        Standard { title: "Select All", action: "selectAll:", key: "a" },
+    ]
+}
+
 priv fn install_menus(app: Obj) needs { Host } fails { std.Malformed } {
     let bar = Cocoa.new(Cocoa.menu_class())
 
     let app_menu = add_menu(bar, "Vein")?
+    add_standard(app_menu, [Standard { title: "About Vein", action: "orderFrontStandardAboutPanel:" }])?
+    add_separator(app_menu)
     add_commands(app_menu, .App)?
     add_separator(app_menu)
-    Cocoa.add_item(app_menu, menu_item("Quit Vein", "terminate:", "q", COMMAND_KEY)?)
+    add_standard(app_menu, [
+        Standard { title: "Hide Vein", action: "hide:", key: "h" },
+        Standard { title: "Hide Others", action: "hideOtherApplications:", key: "h", modifiers: COMMAND_KEY | OPTION_KEY },
+        Standard { title: "Show All", action: "unhideAllApplications:" },
+        Standard { title: "", action: "" },
+        Standard { title: "Quit Vein", action: "terminate:", key: "q" },
+    ])?
 
     add_commands(add_menu(bar, "File")?, .File)?
-    add_commands(add_menu(bar, "View")?, .View)?
+    add_standard(add_menu(bar, "Edit")?, edit_items())?
+    let view_menu = add_menu(bar, "View")?
+    add_commands(view_menu, .View)?
+    add_separator(view_menu)
+    add_standard(view_menu, [Standard { title: "Enter Full Screen", action: "toggleFullScreen:", key: "f", modifiers: COMMAND_KEY | CONTROL_KEY }])?
     add_commands(add_menu(bar, "History")?, .History)?
     let window_menu = add_menu(bar, "Window")?
+    add_standard(window_menu, [
+        Standard { title: "Minimize", action: "performMiniaturize:", key: "m" },
+        Standard { title: "Zoom", action: "performZoom:" },
+        Standard { title: "Close Window", action: "performClose:", key: "w", modifiers: COMMAND_KEY | SHIFT_KEY },
+        Standard { title: "", action: "" },
+    ])?
     add_commands(window_menu, .Window)?
     Cocoa.set_windows_menu(app, window_menu)
 

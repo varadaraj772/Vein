@@ -19,6 +19,30 @@ bool vein_press(const char *key, uint64_t modifiers)
     return [NSApp.mainMenu performKeyEquivalent:event];
 }
 
+// The menus as text, one item per line: title, action, shortcut.
+const char *vein_menu_text(void)
+{
+    NSMutableString *out = [NSMutableString new];
+    for (NSMenuItem *menu in NSApp.mainMenu.itemArray) {
+        for (NSMenuItem *item in menu.submenu.itemArray) {
+            if (!item.isSeparatorItem) {
+                [out appendFormat:@"menu: %@ > %@ %@ %lx+%@\n", menu.submenu.title, item.title,
+                    NSStringFromSelector(item.action), item.keyEquivalentModifierMask >> 17, item.keyEquivalent];
+            }
+        }
+    }
+    static NSString *kept;
+    kept = out;
+    return kept.UTF8String;
+}
+
+// Has the control or page that holds the keyboard carry out a standard menu command.
+bool vein_perform(void *window_handle, const char *action)
+{
+    NSResponder *first = ((__bridge NSWindow *)window_handle).firstResponder;
+    return [first tryToPerform:sel_registerName(action) with:nil];
+}
+
 // Draws the window, which need not be on screen, and the given page into a PNG file.
 void vein_snapshot(void *window_handle, void *view_handle, const char *path)
 {

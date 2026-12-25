@@ -36,7 +36,8 @@ blood run                          # open the browser
 blood build vein.main -o vein      # or build a binary, then run ./vein
 ```
 
-Quit with Cmd-Q or the window's close button. Every other shortcut is in the menus.
+Quit with Cmd-Q or the window's close button. Every other shortcut is in the menus, which include the
+usual Edit, View and Window commands.
 
 ### The app bundle
 

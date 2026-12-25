@@ -5,6 +5,8 @@
 ///   key KEYS     press a menu shortcut, such as cmd+shift+b
 ///   wait         until the page has a title and has settled, for up to 20 seconds
 ///   pause N      let N tenths of a second pass
+///   menus        print every menu item
+///   perform SEL  carry out a standard command, such as selectAll:, where the keyboard is
 ///   js CODE      run a script on the page and print its result
 ///   shot FILE    save a picture of the window as PNG
 ///   report       print the page's state; the run fails if nothing loaded
@@ -89,6 +91,10 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
             std.sys.Stdio.eprintln("vein: no shortcut ${rest}")
             s.failed = true
         }
+    } else if word == "menus" {
+        std.sys.Stdio.write_out(Events.menu_text() ?? "")?
+    } else if word == "perform" {
+        if !Events.perform(b.windows[window].chrome.window, c_name(rest)?) { s.failed = true }
     } else if word == "js" || word == "shot" {
         let at = active_place(b)
         let view = b.windows[at.window].tabs[at.tab].view
