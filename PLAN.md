@@ -13,16 +13,16 @@
 8. HTTPS first, with a warning before plain HTTP.
 9. A switch in the window that turns blocking off for one site.
 10. History, bookmarks, downloads, find in page, zoom and private windows.
+11. Command palette.
 
 ## Next
 
 A browser for daily use, in this order:
 
-1. Command palette.
-2. Vertical tab sidebar, and sleeping inactive tabs.
-3. Reader mode.
-4. Start page and theme.
-5. AI sidebar.
+1. Vertical tab sidebar, and sleeping inactive tabs.
+2. Reader mode.
+3. Start page and theme.
+4. AI sidebar.
 
 ## Later
 

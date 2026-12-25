@@ -22,6 +22,7 @@ priv enum Command {
     ZoomIn,
     ZoomOut,
     ZoomReset,
+    ShowPalette,
     NewTab,
     CloseTab,
     ReopenTab,
@@ -60,6 +61,7 @@ priv fn entries() -> Vec<Entry> {
         Entry { command: .ReopenTab, menu: .File, title: "Reopen Closed Tab", key: "t", modifiers: COMMAND_KEY | SHIFT_KEY },
         Entry { command: .Reload, menu: .View, title: "Reload Page", key: "r" },
         Entry { command: .Stop, menu: .View, title: "Stop Loading", key: "." },
+        Entry { command: .ShowPalette, menu: .View, title: "Command Palette…", key: "k" },
         Entry { command: .Find, menu: .View, title: "Find in Page…", key: "f" },
         Entry { command: .FindNext, menu: .View, title: "Find Next", key: "g" },
         Entry { command: .FindPrevious, menu: .View, title: "Find Previous", key: "g", modifiers: COMMAND_KEY | SHIFT_KEY },
@@ -85,6 +87,18 @@ priv fn entries() -> Vec<Entry> {
         Entry { command: .GoToTab { n: 8 }, menu: .Window, title: "Tab 8", key: "8" },
         Entry { command: .GoToTab { n: 9 }, menu: .Window, title: "Last Tab", key: "9" },
     ]
+}
+
+/// `⇧⌘T`, in the order macOS writes it.
+priv fn shortcut_text(entry: Entry) -> str {
+    if entry.key == "" { return "" }
+    let out: str = ""
+    if (entry.modifiers & CONTROL_KEY) != 0 { out.push("⌃") }
+    if (entry.modifiers & OPTION_KEY) != 0 { out.push("⌥") }
+    if (entry.modifiers & SHIFT_KEY) != 0 { out.push("⇧") }
+    if (entry.modifiers & COMMAND_KEY) != 0 { out.push("⌘") }
+    out.push(std.text.upper(entry.key))
+    out
 }
 
 priv fn tag_of(command: Command) -> u64 {

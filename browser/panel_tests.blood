@@ -1,0 +1,12 @@
+namespace vein;
+
+test "every word must match, in any order and case" {
+    assert matches("", "Anything", "")
+    assert matches("test NEWS", "The News", "https://a.test/")
+    assert !matches("news other", "The News", "https://a.test/")
+}
+
+test "shortcuts are written as macOS writes them" {
+    assert shortcut_text(Entry { command: .ReopenTab, menu: .File, title: "", key: "t", modifiers: COMMAND_KEY | SHIFT_KEY }) == "⇧⌘T"
+    assert shortcut_text(Entry { command: .Stop, menu: .File, title: "", key: "" }) == ""
+}

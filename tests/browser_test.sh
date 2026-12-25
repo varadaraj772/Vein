@@ -328,7 +328,48 @@ click Show downloads"
     xattr "$folder/_.._notes.txt" | grep -q com.apple.quarantine || fail "a download is not quarantined"
 }
 
-all="navigation tabs popups menus https history bookmarks private find_and_zoom downloads"
+check_palette() {
+    drive palette "key cmd+d
+go $site/two
+wait
+key cmd+t
+go $site/three
+wait
+key cmd+k
+type tw
+report
+press Return
+wait
+report
+key cmd+k
+type start
+report
+press Return
+wait
+report
+key cmd+k
+type new tab
+press Return
+wait
+report
+key cmd+k
+type tab
+report
+press Escape
+key cmd+k
+type no such thing
+report"
+    # "tw": the tab, no command, no bookmark, the page in history, then a web search.
+    same "finds a tab first" "$(rows palette 1)" "*two, two, tw"
+    same "goes to the tab" "$(tabs palette 2)" "*two, three"
+    same "a bookmark hides its history row" "$(rows palette 3)" "*start, start"
+    same "opens a bookmark" "$(tabs palette 4)" "*start, three"
+    same "runs a command" "$(tabs palette 5)" " start, three,*New Tab"
+    rows palette 6 | grep -q "Reopen Closed Tab" || fail "palette: no commands listed"
+    same "nothing found" "$(rows palette 7)" "*no such thing"
+}
+
+all="navigation tabs popups menus https history bookmarks private find_and_zoom downloads palette"
 running=""
 for group in ${*:-$all}; do
     "check_$group" &

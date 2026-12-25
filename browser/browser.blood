@@ -260,6 +260,7 @@ priv fn run_command(mut b: Browser, command: Command) needs { Host } fails { std
         .ShowBookmarks => toggle_panel(mut b, at.window, .Bookmarks)?
         .ShowHistory => toggle_panel(mut b, at.window, .History)?
         .ClearHistory => forget_everything(mut b)?
+        .ShowPalette => toggle_panel(mut b, at.window, .Everything)?
         .ShowDownloads => toggle_panel(mut b, at.window, .Downloads)?
         .Find => open_find(b, at.window)
         .FindNext => find(b, at.window, false)?

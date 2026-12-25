@@ -12,6 +12,7 @@ system `WKWebView`. It ships no browser engine of its own.
   loading line. A page that fails to load says why.
 - Tabs in a list beside the page: new, close, reopen with its history, Cmd-1 to Cmd-9. Links that
   ask for a new window open as tabs; pages cannot open one unasked.
+- A command palette (Cmd-K) that finds open tabs, bookmarks, history and every command.
 - History, bookmarks, several windows, and private windows that save nothing. Find in page and zoom.
 - Downloads go to your Downloads folder, marked so macOS checks them. Vein never opens one.
 - Ads and trackers are blocked before the first page loads, using

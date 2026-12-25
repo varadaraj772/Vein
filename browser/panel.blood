@@ -2,11 +2,14 @@
 namespace vein;
 
 @derive(Copy, Eq)
-priv enum PanelMode { History, Bookmarks, Downloads }
+priv enum PanelMode { Everything, History, Bookmarks, Downloads }
 
 /// What choosing a row does.
 priv enum Choice {
     Open { url: str },
+    /// Go to the tab that shows this view.
+    Tab { view: Obj },
+    Run { command: Command },
     /// Show the file in the Finder, or stop it if it is still coming.
     Download { path: str },
 }
@@ -17,6 +20,8 @@ priv const PANEL_WIDTH: f64 = 620.0
 priv const PANEL_HEIGHT: f64 = 420.0
 priv const PANEL_ROW: f64 = 30.0
 priv const ROWS_SHOWN: u64 = 100
+/// History pages the command palette lists.
+priv const PALETTE_HISTORY: u64 = 20
 
 /// Its rows are what the list shows, in order. Closed when there is no mode.
 priv struct Panel { mode: Option<PanelMode> = .None, rows: Vec<Row> = [], selected: u64 = 0 }
@@ -61,9 +66,43 @@ priv fn download_rows(mut rows: Vec<Row>, downloads: Vec<Download>, query: str) 
     }
 }
 
+/// Tabs, then commands, bookmarks and history, and at the end a way to look the words up.
+priv fn everything_rows(b: Browser, mut rows: Vec<Row>, query: str) {
+    for window in b.windows {
+        for tab in window.tabs {
+            add_match(mut rows, query, tab_name(tab), "Tab", .Tab { view: tab.view })
+        }
+    }
+    for entry in entries() {
+        if entry.command is .GoToTab { .. } || entry.command == .ShowPalette { continue }
+        add_match(mut rows, query, entry.title, shortcut_text(entry), .Run { command: entry.command })
+    }
+    if query.trim() == "" { return }
+    let found = rows.len()
+    bookmark_rows(mut rows, b.bookmarks, query)
+    let history: Vec<Row> = []
+    history_rows(mut history, b.history, query)
+    let history_shown: u64 = 0
+    for row in history {
+        if history_shown == PALETTE_HISTORY { break }
+        let known = false
+        for i in found..rows.len() {
+            if rows[i].detail == row.detail { known = true }
+        }
+        if !known {
+            rows.push(row.clone())
+            history_shown += 1
+        }
+    }
+    let url = resolve_input(query)
+    let detail: str = if url.starts_with(SEARCH_URL) { "Search the web" } else { "Open this address" }
+    rows.push(Row { title: query.trim(), detail, choice: .Open { url } })
+}
+
 priv fn panel_rows(b: Browser, mode: PanelMode, query: str) -> Vec<Row> needs { Host } {
     let rows: Vec<Row> = []
     match mode {
+        .Everything => everything_rows(b, mut rows, query)
         .History => history_rows(mut rows, b.history, query)
         .Bookmarks => bookmark_rows(mut rows, b.bookmarks, query)
         .Downloads => download_rows(mut rows, b.downloads, query)
@@ -73,6 +112,7 @@ priv fn panel_rows(b: Browser, mode: PanelMode, query: str) -> Vec<Row> needs { 
 
 priv fn panel_hint(mode: PanelMode) -> str {
     match mode {
+        .Everything => "Go to a tab, page or command"
         .History => "Search history"
         .Bookmarks => "Search bookmarks"
         .Downloads => "Search downloads"
@@ -128,7 +168,7 @@ priv fn search_panel(mut b: Browser, window: u64, query: str) needs { Host } fai
     show_rows(b, window)?
 }
 
-priv fn panel_key(mut b: Browser, window: u64, key: Key) needs { Host } fails { std.Malformed } {
+priv fn panel_key(mut b: Browser, window: u64, key: Key) needs { Host } fails { std.sys.IoError, std.Malformed } {
     let count = b.windows[window].panel.rows.len()
     let selected = b.windows[window].panel.selected
     match key {
@@ -144,12 +184,22 @@ priv fn select_row(mut b: Browser, window: u64, row: u64) needs { Host } fails {
     show_rows(b, window)?
 }
 
-priv fn choose_row(mut b: Browser, window: u64, row: u64) needs { Host } fails { std.Malformed } {
+priv fn choose_row(mut b: Browser, window: u64, row: u64) needs { Host } fails { std.sys.IoError, std.Malformed } {
     if row >= b.windows[window].panel.rows.len() { return }
     let choice = b.windows[window].panel.rows[row].choice.clone()
     close_panel(mut b, window)
     let at = Place { window, tab: b.windows[window].active }
     match choice {
+        .Tab { view } => {
+            if find_tab(b, view) is .Some(found) {
+                select_tab(mut b, found)?
+                if found.window != window && !b.options.hidden {
+                    Cocoa.make_key_and_order_front(b.windows[found.window].chrome.window, .None)
+                }
+                b.current = found.window
+            }
+        }
+        .Run { command } => run_command(mut b, command)?
         .Open { url } => load(mut b, at, url)?
         .Download { path } => act_on_download(b, path)?
     }
