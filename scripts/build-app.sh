@@ -21,6 +21,15 @@ for points in 16 32 128 256 512; do
 done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/Vein.icns"
 
+# The accent color. Only Xcode has the tool, not the Command Line Tools; without it macOS uses its own blue.
+if actool=$(xcrun --find actool 2>/dev/null); then
+    "$actool" packaging/Assets.xcassets --compile "$app/Contents/Resources" --platform macosx \
+        --minimum-deployment-target 15.0 --accent-color AccentColor \
+        --output-partial-info-plist build/assets.plist >/dev/null
+else
+    echo "note: no Xcode, so controls keep the system's accent color" >&2
+fi
+
 "$BLOOD" build vein.main -o "$app/Contents/MacOS/vein"
 
 version=$(sed -n 's/^ *version: "\(.*\)"$/\1/p' package.blood)

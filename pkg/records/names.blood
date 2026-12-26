@@ -70,6 +70,12 @@ pub fn numbered(name: str, n: u64) -> str {
     "${stem} ${n}${ending}"
 }
 
+/// `path` with `~` for the home folder.
+pub fn short_path(path: str, home: str) -> str {
+    if home == "" || home == "/" || !path.starts_with("${home}/") { return path.clone() }
+    "~${path[home.len()..path.len()]}"
+}
+
 pub fn file_name(path: str) -> str {
     let slash = std.text.rfind(path, "/") ?? { return path.clone() }
     path[slash + 1..path.len()].clone()

@@ -567,6 +567,7 @@ report"
 
 check_search() {
     drive search "key cmd+t
+wait
 report
 key cmd+,
 set The address of another = $site/find?a=%s&b=1
@@ -1050,10 +1051,10 @@ key cmd+p
 pause 5
 print-to $work/page.pdf
 key cmd+p
-pause 15
+until $work/page.pdf
 print-to $work/frame.pdf
 js frames[0].document.querySelector('button').click()
-pause 15
+until $work/frame.pdf
 go $site/article
 wait
 key cmd+s
@@ -1195,12 +1196,19 @@ pause 3"
 }
 
 all="reader navigation tabs popups menus https certificates login history bookmarks private find_and_zoom downloads palette toolbar_menu layout settings clearing search tab_menu page_menu stop icons move_tab links_from_apps restore tabs_on_top sidebar sleep viewers save paper access changes"
-running=""
+running="" count=0
+finish() {
+    for started in $running; do wait "$started" || fail "a group stopped early"; done
+    running=""
+}
 for group in ${*:-$all}; do
     "check_$group" &
     running="$running $!"
+    count=$((count + 1))
+    # So many at once that they do not wait for each other, and leave the Mac usable.
+    if [ $((count % 12)) = 0 ]; then finish; fi
 done
-for group in $running; do wait "$group" || fail "a group stopped early"; done
+finish
 
 if [ -s "$work/failures" ]; then echo "$(wc -l <"$work/failures") failure(s)"; exit 1; fi
 echo "PASS: browser"

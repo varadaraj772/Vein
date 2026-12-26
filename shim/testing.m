@@ -86,10 +86,10 @@ const char *vein_frame_text(void *window_handle, const char *hint)
 // its text. Buttons are only pressed.
 bool vein_set_control(void *window_handle, const char *hint, const char *value)
 {
-    NSTabView *pages = ((__bridge NSWindow *)window_handle).contentView.subviews.firstObject;
-    for (NSTabViewItem *page in pages.tabViewItems) {
-        [pages selectTabViewItem:page];
-        NSControl *control = (NSControl *)view_with_hint(page.view, @(hint), NSControl.class);
+    NSTabViewController *pages = (NSTabViewController *)((__bridge NSWindow *)window_handle).contentViewController;
+    for (NSUInteger page = 0; page < pages.tabViewItems.count; page++) {
+        pages.selectedTabViewItemIndex = page;
+        NSControl *control = (NSControl *)view_with_hint(pages.tabViewItems[page].viewController.view, @(hint), NSControl.class);
         if (!control) {
             continue;
         }
@@ -119,34 +119,63 @@ bool vein_perform(void *window_handle, const char *action)
     return [first tryToPerform:sel_registerName(action) with:nil];
 }
 
-// Draws the window, which need not be on screen, and the given page into a PNG file.
+static NSBitmapImageRep *drawing_of(NSView *view)
+{
+    NSBitmapImageRep *bitmap = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
+    [view cacheDisplayInRect:view.bounds toBitmapImageRep:bitmap];
+    return bitmap;
+}
+
+// The page as WebKit draws it, which is in another process; nil if it does not answer.
+static NSImage *drawing_of_page(WKWebView *page)
+{
+    __block NSImage *drawn;
+    __block BOOL done = NO;
+    [page takeSnapshotWithConfiguration:nil completionHandler:^(NSImage *image, NSError *error) {
+        drawn = image;
+        done = YES;
+    }];
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10];
+    while (!done && deadline.timeIntervalSinceNow > 0) {
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+    }
+    return drawn;
+}
+
+// Draws the window, title bar included, into a PNG file. It need not be on screen. The given page is drawn
+// in its place, and what lies over it after that.
 void vein_snapshot(void *window_handle, void *view_handle, const char *path)
 {
     @autoreleasepool {
-        NSView *root = ((__bridge NSWindow *)window_handle).contentView;
+        NSWindow *window = (__bridge NSWindow *)window_handle;
         WKWebView *page = (__bridge WKWebView *)view_handle;
-        [root layoutSubtreeIfNeeded];
-        NSBitmapImageRep *bitmap = [root bitmapImageRepForCachingDisplayInRect:root.bounds];
-        [root cacheDisplayInRect:root.bounds toBitmapImageRep:bitmap];
+        NSView *frame = window.contentView.superview;
+        [frame layoutSubtreeIfNeeded];
+        BOOL has_page = page.window == window && !page.isHiddenOrHasHiddenAncestor;
+        NSImage *drawn = has_page ? drawing_of_page(page) : nil;
 
-        __block BOOL done = NO;
-        [page takeSnapshotWithConfiguration:nil completionHandler:^(NSImage *image, NSError *error) {
-            [NSGraphicsContext saveGraphicsState];
-            NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
-            NSRect frame = [page convertRect:page.bounds toView:root];
-            if (page.window == root.window && !page.isHiddenOrHasHiddenAncestor) {
-                [image drawInRect:frame];
-            }
-            [NSGraphicsContext restoreGraphicsState];
-            done = YES;
+        NSBitmapImageRep *bitmap = [frame bitmapImageRepForCachingDisplayInRect:frame.bounds];
+        [NSGraphicsContext saveGraphicsState];
+        NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+        [window.effectiveAppearance performAsCurrentDrawingAppearance:^{
+            [NSColor.windowBackgroundColor setFill];
+            NSRectFill(frame.bounds);
         }];
-        NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10];
-        while (!done && deadline.timeIntervalSinceNow > 0) {
-            [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode
-                                   beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+        [drawing_of(frame) drawInRect:frame.bounds];
+        if (has_page) {
+            [drawn drawInRect:[page convertRect:page.bounds toView:frame]];
+            NSRectClip([page convertRect:page.bounds toView:frame]);
+            BOOL above = NO;
+            for (NSView *view in window.contentView.subviews) {
+                if (above && !view.hidden) {
+                    [drawing_of(view) drawInRect:[view convertRect:view.bounds toView:frame] fromRect:NSZeroRect
+                                       operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:NO hints:nil];
+                }
+                above = above || [page isDescendantOf:view];
+            }
         }
-        NSData *png = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
-        [png writeToFile:@(path) atomically:YES];
+        [NSGraphicsContext restoreGraphicsState];
+        [[bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:@(path) atomically:YES];
     }
 }
 

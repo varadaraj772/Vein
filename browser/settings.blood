@@ -3,18 +3,29 @@ namespace vein;
 
 /// Titled and closable.
 priv const SETTINGS_STYLE: u64 = 3
-priv const SETTINGS_WIDTH: f64 = 600.0
-priv const SETTINGS_HEIGHT: f64 = 400.0
-/// Where controls start; their names end left of it.
-priv const CONTROLS: f64 = 190.0
-priv const CONTROL_WIDTH: f64 = 350.0
+/// `NSTabViewControllerTabStyleToolbar` and `NSWindowToolbarStylePreference`: the tabs are icons in the
+/// title bar, as in Apple's own apps.
+priv const TOOLBAR_TABS: i64 = 2
+priv const SETTINGS_TOOLBAR: i64 = 2
+/// Around the controls, and between two of them. A group starts after `MARGIN` too.
+priv const MARGIN: f64 = 20.0
+priv const GAP: f64 = 8.0
+/// The two columns: names, and controls. They are the same on every tab, so nothing shifts sideways.
+priv const NAMES: f64 = 110.0
+priv const CONTROLS: f64 = 340.0
+priv const POP_UP: f64 = 180.0
+/// `NSGridCellPlacementLeading`, `NSGridCellPlacementTrailing`, `NSGridRowAlignmentFirstBaseline`.
+priv const LEADING: i64 = 2
+priv const TRAILING: i64 = 3
+priv const ON_BASELINE: i64 = 2
 
 /// What a control in the window stands for. Its place in `all_controls`, counted from 1, is its tag.
 @derive(Copy, Eq)
-priv enum Control { MakeDefault, Home, Restore, Folder, Licenses, Theme, TabPlace, Zoom, Sleep, Engine, Custom, Blocking, Exceptions, Unblock, ClearHistory, ClearSites, ClearCache, Permissions }
+priv enum Control { MakeDefault, Home, Theme, Zoom, Folder, Licenses, TabPlace, Restore, Sleep, Engine, Custom, Blocking, Exceptions, Unblock, ClearHistory, ClearSites, ClearCache, Permissions }
 
+/// In the order `build_settings` makes them.
 priv fn all_controls() -> Vec<Control> {
-    [.MakeDefault, .Home, .Restore, .Folder, .Licenses, .Theme, .TabPlace, .Zoom, .Sleep, .Engine, .Custom, .Blocking, .Exceptions, .Unblock, .ClearHistory, .ClearSites, .ClearCache, .Permissions]
+    [.MakeDefault, .Home, .Theme, .Zoom, .Folder, .Licenses, .TabPlace, .Restore, .Sleep, .Engine, .Custom, .Blocking, .Exceptions, .Unblock, .ClearHistory, .ClearSites, .ClearCache, .Permissions]
 }
 
 priv fn control_tag(control: Control) -> i64 {
@@ -25,8 +36,21 @@ priv fn control_tag(control: Control) -> i64 {
     0
 }
 
+/// One tab: what macOS sizes the window by.
+@derive(Copy)
+priv struct SettingsPage { controller: Obj, view: Obj }
+
 /// The window, kept once made, and its controls in the order of `all_controls`.
-priv struct SettingsWindow { window: Obj, controls: Vec<Obj>, folder: Obj }
+priv struct SettingsWindow {
+    window: Obj,
+    tabs: Obj,
+    pages: Vec<SettingsPage>,
+    controls: Vec<Obj>,
+    folder: Obj,
+    /// Rows that are only there when they are of use.
+    default_row: Obj,
+    exceptions_row: Obj,
+}
 
 priv const ZOOMS: [u64; 9] = [75, 80, 90, 100, 110, 125, 150, 175, 200]
 /// Minutes; 0 is never.
@@ -45,28 +69,42 @@ priv fn load_settings(directory: str) -> records.Settings needs { std.sys.Fs, st
     records.parse_settings(read_own(directory, "settings.txt")?)
 }
 
-/// Lays controls out from the top of a page of the window.
-priv struct Form { page: Obj, controls: Vec<Obj>, y: f64 }
+/// Rows of a name and its control, one under the other.
+priv struct Form { grid: Obj, controls: Vec<Obj>, pages: Vec<SettingsPage> }
 
-priv fn put(mut form: Form, name: str, control: Obj, hint: str, width: f64) needs { Host } fails { std.Malformed } {
-    form.y -= 36.0
-    if name != "" {
-        let label = Cocoa.label(Cocoa.text_field_class(), ns_string(name)?)
-        Cocoa.set_alignment(label, RIGHT_ALIGNED)
-        place(form.page, label, Rect { x: 10.0, y: form.y + 3.0, width: CONTROLS - 18.0, height: 18.0 }, FREE_RIGHT)
-    }
-    Cocoa.set_tool_tip(control, ns_string(hint)?)
-    place(form.page, control, Rect { x: CONTROLS, y: form.y, width, height: 25.0 }, FREE_RIGHT)
-    form.controls.push(control)
+/// Adds a row. `name` may be empty. A row that starts a group stands apart from the one above.
+priv fn put(form: Form, name: str, control: Obj, starts_group: bool) -> Obj needs { Host } fails { std.Malformed } {
+    let label = Cocoa.label(Cocoa.text_field_class(), ns_string(if name == "" { "" } else { "${name}:" })?)
+    let row = Cocoa.add_row(form.grid, Cocoa.array_with(Cocoa.array(Cocoa.array_class(), label), control))
+    if starts_group { Cocoa.set_top_padding(row, MARGIN - GAP) }
+    row
 }
 
-/// Small print under the last control.
-priv fn note(mut form: Form, text: str) needs { Host } fails { std.Malformed } {
-    let label = Cocoa.wrapping_label(Cocoa.text_field_class(), ns_string(text)?)
+/// Notes `control` and says what it does, for the tool tip and for people who hear the screen.
+priv fn known(mut form: Form, control: Obj, hint: str) -> Obj needs { Host } fails { std.Malformed } {
+    Cocoa.set_tool_tip(control, ns_string(hint)?)
+    form.controls.push(control)
+    control
+}
+
+priv fn wide(control: Obj, width: f64) -> Obj needs { Cocoa } {
+    require(Cocoa.equal(Cocoa.width_of(control), width))
+    control
+}
+
+/// Two things side by side.
+priv fn beside_each_other(left: Obj, right: Obj) -> Obj needs { Cocoa } {
+    let stack = Cocoa.stack(Cocoa.stack_class(), Cocoa.array_with(Cocoa.array(Cocoa.array_class(), left), right))
+    Cocoa.set_spacing(stack, GAP)
+    stack
+}
+
+/// A line under a control, for what its name cannot say.
+priv fn note(form: Form, text: str) needs { Host } fails { std.Malformed } {
+    let label = Cocoa.label(Cocoa.text_field_class(), ns_string(text)?)
     Cocoa.set_font(label, Cocoa.system_font(Cocoa.font_class(), 11.0))
     Cocoa.set_text_color(label, Cocoa.secondary_label_color(Cocoa.color_class()))
-    form.y -= 32.0
-    place(form.page, label, Rect { x: CONTROLS + 2.0, y: form.y, width: CONTROL_WIDTH, height: 30.0 }, FREE_RIGHT)
+    let _ = put(form, "", label, false)?
 }
 
 /// Wires a control up to report as `control`.
@@ -86,11 +124,11 @@ priv fn push_button(title: str, control: Control) -> Obj needs { Host } fails { 
 }
 
 priv fn pop_up(names: Vec<str>, control: Control) -> Obj needs { Host } fails { std.Malformed } {
-    let view = Cocoa.init_pop_up(Cocoa.alloc(Cocoa.pop_up_class()), Rect { x: 0.0, y: 0.0, width: 200.0, height: 25.0 }, false)
+    let view = Cocoa.init_pop_up(Cocoa.alloc(Cocoa.pop_up_class()), Rect { x: 0.0, y: 0.0, width: POP_UP, height: 25.0 }, false)
     for name in names {
         Cocoa.add_choice(view, ns_string(name)?)
     }
-    wired(view, control)
+    wide(wired(view, control), POP_UP)
 }
 
 /// A field that reports when Return is pressed or it is left.
@@ -101,80 +139,116 @@ priv fn entry(hint: str, control: Control) -> Obj needs { Host } fails { std.Mal
     Cocoa.set_line_break(view, 4)
     Cocoa.set_bezel_style(view, 1)
     Cocoa.set_sends_on_end(Cocoa.cell(view), true)
-    wired(view, control)
+    wide(wired(view, control), CONTROLS)
 }
 
-priv fn add_page(tabs: Obj, name: str, move controls: Vec<Obj>) -> Form needs { Host } fails { std.Malformed } {
-    let page = Cocoa.new(Cocoa.view_class())
-    Cocoa.set_frame(page, Rect { x: 0.0, y: 0.0, width: SETTINGS_WIDTH - 20.0, height: SETTINGS_HEIGHT - 50.0 })
-    let item = Cocoa.new(Cocoa.tab_item_class())
+/// Starts a tab, and makes the rows that follow go there.
+priv fn start_tab(tabs: Obj, mut form: Form, name: str, icon: str) needs { Host } fails { std.Malformed } {
+    let grid = Cocoa.new(Cocoa.grid_class())
+    Cocoa.set_row_spacing(grid, GAP)
+    Cocoa.set_column_spacing(grid, GAP)
+    Cocoa.set_row_alignment(grid, ON_BASELINE)
+    let view = Cocoa.new(Cocoa.view_class())
+    Cocoa.add_subview(view, grid)
+    Cocoa.set_uses_mask(grid, false)
+    require(Cocoa.apart(Cocoa.top_edge(grid), Cocoa.top_edge(view), MARGIN))
+    require(Cocoa.apart(Cocoa.left_edge(grid), Cocoa.left_edge(view), MARGIN))
+    require(Cocoa.apart(Cocoa.right_edge(view), Cocoa.right_edge(grid), MARGIN))
+    require(Cocoa.apart(Cocoa.bottom_edge(view), Cocoa.bottom_edge(grid), MARGIN))
+
+    let controller = Cocoa.new(Cocoa.controller_class())
+    Cocoa.set_view(controller, view)
+    Cocoa.set_title(controller, ns_string(name)?)
+    let item = Cocoa.tab_item(Cocoa.tab_item_class(), controller)
     Cocoa.set_label(item, ns_string(name)?)
-    Cocoa.set_view(item, page)
+    Cocoa.set_image(item, symbol(icon, name)?)
     Cocoa.add_tab_item(tabs, item)
-    Form { page, controls, y: SETTINGS_HEIGHT - 60.0 }
+    form.grid = grid
+    form.pages.push(SettingsPage { controller, view })
+}
+
+/// Sets the columns, once the tab has its rows.
+priv fn finish_page(form: Form) needs { Cocoa } {
+    let names = Cocoa.column(form.grid, 0)
+    Cocoa.set_x_placement(names, TRAILING)
+    Cocoa.set_width(names, NAMES)
+    let controls = Cocoa.column(form.grid, 1)
+    Cocoa.set_x_placement(controls, LEADING)
+    Cocoa.set_width(controls, CONTROLS)
 }
 
 priv fn build_settings() -> SettingsWindow needs { Host } fails { std.Malformed } {
-    let size = Rect { x: 0.0, y: 0.0, width: SETTINGS_WIDTH, height: SETTINGS_HEIGHT }
-    let window = Cocoa.init_window(Cocoa.alloc(Cocoa.window_class()), size, SETTINGS_STYLE, BACKING_BUFFERED, false)
-    Cocoa.set_released_when_closed(window, false)
-    Cocoa.set_title(window, ns_string("Settings")?)
-    let tabs = Cocoa.new(Cocoa.tab_view_class())
-    place(Cocoa.content_view(window), tabs, Rect { x: 0.0, y: 4.0, width: SETTINGS_WIDTH, height: SETTINGS_HEIGHT - 10.0 }, FREE_WIDTH | FREE_HEIGHT)
+    let tabs = Cocoa.new(Cocoa.tabs_controller_class())
+    Cocoa.set_tab_style(tabs, TOOLBAR_TABS)
+    let form = Form { grid: tabs, controls: [], pages: [] }
 
-    let controls: Vec<Obj> = []
-    let form = add_page(tabs, "General", move controls)?
-    put(mut form, "Default browser:", push_button("Make Vein the Default…", .MakeDefault)?, "Ask macOS to open web links in Vein", 200.0)?
-    put(mut form, "Homepage:", entry("Vein's start page", .Home)?, "The page a new window opens with", CONTROL_WIDTH)?
-    put(mut form, "When Vein opens:", check_box("Open the tabs from last time", .Restore)?, "Open the tabs from last time", CONTROL_WIDTH)?
-    note(mut form, "Private windows are never opened again.")?
-    put(mut form, "Save downloads in:", push_button("Choose…", .Folder)?, "Choose the download folder", 100.0)?
-    let folder = Cocoa.label(Cocoa.text_field_class(), ns_string("")?)
-    Cocoa.set_line_break(folder, 5)
-    place(form.page, folder, Rect { x: CONTROLS + 106.0, y: form.y + 4.0, width: CONTROL_WIDTH - 106.0, height: 17.0 }, FREE_RIGHT)
-    put(mut form, "About Vein:", push_button("Show Licenses", .Licenses)?, "Show the licenses of what Vein is made of", 140.0)?
-
-    controls = std.mem.replace(mut form.controls, [])
-    form = add_page(tabs, "Tabs and Look", move controls)?
-    put(mut form, "Theme:", pop_up(["Same as this Mac", "Light", "Dark"], .Theme)?, "Light or dark", 200.0)?
-    put(mut form, "Tabs:", pop_up(["At the side", "On top"], .TabPlace)?, "Where tabs are shown", 200.0)?
-    note(mut form, "⌥⌘S moves them.")?
+    start_tab(tabs, mut form, "General", "gearshape")?
+    let default_row = put(form, "Default browser", known(mut form, push_button("Set as Default…", .MakeDefault)?, "Ask macOS to open web links in Vein")?, false)?
+    let _ = put(form, "Homepage", known(mut form, entry("Start page", .Home)?, "The page a new window opens with")?, false)?
+    let _ = put(form, "Appearance", known(mut form, pop_up(["System", "Light", "Dark"], .Theme)?, "Light or dark")?, true)?
     let sizes: Vec<str> = []
     for percent in ZOOMS {
         sizes.push(zoom_name(percent))
     }
-    put(mut form, "Page zoom:", pop_up(sizes, .Zoom)?, "The size pages open at", 200.0)?
+    let _ = put(form, "Page zoom", known(mut form, pop_up(sizes, .Zoom)?, "The size pages open at")?, false)?
+    let choose = known(mut form, push_button("Choose…", .Folder)?, "Choose the download folder")?
+    let folder = Cocoa.label(Cocoa.text_field_class(), ns_string("")?)
+    Cocoa.set_line_break(folder, 5)
+    require(Cocoa.at_most(Cocoa.width_of(folder), CONTROLS - 100.0))
+    let _ = put(form, "Downloads", beside_each_other(choose, folder), true)?
+    let _ = put(form, "Licenses", known(mut form, push_button("Show", .Licenses)?, "Show the licenses of what Vein is made of")?, false)?
+    finish_page(form)
+
+    start_tab(tabs, mut form, "Tabs", "square.on.square")?
+    let _ = put(form, "Position", known(mut form, pop_up(["At the side", "On top"], .TabPlace)?, "Where tabs are shown")?, false)?
+    let _ = put(form, "On startup", known(mut form, check_box("Reopen tabs from last time", .Restore)?, "Open the tabs from last time")?, true)?
+    note(form, "Private windows are never reopened.")?
     let waits: Vec<str> = []
     for minutes in SLEEPS {
         waits.push(sleep_name(minutes))
     }
-    put(mut form, "Put unused tabs to sleep:", pop_up(waits, .Sleep)?, "When unused tabs give their memory back", 200.0)?
-    note(mut form, "A sleeping tab gives its memory back, and loads again when you return to it.")?
+    let _ = put(form, "Sleep tabs", known(mut form, pop_up(waits, .Sleep)?, "When unused tabs give their memory back")?, true)?
+    note(form, "Unused tabs free their memory and reload when you return.")?
+    finish_page(form)
 
-    controls = std.mem.replace(mut form.controls, [])
-    form = add_page(tabs, "Search", move controls)?
+    start_tab(tabs, mut form, "Search", "magnifyingglass")?
     let names: Vec<str> = []
     for engine in address.engines() {
         names.push(engine.name.clone())
     }
-    names.push("Another")
-    put(mut form, "Search with:", pop_up(names, .Engine)?, "The search engine", 200.0)?
-    put(mut form, "Address:", entry("https://example.com/?q=%s", .Custom)?, "The address of another search engine", CONTROL_WIDTH)?
-    note(mut form, "%s stands for the words. Vein sends nothing until you press Return.")?
+    names.push("Custom")
+    let _ = put(form, "Search engine", known(mut form, pop_up(names, .Engine)?, "The search engine")?, false)?
+    let _ = put(form, "Custom address", known(mut form, entry("https://example.com/?q=%s", .Custom)?, "The address of another search engine")?, false)?
+    note(form, "Put %s where the search words go.")?
+    finish_page(form)
 
-    controls = std.mem.replace(mut form.controls, [])
-    form = add_page(tabs, "Privacy", move controls)?
-    put(mut form, "Ad blocking:", check_box("Block ads and trackers", .Blocking)?, "Block ads and trackers", CONTROL_WIDTH)?
-    put(mut form, "Not blocked on:", pop_up([], .Exceptions)?, "Sites where blocking is off", CONTROL_WIDTH)?
-    put(mut form, "", push_button("Block on This Site Again", .Unblock)?, "Turn blocking back on for the chosen site", 200.0)?
-    note(mut form, "The shield in the toolbar turns blocking off for the site you are on.")?
-    put(mut form, "Clear:", push_button("History…", .ClearHistory)?, "Clear history", 200.0)?
-    put(mut form, "", push_button("Cookies and Site Data…", .ClearSites)?, "Clear cookies and site data", 200.0)?
-    put(mut form, "", push_button("Cache", .ClearCache)?, "Clear the cache", 200.0)?
-    put(mut form, "Camera and location:", push_button("Forget What Sites May Use…", .Permissions)?, "Make sites ask again", 220.0)?
+    start_tab(tabs, mut form, "Privacy", "hand.raised")?
+    let _ = put(form, "Ad blocking", known(mut form, check_box("Block ads and trackers", .Blocking)?, "Block ads and trackers")?, false)?
+    let sites = known(mut form, pop_up([], .Exceptions)?, "Sites where blocking is off")?
+    let unblock = known(mut form, push_button("Remove", .Unblock)?, "Turn blocking back on for the chosen site")?
+    let exceptions_row = put(form, "Ads allowed on", beside_each_other(sites, unblock), false)?
+    note(form, "Click the shield in the toolbar to allow ads on a site.")?
+    let _ = put(form, "Clear", known(mut form, push_button("History…", .ClearHistory)?, "Clear history")?, true)?
+    let _ = put(form, "", known(mut form, push_button("Cookies and Site Data…", .ClearSites)?, "Clear cookies and site data")?, false)?
+    let _ = put(form, "", known(mut form, push_button("Cache", .ClearCache)?, "Clear the cache")?, false)?
+    let _ = put(form, "Permissions", known(mut form, push_button("Reset…", .Permissions)?, "Make sites ask again")?, true)?
+    note(form, "Sites ask again to use the camera, microphone and location.")?
+    finish_page(form)
 
+    // Only `new` and `alloc` keep what they make.
+    let window = Runtime.retain(Cocoa.window_with(Cocoa.window_class(), tabs))
+    Cocoa.set_style(window, SETTINGS_STYLE)
+    Cocoa.set_toolbar_style(window, SETTINGS_TOOLBAR)
+    Cocoa.set_released_when_closed(window, false)
     Cocoa.center(window)
-    SettingsWindow { window, controls: form.controls, folder }
+    SettingsWindow { window, tabs, pages: form.pages.clone(), controls: form.controls.clone(), folder, default_row: Runtime.retain(default_row), exceptions_row: Runtime.retain(exceptions_row) }
+}
+
+/// Makes each tab as large as its rows; the window follows the one in front.
+priv fn size_pages(shown: SettingsWindow) needs { Cocoa } {
+    for page in shown.pages {
+        Cocoa.set_preferred_size(page.controller, Cocoa.fitting_size(page.view))
+    }
 }
 
 priv fn show_settings(mut b: Browser) needs { Host } fails { std.Malformed } {
@@ -200,8 +274,8 @@ priv fn fill_settings(b: Browser) needs { Host } fails { std.Malformed } {
         match all[i] {
             .MakeDefault => {
                 let already = Events.is_default_browser()
-                Cocoa.set_title(view, ns_string(if already { "Vein Is the Default" } else { "Make Vein the Default…" })?)
-                Cocoa.set_enabled(view, !already && Events.can_be_default())
+                Cocoa.set_title(view, ns_string(if already { "Vein Is the Default" } else { "Set as Default…" })?)
+                Cocoa.set_enabled(view, !already)
             }
             .Home => Cocoa.set_text(view, ns_string(settings.home)?)
             .Restore => Cocoa.set_state(view, if settings.restore { 1 } else { 0 })
@@ -220,14 +294,16 @@ priv fn fill_settings(b: Browser) needs { Host } fails { std.Malformed } {
                 for site in b.sites {
                     Cocoa.add_choice(view, ns_string(site)?)
                 }
-                Cocoa.set_enabled(view, !b.sites.is_empty())
             }
-            .Unblock => Cocoa.set_enabled(view, !b.sites.is_empty())
             .Permissions => Cocoa.set_enabled(view, !b.permissions.is_empty())
-            .Folder | .Licenses | .ClearHistory | .ClearSites | .ClearCache => {}
+            .Folder | .Licenses | .Unblock | .ClearHistory | .ClearSites | .ClearCache => {}
         }
     }
-    Cocoa.set_text(shown.folder, ns_string(downloads_folder(b)?)?)
+    let home = std.sys.Env.var("HOME") ?? ""
+    Cocoa.set_text(shown.folder, ns_string(records.short_path(downloads_folder(b)?, home))?)
+    Cocoa.set_hidden(shown.default_row, !Events.can_be_default())
+    Cocoa.set_hidden(shown.exceptions_row, b.sites.is_empty())
+    size_pages(shown)
 }
 
 /// The place of the engine in the list; one the user added comes last.
@@ -284,7 +360,7 @@ priv fn number_of_site(b: Browser) -> Option<str> needs { Host } {
     .Some(b.sites[chosen.to_u64()].clone())
 }
 
-/// "Another" was chosen: the address is still to be typed.
+/// "Custom" was chosen: the address is still to be typed.
 priv fn ask_for_engine(b: Browser) needs { Host } {
     if b.settings_window is .Some(shown) { Cocoa.select_text(shown.controls[control_tag(.Custom).to_u64() - 1], .None) }
 }

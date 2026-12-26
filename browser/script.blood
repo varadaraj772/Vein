@@ -8,6 +8,7 @@
 ///   key KEYS     press a menu shortcut, such as cmd+shift+b
 ///   wait         until the page has a title and has settled, for up to 20 seconds
 ///   pause N      let N tenths of a second pass
+///   until FILE   until FILE exists, for up to 20 seconds
 ///   click HINT   press the button whose tool tip contains HINT
 ///   drag N M     drag tab N to where tab M is, counted from 0
 ///   where HINT   print where that button is; "close" is the window's own
@@ -29,6 +30,7 @@
 ///   perform SEL  carry out a standard command, such as selectAll:, where the keyboard is
 ///   js CODE      run a script on the page and print its result
 ///   shot FILE    save a picture of the window as PNG
+///   settings-tab N   bring that tab of the settings window to the front, counted from 0
 ///   shot-settings FILE   the same of the settings window
 ///   report       print the page's state; the run fails if nothing loaded
 namespace vein;
@@ -205,6 +207,8 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
         } else {
             Events.snapshot(b.windows[at.window].chrome.window, view, c_name(rest)?)
         }
+    } else if word == "settings-tab" {
+        if b.settings_window is .Some(shown) { Cocoa.choose_tab(shown.tabs, (std.num.parse_u64(rest) ?? 0).to_i64()) }
     } else if word == "shot-settings" {
         let at = active_place(b)
         if b.settings_window is .Some(shown) { Events.snapshot(shown.window, b.windows[at.window].tabs[at.tab].view, c_name(rest)?) }
@@ -229,6 +233,8 @@ priv fn advance(mut b: Browser, mut s: Script) needs { Host } fails { std.sys.Io
         let view = b.windows[at.window].tabs[at.tab].view
         s.idle = if Cocoa.is_loading(view) || view_title(view) == "" { 0 } else { s.idle + 1 }
         if s.idle < IDLE_TICKS && s.ticks < WAIT_TICKS { return }
+    } else if line.starts_with("until ") {
+        if !std.sys.Fs.exists(line[6..line.len()].trim())? && s.ticks < WAIT_TICKS { return }
     } else if line.starts_with("pause ") {
         if s.ticks < (std.num.parse_u64(line[6..line.len()].trim()) ?? 0) { return }
     } else {

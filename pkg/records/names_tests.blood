@@ -18,3 +18,9 @@ test "long names are cut but keep their ending" {
 test "a second file of the same name gets a number" {
     assert numbered("report.pdf", 2) == "report 2.pdf" && numbered("README", 3) == "README 3"
 }
+
+test "the home folder is written short" {
+    assert short_path("/Users/me/Downloads", "/Users/me") == "~/Downloads"
+    assert short_path("/Users/me2/x", "/Users/me") == "/Users/me2/x"
+    assert short_path("/tmp/x", "") == "/tmp/x"
+}
