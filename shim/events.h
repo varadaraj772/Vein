@@ -49,7 +49,7 @@ enum {
 enum { VeinAccent, VeinSurface, VeinField, VeinSelected, VeinHover, VeinPrivateSurface, VeinIconPlate };
 NSColor *vein_theme(uint32_t kind);
 
-@interface VeinDelegate : NSObject <NSTextFieldDelegate, NSWindowDelegate>
+@interface VeinDelegate : NSObject <NSSearchFieldDelegate, NSWindowDelegate>
 @end
 
 VeinDelegate *vein_delegate(void);
@@ -62,6 +62,9 @@ void vein_forget(const void *source);
 uint64_t vein_ask(void (^answer)(int64_t));
 // The same for an answer that is text, given with vein_answer_text.
 uint64_t vein_ask_text(void (^answer)(NSString *));
+
+// An icon from its colors in base64; see tabs.m.
+void *vein_new_icon(const char *colors);
 
 // Keeps a menu that a hidden run opened, to choose from.
 void vein_keep_menu(NSMenu *menu);

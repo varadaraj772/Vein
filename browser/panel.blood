@@ -13,11 +13,21 @@ priv enum Choice {
     Download { path: str },
 }
 
-priv struct Row { title: str, detail: str, choice: Choice }
+priv struct Row {
+    title: str,
+    detail: str,
+    choice: Choice,
+    /// A site, the path of a file, or `@` and a symbol's name.
+    icon: str = "",
+    /// The heading it goes under, if the list has any.
+    group: str = "",
+    time: str = "",
+}
 
 priv const PANEL_WIDTH: f64 = 620.0
-priv const PANEL_HEIGHT: f64 = 420.0
-priv const PANEL_ROW: f64 = 30.0
+priv const PANEL_HEIGHT: f64 = 440.0
+priv const PANEL_ROW: f64 = 28.0
+priv const PANEL_MARGIN: f64 = 16.0
 priv const ROWS_SHOWN: u64 = 100
 /// History pages the command palette lists.
 priv const PALETTE_HISTORY: u64 = 20
@@ -35,7 +45,13 @@ priv const BOOKMARK_BONUS: i64 = 8
 priv struct Match { row: Row, score: i64 }
 
 priv fn row(title: str, detail: str, move choice: Choice) -> Row {
-    Row { title: if title == "" { detail.clone() } else { title.clone() }, detail: detail.clone(), choice }
+    let icon: str = match choice {
+        .Open { url } => address.server_of(url)
+        .Tab { .. } => "@square.on.square"
+        .Run { .. } => "@command"
+        .Download { path } => path.clone()
+    }
+    Row { title: if title == "" { detail.clone() } else { title.clone() }, detail: detail.clone(), choice, icon }
 }
 
 /// Orders `matches` with the best first. Rows that fit equally well keep their order.
@@ -49,8 +65,8 @@ priv fn sorted(move matches: Vec<Match>, limit: u64) -> Vec<Row> {
     rows
 }
 
-/// History rows, best first, or newest first for an empty query.
-priv fn history_matches(history: Vec<records.Visit>, query: str, limit: u64) -> Vec<Match> {
+/// History rows, best first, or by day and newest first for an empty query.
+priv fn history_matches(history: Vec<records.Visit>, query: str, limit: u64) -> Vec<Match> needs { Events } {
     let lines: Vec<str> = []
     for i in 0..history.len() {
         let visit = history[history.len() - 1 - i]
@@ -59,9 +75,21 @@ priv fn history_matches(history: Vec<records.Visit>, query: str, limit: u64) -> 
     let out: Vec<Match> = []
     for found in search.best(query, lines, limit) {
         let visit = history[history.len() - 1 - found.index]
-        out.push(Match { row: row(visit.title, visit.url, .Open { url: visit.url.clone() }), score: found.score })
+        let made = row(visit.title, visit.url, .Open { url: visit.url.clone() })
+        date_row(mut made, visit.when, query)
+        out.push(Match { row: made, score: found.score })
     }
     out
+}
+
+/// Puts a row under its day, or if the best come first, gives it its date.
+priv fn date_row(mut row: Row, when: i64, query: str) needs { Events } {
+    if query.trim() == "" {
+        row.group = Events.day_text(when) ?? ""
+        row.time = Events.time_text(when) ?? ""
+    } else {
+        row.time = Events.date_text(when) ?? ""
+    }
 }
 
 priv fn bookmark_matches(bookmarks: Vec<records.Bookmark>, query: str) -> Vec<Match> {
@@ -86,7 +114,9 @@ priv fn download_rows(downloads: Vec<Download>, query: str) -> Vec<Row> needs { 
     let out: Vec<Row> = []
     for found in search.best(query, lines, ROWS_SHOWN) {
         let download = downloads[downloads.len() - 1 - found.index]
-        out.push(row(lines[found.index], download_note(download), .Download { path: download.path.clone() }))
+        let made = row(lines[found.index], download_note(download), .Download { path: download.path.clone() })
+        date_row(mut made, download.began, query)
+        out.push(made)
     }
     out
 }
@@ -98,7 +128,9 @@ priv fn tab_matches(windows: Vec<Window>, query: str, mut open: Set<str>) -> Vec
     for window in windows {
         for tab in window.tabs {
             lines.push(search.line(tab_name(tab), tab.url))
-            rows.push(row(tab_name(tab), "Tab", .Tab { id: tab.id }))
+            let made = row(tab_name(tab), "Tab", .Tab { id: tab.id })
+            made.icon = address.server_of(tab.url)
+            rows.push(made)
             let _ = open.insert(tab.url.clone())
         }
     }
@@ -126,7 +158,7 @@ priv fn command_matches(query: str) -> Vec<Match> {
 
 /// Tabs, commands, bookmarks and history together, best first, and at the end a way to look the words
 /// up. A page is listed once: as a tab, else as a bookmark, else from history.
-priv fn everything_rows(b: Browser, query: str) -> Vec<Row> {
+priv fn everything_rows(b: Browser, query: str) -> Vec<Row> needs { Events } {
     let known: Set<str> = Set.new<str>()
     let all = tab_matches(b.windows, query, mut known)
     for found in command_matches(query) {
@@ -144,7 +176,7 @@ priv fn everything_rows(b: Browser, query: str) -> Vec<Row> {
     let url = address.resolve_input(query, b.settings.search)
     let engine = address.engine_name(b.settings.search)
     let detail: str = if url == address.search_url(query.trim(), b.settings.search) { "Search with ${engine}" } else { "Open this address" }
-    rows.push(Row { title: query.trim(), detail, choice: .Open { url } })
+    rows.push(Row { title: query.trim(), detail, choice: .Open { url }, icon: "@magnifyingglass" })
     rows
 }
 
@@ -160,21 +192,41 @@ priv fn panel_rows(b: Browser, mode: PanelMode, query: str) -> Vec<Row> needs { 
 priv fn panel_hint(mode: PanelMode) -> str {
     match mode {
         .Everything => "Go to a tab, page or command"
-        .History => "Search history"
-        .Bookmarks => "Search bookmarks"
-        .Downloads => "Search downloads"
+        .History => "Search History"
+        .Bookmarks => "Search Bookmarks"
+        .Downloads => "Search Downloads"
     }
+}
+
+/// What a list without rows says: a symbol, a title and what to do.
+priv fn empty_text(mode: PanelMode, query: str) -> (str, str, str) {
+    if query.trim() != "" { return ("magnifyingglass", "No Results", "Try other words.") }
+    match mode {
+        .Everything => ("", "", "")
+        .History => ("clock", "No History", "Pages you visit appear here.")
+        .Bookmarks => ("star", "No Bookmarks", "Press ⌘D to add the page you are on.")
+        .Downloads => ("arrow.down.circle", "No Downloads", "Files you download appear here.")
+    }
+}
+
+/// A web address is shown as its site: the title says which page.
+priv fn short_detail(detail: str) -> str {
+    let host = if address.server_of(detail) == "" { "" } else { address.host_of(detail) }
+    if host == "" { records.cell(detail) } else { records.site_of(host) }
 }
 
 priv fn list_row(row: Row) -> str {
     let title = records.cell(row.title)
-    let detail = records.cell(row.detail)
-    "${title}\t${detail}\n"
+    let icon = records.cell(row.icon)
+    "${icon}\t${title}\t${short_detail(row.detail)}\t${row.time}\n"
 }
 
 priv fn show_rows(b: Browser, window: u64) needs { Host } fails { std.Malformed } {
     let text: str = ""
+    let group: str = ""
     for row in b.windows[window].panel.rows {
+        if row.group != group { text.push("${row.group}\n") }
+        group = row.group.clone()
         text.push(list_row(row))
     }
     Events.set_rows(b.windows[window].chrome.panel_list, c_name(text)?, b.windows[window].panel.selected.to_i64())
@@ -219,6 +271,8 @@ priv fn search_panel(mut b: Browser, window: u64, query: str) needs { Host } fai
     let .Some(mode) = b.windows[window].panel.mode else { return }
     let rows = panel_rows(b, mode, query)
     b.windows[window].panel = Panel { mode: .Some(mode), rows }
+    let (symbol, title, detail) = if b.windows[window].panel.rows.is_empty() { empty_text(mode, query) } else { ("", "", "") }
+    Events.set_empty(b.windows[window].chrome.panel_list, c_name(symbol)?, c_name(title)?, c_name(detail)?)
     show_rows(b, window)?
 }
 

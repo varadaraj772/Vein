@@ -7,3 +7,24 @@ test "only a whole icon is taken" {
     let broken = std.text.repeat("<", 5462)
     assert !is_icon("${broken}==")
 }
+
+test "icons are kept by server and read back" {
+    let red = "${std.text.repeat("A", 5462)}=="
+    let blue = "${std.text.repeat("B", 5462)}=="
+    let icons: Vec<SiteIcon> = []
+    assert keep_icon(mut icons, "https://a.test", red) && keep_icon(mut icons, "http://localhost:8080", red)
+    assert !keep_icon(mut icons, "https://a.test", red) && keep_icon(mut icons, "https://a.test", blue)
+    assert icons.len() == 2 && icons[1].site == "https://a.test" && icons[1].colors == blue
+    assert !keep_icon(mut icons, "https://a.test/page", red) && !keep_icon(mut icons, "", red) && !keep_icon(mut icons, "https://b.test", "AAAA")
+    let again = parse_icons("${icons_text(icons)}broken\nhttps://c.test\tAAAA\n\t${red}\n")
+    assert again.len() == 2 && icons_text(again) == icons_text(icons)
+}
+
+test "no more icons are kept than the limit" {
+    let red = "${std.text.repeat("A", 5462)}=="
+    let icons: Vec<SiteIcon> = []
+    for i in 0..ICONS_KEPT + 3 {
+        let _ = keep_icon(mut icons, "https://s${i}.test", red)
+    }
+    assert icons.len() == ICONS_KEPT && icons[0].site == "https://s3.test"
+}

@@ -319,8 +319,13 @@ report"
     status=0
     "$work/vein" --data-dir "$work/data-history" --url "$site/start" --script "wait
 key cmd+y
+report
+pick 0
+pick 2
+wait
 report" >"$work/history-again.txt" 2>&1 || status=$?
     same "remembered" "$(rows history-again 1)" "*start, two"
+    same "a click opens the row under it, and nothing for a heading" "$(line history-again 2 'url: ')" "$site/two"
 }
 
 check_bookmarks() {
@@ -715,17 +720,24 @@ pause 5
 icons
 key cmd+shift+n
 pause 5
-go $site/two
+go http://127.0.0.1:$both/two
 wait
 pause 10
-icons"
+icons
+pause 15"
     same "the site's favicon" "$(line icons 1 'icons: ')" 00aa00
     same "none on an empty tab" "$(line icons 2 'icons: ')" "00aa00, -"
     same "the one the page names" "$(line icons 3 'icons: ')" "00aa00, aa0000"
     same "none left over on another port" "$(line icons 4 'icons: ')" "00aa00, -"
     same "in a private window" "$(line icons 5 'icons: ')" 00aa00
     if grep -q "/icon-elsewhere" "$work/log"; then fail "another site was asked for an icon"; fi
-    if find "$work/data-icons" -mindepth 1 -name '*icon*' | grep -q .; then fail "an icon was written down"; fi
+    # Kept for the lists and the start page, but not from the private window, and gone with the history.
+    same "kept by server" "$(cut -f1 "$work/data-icons/icons.tsv")" "$site"
+    if grep -rq ":$both" "$work/data-icons"; then fail "an icon from a private window was written down"; fi
+    drive icons "key cmd+,
+set Clear history
+pause 2"
+    same "forgotten with the history" "$(cat "$work/data-icons/icons.tsv")" ""
 }
 
 check_move_tab() {

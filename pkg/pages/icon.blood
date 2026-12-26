@@ -50,3 +50,39 @@ pub fn is_icon(text: str) -> bool {
     }
     true
 }
+
+/// The icon of one server, kept for lists and the start page.
+pub struct SiteIcon { pub site: str, pub colors: str }
+
+/// Sites whose icon is kept; the ones added first go first.
+pub const ICONS_KEPT: u64 = 200
+
+/// Adds an icon in place of an earlier one. Returns whether anything changed.
+pub fn keep_icon(mut icons: Vec<SiteIcon>, site: str, colors: str) -> bool {
+    if site == "" || address.server_of(site) != site || !is_icon(colors) { return false }
+    for icon in icons {
+        if icon.site == site && icon.colors == colors { return false }
+    }
+    icons.retain { icon => icon.site != site }
+    icons.push(SiteIcon { site: site.clone(), colors: colors.clone() })
+    if icons.len() > ICONS_KEPT { let _ = icons.remove(0) ?? { return true } }
+    true
+}
+
+/// One per line: the site, then its colors.
+pub fn icons_text(icons: Vec<SiteIcon>) -> str {
+    let out: str = ""
+    for icon in icons {
+        out.push("${icon.site}\t${icon.colors}\n")
+    }
+    out
+}
+
+pub fn parse_icons(text: str) -> Vec<SiteIcon> {
+    let out: Vec<SiteIcon> = []
+    for line in text.lines() {
+        let tab = line.find("\t") ?? { continue }
+        let _ = keep_icon(mut out, line[0..tab].clone(), line[tab + 1..line.len()].clone())
+    }
+    out
+}

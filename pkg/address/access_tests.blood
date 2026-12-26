@@ -10,3 +10,8 @@ test "who may ask, and under what name" {
     assert asker("https://me:secret@meet.test", "https://me:secret@meet.test/") == "https://meet.test"
     assert asker("", "https://meet.test/") == "" && asker("https://meet.test", "about:blank") == ""
 }
+
+test "the server of an address" {
+    assert server_of("https://me:x@a.test/b?c") == "https://a.test" && server_of("http://localhost:3000/") == "http://localhost:3000"
+    assert server_of("about:blank") == "" && server_of("data:text/html,x") == "" && server_of("nonsense") == ""
+}

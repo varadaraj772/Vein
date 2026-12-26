@@ -80,6 +80,9 @@ priv struct Browser {
     config: Obj,
     history: Vec<records.Visit>,
     bookmarks: Vec<records.Bookmark>,
+    icons: Vec<pages.SiteIcon>,
+    /// The file of icons is behind.
+    icons_changed: bool = false,
     permissions: Vec<records.Permission>,
     downloads: Vec<Download> = [],
     windows: Vec<Window>,
@@ -322,6 +325,7 @@ priv fn forget_everything(mut b: Browser) needs { Host } fails { std.sys.IoError
     if !confirm(b, "Clear history and website data?", "This removes your history, signs you out of every site and forgets what you let them use. Bookmarks and watched pages stay.", "Clear")? { return }
     b.history = []
     clear_history(b.directory)?
+    forget_icons(mut b)?
     clear_permissions(mut b)?
     Events.clear_website_data(Cocoa.data_store(b.config), CLEAR_ALL)
 }
@@ -330,6 +334,7 @@ priv fn forget_history(mut b: Browser) needs { Host } fails { std.sys.IoError, s
     if !confirm(b, "Clear history?", "This forgets every page you visited. Bookmarks and watched pages stay.", "Clear")? { return }
     b.history = []
     clear_history(b.directory)?
+    forget_icons(mut b)?
 }
 
 priv fn forget_sites(b: Browser) needs { Host } fails { std.Malformed } {

@@ -66,6 +66,13 @@ priv extern service Events {
     fn perform(window: Obj, action: std.ffi.CStr) -> bool = "vein_perform";
     fn press(key: std.ffi.CStr, modifiers: u64) -> bool = "vein_press";
     fn new_list(row_height: f64) -> Obj = "vein_new_list";
+    fn set_empty(list: Obj, symbol: std.ffi.CStr, title: std.ffi.CStr, detail: std.ffi.CStr) = "vein_set_empty";
+    fn pick_line(list: Obj, line: i64) = "vein_pick_line";
+    fn keep_icon(site: std.ffi.CStr, colors: std.ffi.CStr) = "vein_keep_icon";
+    fn forget_icons() = "vein_forget_icons";
+    fn day_text(seconds: i64) -> Option<str> = "vein_day_text";
+    fn time_text(seconds: i64) -> Option<str> = "vein_time_text";
+    fn date_text(seconds: i64) -> Option<str> = "vein_date_text";
     fn set_rows(list: Obj, rows: std.ffi.CStr, selected: i64) = "vein_set_rows";
     fn pop_up(menu: Obj, window: Obj) = "vein_pop_up";
     fn can_mute() -> bool = "vein_can_mute";
@@ -127,6 +134,8 @@ priv extern service Cocoa {
     @objc_class("NSString") fn string_class() -> Class
     @objc_class("NSArray") fn array_class() -> Class
     @objc_class("NSGridView") fn grid_class() -> Class
+    @objc_class("NSSearchField") fn search_field_class() -> Class
+    @objc_class("NSShadow") fn shadow_class() -> Class
     @objc_class("NSStackView") fn stack_class() -> Class
     @objc_class("NSTabViewController") fn tabs_controller_class() -> Class
     @objc_class("NSTabViewItem") fn tab_item_class() -> Class
@@ -278,6 +287,11 @@ priv extern service Cocoa {
     @objc("setBoxType:") fn set_box_type(view: Obj, kind: u64)
     @objc("setTitlePosition:") fn set_title_position(view: Obj, position: u64)
     @objc("setContentViewMargins:") fn set_margins(view: Obj, move size: Size)
+    @objc("setWantsLayer:") fn set_wants_layer(view: Obj, on: bool)
+    @objc("setShadow:") fn set_shadow(view: Obj, shadow: Obj)
+    @objc("setShadowBlurRadius:") fn set_blur(shadow: Obj, points: f64)
+    @objc("setShadowOffset:") fn set_offset(shadow: Obj, move offset: Size)
+    @objc("setShadowColor:") fn set_shadow_color(shadow: Obj, color: Obj)
     @objc("setCornerRadius:") fn set_corner_radius(view: Obj, radius: f64)
     @objc("setBorderColor:") fn set_border_color(view: Obj, color: Obj)
     @objc("setBorderWidth:") fn set_border_width(view: Obj, width: f64)

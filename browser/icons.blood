@@ -1,5 +1,6 @@
 /// The icons of sites, on their tabs. They come from the page itself (`pkg/pages/icon.blood`), so the
-/// site alone is asked, under the page's own block rules, and are kept only in memory.
+/// site alone is asked, under the page's own block rules. They are kept with the history, for its list and
+/// for the start page, but never from a private window.
 namespace vein;
 
 /// Marks the answer of the icon script.
@@ -29,4 +30,40 @@ priv fn show_icon(mut b: Browser, at: Place, colors: str) needs { Host } fails {
     b.windows[at.window].tabs[at.tab].icon = Events.new_icon(c_name(colors)?)
     b.windows[at.window].tabs[at.tab].icon_page = b.windows[at.window].tabs[at.tab].url.clone()
     show_tabs(b, at.window)?
+    if !session.keeps_tabs(b.windows[at.window].private) { return }
+    let site = address.server_of(b.windows[at.window].tabs[at.tab].url)
+    if pages.keep_icon(mut b.icons, site, colors) {
+        Events.keep_icon(c_name(site)?, c_name(colors)?)
+        b.icons_changed = true
+    }
+}
+
+priv fn load_icons(directory: str) -> Vec<pages.SiteIcon> needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let icons = pages.parse_icons(read_own(directory, "icons.tsv")?)
+    for icon in icons {
+        Events.keep_icon(c_name(icon.site)?, c_name(icon.colors)?)
+    }
+    icons
+}
+
+/// Called when nothing else is waiting.
+priv fn save_icons(mut b: Browser) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !b.icons_changed { return }
+    std.sys.Fs.write_atomic("${b.directory}/icons.tsv", std.bytes.of_str(pages.icons_text(b.icons)))?
+    b.icons_changed = false
+}
+
+/// Goes with the history. Only the icons of bookmarks stay.
+priv fn forget_icons(mut b: Browser) needs { Host } fails { std.sys.IoError, std.Malformed } {
+    let saved: Set<str> = Set.new<str>()
+    for bookmark in b.bookmarks {
+        let _ = saved.insert(address.server_of(bookmark.url))
+    }
+    b.icons.retain { icon => saved.contains(icon.site) }
+    Events.forget_icons()
+    for icon in b.icons {
+        Events.keep_icon(c_name(icon.site)?, c_name(icon.colors)?)
+    }
+    b.icons_changed = true
+    save_icons(mut b)?
 }

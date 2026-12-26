@@ -138,12 +138,20 @@ priv fn labelled_button(icon: str, title: str, command: Command) -> Obj needs { 
 }
 
 /// A rounded box to lay over the page.
-priv fn floating_box(width: f64, height: f64) -> Obj needs { Cocoa } {
+priv fn floating_box(width: f64, height: f64) -> Obj needs { Host } {
     let view = fill(Cocoa.window_background(Cocoa.color_class()))
     Cocoa.set_corner_radius(view, 12.0)
     Cocoa.set_border_width(view, 1.0)
     Cocoa.set_border_color(view, Cocoa.separator_color(Cocoa.color_class()))
     Cocoa.set_frame(view, Rect { x: 0.0, y: 0.0, width, height })
+    // The shadow lifts it off the page.
+    let shadow = Cocoa.new(Cocoa.shadow_class())
+    Cocoa.set_blur(shadow, 20.0)
+    Cocoa.set_offset(shadow, Size { width: 0.0, height: -6.0 })
+    Cocoa.set_shadow_color(shadow, Cocoa.color(Cocoa.color_class(), 0.0, 0.0, 0.0, 0.3))
+    Cocoa.set_wants_layer(view, true)
+    Cocoa.set_shadow(view, shadow)
+    Runtime.release(shadow)
     view
 }
 
@@ -247,11 +255,12 @@ priv fn build_chrome(private: bool) -> Chrome needs { Host } fails { std.Malform
 
     let panel = floating_box(PANEL_WIDTH, PANEL_HEIGHT)
     let inside = Cocoa.content_view(panel)
-    let panel_field = text_field("")?
+    let panel_field = Cocoa.new(Cocoa.search_field_class())
+    Cocoa.set_delegate(panel_field, Events.target())
     let panel_list = Events.new_list(PANEL_ROW)
     let room = Cocoa.bounds(inside)
-    place(inside, panel_field, Rect { x: 12.0, y: room.height - 38.0, width: room.width - 24.0, height: 26.0 }, FREE_WIDTH | FREE_BELOW)
-    place(inside, panel_list, Rect { x: 0.0, y: 6.0, width: room.width, height: room.height - 50.0 }, FREE_WIDTH | FREE_HEIGHT)
+    place(inside, panel_field, Rect { x: PANEL_MARGIN, y: room.height - PANEL_MARGIN - 28.0, width: room.width - 2.0 * PANEL_MARGIN, height: 28.0 }, FREE_WIDTH | FREE_BELOW)
+    place(inside, panel_list, Rect { x: 4.0, y: 8.0, width: room.width - 8.0, height: room.height - PANEL_MARGIN - 28.0 - 16.0 }, FREE_WIDTH | FREE_HEIGHT)
 
     let find = floating_box(FIND_WIDTH, FIND_HEIGHT)
     let find_field = text_field("Find in page")?

@@ -34,6 +34,7 @@ priv fn run(mut b: Browser) -> u8 needs { Host } fails { std.sys.IoError, std.Ma
             }
         } else {
             save_tabs(mut b)?
+            save_icons(mut b)?
             changed = false
             if b.options.hidden { advance(mut b, mut script)? }
         }
@@ -83,7 +84,8 @@ priv fn browse(move options: Options) -> u8 needs { Host } fails { std.sys.IoErr
             let history = load_history(directory)?
             let bookmarks = load_bookmarks(directory)?
             let permissions = load_permissions(directory)?
-            let b = Browser { app, options, directory, custom, sites, blocking, config, history, bookmarks, permissions, settings, windows: [] }
+            let icons = load_icons(directory)?
+            let b = Browser { app, options, directory, custom, sites, blocking, config, history, bookmarks, icons, permissions, settings, windows: [] }
             if url != "" || !restore_tabs(mut b)? { open_window(mut b, false, url)? }
             run(mut b)?
         }

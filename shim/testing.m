@@ -119,13 +119,6 @@ bool vein_perform(void *window_handle, const char *action)
     return [first tryToPerform:sel_registerName(action) with:nil];
 }
 
-static NSBitmapImageRep *drawing_of(NSView *view)
-{
-    NSBitmapImageRep *bitmap = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
-    [view cacheDisplayInRect:view.bounds toBitmapImageRep:bitmap];
-    return bitmap;
-}
-
 // The page as WebKit draws it, which is in another process; nil if it does not answer.
 static NSImage *drawing_of_page(WKWebView *page)
 {
@@ -142,17 +135,25 @@ static NSImage *drawing_of_page(WKWebView *page)
     return drawn;
 }
 
-// Draws the window, title bar included, into a PNG file. It need not be on screen. The given page is drawn
-// in its place, and what lies over it after that.
+// Draws the window, title bar included, into a PNG file. It need not be on screen.
 void vein_snapshot(void *window_handle, void *view_handle, const char *path)
 {
     @autoreleasepool {
         NSWindow *window = (__bridge NSWindow *)window_handle;
         WKWebView *page = (__bridge WKWebView *)view_handle;
         NSView *frame = window.contentView.superview;
+        // A picture stands in for the page, which draws nothing here itself.
+        NSImageView *picture;
+        if (page.window == window && !page.isHiddenOrHasHiddenAncestor) {
+            picture = [NSImageView imageViewWithImage:drawing_of_page(page) ?: [NSImage new]];
+            picture.frame = page.frame;
+            picture.imageScaling = NSImageScaleAxesIndependently;
+            [page.superview addSubview:picture positioned:NSWindowAbove relativeTo:page];
+        }
         [frame layoutSubtreeIfNeeded];
-        BOOL has_page = page.window == window && !page.isHiddenOrHasHiddenAncestor;
-        NSImage *drawn = has_page ? drawing_of_page(page) : nil;
+        NSBitmapImageRep *drawn = [frame bitmapImageRepForCachingDisplayInRect:frame.bounds];
+        [frame cacheDisplayInRect:frame.bounds toBitmapImageRep:drawn];
+        [picture removeFromSuperview];
 
         NSBitmapImageRep *bitmap = [frame bitmapImageRepForCachingDisplayInRect:frame.bounds];
         [NSGraphicsContext saveGraphicsState];
@@ -161,19 +162,7 @@ void vein_snapshot(void *window_handle, void *view_handle, const char *path)
             [NSColor.windowBackgroundColor setFill];
             NSRectFill(frame.bounds);
         }];
-        [drawing_of(frame) drawInRect:frame.bounds];
-        if (has_page) {
-            [drawn drawInRect:[page convertRect:page.bounds toView:frame]];
-            NSRectClip([page convertRect:page.bounds toView:frame]);
-            BOOL above = NO;
-            for (NSView *view in window.contentView.subviews) {
-                if (above && !view.hidden) {
-                    [drawing_of(view) drawInRect:[view convertRect:view.bounds toView:frame] fromRect:NSZeroRect
-                                       operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:NO hints:nil];
-                }
-                above = above || [page isDescendantOf:view];
-            }
-        }
+        [drawn drawInRect:frame.bounds];
         [NSGraphicsContext restoreGraphicsState];
         [[bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:@(path) atomically:YES];
     }

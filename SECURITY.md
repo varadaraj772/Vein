@@ -28,10 +28,12 @@ Use **Report a vulnerability** on the repository's Security tab, not a public is
 - **Searches.** Nothing typed leaves the Mac before Return, and there are no suggestions from a server. The
   search engine sees what you search for. One of your own must use HTTPS.
 - **Icons on tabs** are fetched by the page's own process from the site itself, under the block rules. An
-  icon on another site is not fetched. Vein gets 32 by 32 colors, not the file, and keeps them in memory.
+  icon on another site is not fetched. Vein gets 32 by 32 colors, not the file. It keeps those of the
+  last 200 sites with the history, for its list and the start page, but none from a private window. Clearing
+  the history removes them, except those of bookmarks.
 - **Links from other apps** open only if they are web addresses, and never in a private window.
 - **Blocking fails closed.** If the block rules cannot be loaded, no page is loaded.
-- **Private windows** keep cookies and caches in memory and write no history, open tabs, permissions or site choices.
+- **Private windows** keep cookies and caches in memory and write no history, icons, open tabs, permissions or site choices.
   WebKit compiles block rules only into a file, so switching blocking off for a site in a private
   window writes one, which Vein removes at once. Bookmarks and downloads you make there, saved and printed pages included, are kept.
 - **Watched pages** are the ones you choose for "What changed?". The last two versions of their text are

@@ -95,7 +95,7 @@ priv fn write_markdown(mut b: Browser, at: Place, json: str) needs { Host } fail
     let path = page_path(b, url, article.title, "md")?
     std.sys.Fs.write_atomic(path, std.bytes.of_str(pages.article_markdown(article, url)))?
     std.sys.Stdio.eprintln("vein: saved a page as Markdown")
-    b.downloads.push(Download { handle: NO_VIEW, path, state: .Done })
+    b.downloads.push(Download { handle: NO_VIEW, path, state: .Done, began: now_seconds() })
     show_downloads(b)?
 }
 
@@ -105,7 +105,7 @@ priv fn save_page(mut b: Browser, at: Place, pdf: bool) needs { Host } fails { s
     if tab.url == BLANK || (tab.own_page && !tab.reading) { return nothing_to(b, "save")? }
     let path = page_path(b, tab.url, tab.title, if pdf { "pdf" } else { "webarchive" })?
     Events.save_page(tab.view, c_name(path)?, pdf)
-    b.downloads.push(Download { handle: NO_VIEW, path, state: .Running })
+    b.downloads.push(Download { handle: NO_VIEW, path, state: .Running, began: now_seconds() })
     show_downloads(b)?
 }
 

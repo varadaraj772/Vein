@@ -5,6 +5,7 @@
 ///   find TEXT    type into the find box and press Return
 ///   type TEXT    type into the open panel's search field
 ///   press KEY    Return, Escape, Up or Down there
+///   pick N       click line N of the open panel's list, counted from 0 with its headings
 ///   key KEYS     press a menu shortcut, such as cmd+shift+b
 ///   wait         until the page has a title and has settled, for up to 20 seconds
 ///   pause N      let N tenths of a second pass
@@ -133,6 +134,8 @@ priv fn step(mut b: Browser, mut s: Script, line: str) needs { Host } fails { st
     } else if word == "press" {
         let key: Key = if rest == "Return" { .Return } else if rest == "Escape" { .Escape } else if rest == "Up" { .Up } else { .Down }
         panel_key(mut b, window, key)?
+    } else if word == "pick" {
+        Events.pick_line(b.windows[window].chrome.panel_list, (std.num.parse_u64(rest) ?? 0).to_i64())
     } else if word == "click" {
         if !Events.click(b.windows[window].chrome.window, c_name(rest)?) {
             std.sys.Stdio.eprintln("vein: no button ${rest}")

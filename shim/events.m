@@ -219,6 +219,12 @@ void *vein_target(void) { return (__bridge void *)vein_delegate(); }
     return YES;
 }
 
+// The x in a search field.
+- (void)searchFieldDidEndSearching:(NSSearchField *)field
+{
+    vein_push(VeinFieldChanged, (__bridge void *)field, 0, 0, @"", nil);
+}
+
 - (void)windowWillClose:(NSNotification *)note
 {
     vein_push(VeinWindowClosed, (__bridge void *)note.object, 0, 0, nil, nil);

@@ -9,6 +9,8 @@ priv struct Download {
     handle: Obj,
     path: str,
     state: DownloadState,
+    /// When it began, in seconds since 1970.
+    began: i64,
 }
 
 /// Downloads that may run at once, so a page cannot start them without end.
@@ -53,7 +55,7 @@ priv fn start_download(mut b: Browser, handle: Obj, token: u64, suggested: str) 
     std.sys.Fs.make_dir_all(folder)?
     let path = free_path(folder, records.safe_name(suggested), b.downloads)?
     Events.answer_text(token, c_name(path)?)
-    b.downloads.push(Download { handle, path, state: .Running })
+    b.downloads.push(Download { handle, path, state: .Running, began: now_seconds() })
     show_downloads(b)?
 }
 
@@ -84,9 +86,9 @@ priv fn download_note(download: Download) -> str needs { Events } {
         .Failed => "Failed"
         .Running => {
             let fraction = Events.download_fraction(download.handle)
-            if fraction < 0.0 { return "Downloading; Return cancels" }
+            if fraction < 0.0 { return "Downloading" }
             let percent = (fraction * 100.0).to_u64()
-            "${percent}%; Return cancels"
+            "${percent}%"
         }
     }
 }

@@ -25,7 +25,7 @@ of its own.
   others, or move it to a window of its own. Drag to reorder.
 - Tabs come back after a restart, and closed ones with Cmd-Shift-T. Private windows never do.
 - Private windows are dark, say so, and save nothing.
-- Tabs show each site's icon. Only the site itself is asked for it, and it is never written to disk.
+- Tabs show each site's icon. Only the site itself is asked for it, and none is kept from a private window.
 - Tabs out of sight for 30 minutes sleep to free memory, and load again when chosen. A tab that plays
   media, uses the camera or microphone, or holds text you typed stays awake.
 

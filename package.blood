@@ -22,6 +22,8 @@ Package {
             "NSMenu",
             "NSMenuItem",
             "NSPopUpButton",
+            "NSSearchField",
+            "NSShadow",
             "NSStackView",
             "NSString",
             "NSTabViewController",
@@ -173,6 +175,10 @@ Package {
             "setRowSpacing:",
             "setSelectedTabViewItemIndex:",
             "setSendsActionOnEndEditing:",
+            "setShadow:",
+            "setShadowBlurRadius:",
+            "setShadowColor:",
+            "setShadowOffset:",
             "setSpacing:",
             "setState:",
             "setStringValue:",
@@ -193,6 +199,7 @@ Package {
             "setTranslatesAutoresizingMaskIntoConstraints:",
             "setUsesSingleLineMode:",
             "setView:",
+            "setWantsLayer:",
             "setWebsiteDataStore:",
             "setWidth:",
             "setWindowsMenu:",
@@ -228,6 +235,8 @@ Package {
             "vein_color",
             "vein_compile_rules",
             "vein_copy_text",
+            "vein_date_text",
+            "vein_day_text",
             "vein_download_fraction",
             "vein_drag_tab",
             "vein_event_detail",
@@ -239,10 +248,12 @@ Package {
             "vein_event_text_size",
             "vein_event_token",
             "vein_find",
+            "vein_forget_icons",
             "vein_frame_text",
             "vein_icon_colors",
             "vein_is_default_browser",
             "vein_is_muted",
+            "vein_keep_icon",
             "vein_licenses",
             "vein_lookup_rules",
             "vein_menu_text",
@@ -256,6 +267,7 @@ Package {
             "vein_open_link",
             "vein_open_tab_menu",
             "vein_perform",
+            "vein_pick_line",
             "vein_pop_up",
             "vein_press",
             "vein_print",
@@ -266,6 +278,7 @@ Package {
             "vein_save_page",
             "vein_save_url",
             "vein_set_control",
+            "vein_set_empty",
             "vein_set_muted",
             "vein_set_page_menu",
             "vein_set_rows",
@@ -280,6 +293,7 @@ Package {
             "vein_test_login",
             "vein_test_place",
             "vein_test_print",
+            "vein_time_text",
             "vein_watch_clicks",
             "vein_watch_view",
             "vein_write_page",
@@ -293,7 +307,7 @@ Package {
         macos: Link {
             c_sources: ["shim/access.m", "shim/rules.m", "shim/events.m", "shim/page_menu.m", "shim/paper.m", "shim/pages.m", "shim/list.m", "shim/location.m", "shim/downloads.m", "shim/login.m", "shim/menus.m", "shim/system.m", "shim/tabs.m", "shim/theme.m", "shim/testing.m"]
             c_flags: ["-fobjc-arc"]
-            frameworks: ["AppKit", "CoreLocation", "WebKit"]
+            frameworks: ["AppKit", "CoreLocation", "UniformTypeIdentifiers", "WebKit"]
         }
     }
 }

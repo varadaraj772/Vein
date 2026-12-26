@@ -4,7 +4,7 @@ test "a second file of the same name gets a number" {
     provide { std.sys.MemFs } {
         std.sys.Fs.make_dir_all("/d")?
         std.sys.write_text("/d/a.txt", "x")?
-        let running = Download { handle: Obj { raw: 1 }, path: "/d/a 2.txt", state: .Running }
+        let running = Download { handle: Obj { raw: 1 }, path: "/d/a 2.txt", state: .Running, began: 0 }
         assert free_path("/d", "a.txt", [running])? == "/d/a 3.txt"
         assert free_path("/d", "b.txt", [])? == "/d/b.txt"
     }
