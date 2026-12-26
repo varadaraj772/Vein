@@ -25,6 +25,7 @@ of its own.
   others, or move it to a window of its own. Drag to reorder.
 - Tabs come back after a restart, and closed ones with Cmd-Shift-T. Private windows never do.
 - Private windows are dark, say so, and save nothing.
+- The start page is a search box and your first eight bookmarks.
 - Tabs show each site's icon. Only the site itself is asked for it, and none is kept from a private window.
 - Tabs out of sight for 30 minutes sleep to free memory, and load again when chosen. A tab that plays
   media, uses the camera or microphone, or holds text you typed stays awake.
@@ -57,7 +58,8 @@ of its own.
 ## Requirements
 
 - A Mac with Apple Silicon, macOS 15 or later. Developed and tested on macOS 26.7 only.
-- Xcode or the Xcode Command Line Tools.
+- Xcode or the Xcode Command Line Tools. Without Xcode the app builds, but its controls take your accent
+  color instead of crimson.
 - Blood 0.0.22. Follow [Blood's install steps](https://github.com/anomalyco/blood#get-started), and
   read the install script before running it. Its `--version 0.0.22` option picks this release.
 - Python 3, only for the end-to-end test.

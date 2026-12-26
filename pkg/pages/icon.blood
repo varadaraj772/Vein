@@ -51,6 +51,14 @@ pub fn is_icon(text: str) -> bool {
     true
 }
 
+/// What makes a picture file of the colors: the header of a bitmap (BITMAPV5HEADER; macOS
+/// ignores alpha in older ones) of 32 by 32 pixels, top row first, four bytes each. It is 138 bytes long,
+/// which divides by 3, so its base64 ends where theirs begins.
+priv const BITMAP_HEADER: str = "Qk2KEAAAAAAAAIoAAAB8AAAAIAAAAOD///8BACAAAwAAAAAQAAATCwAAEwsAAAAAAAAAAAAA/wAAAAD/AAAAAP8AAAAA/0JHUnMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+/// The icon as an address a page can show. `colors` must be an icon; see `is_icon`.
+pub fn icon_url(colors: str) -> str { "data:image/bmp;base64,${BITMAP_HEADER}${colors}" }
+
 /// The icon of one server, kept for lists and the start page.
 pub struct SiteIcon { pub site: str, pub colors: str }
 
@@ -67,6 +75,14 @@ pub fn keep_icon(mut icons: Vec<SiteIcon>, site: str, colors: str) -> bool {
     icons.push(SiteIcon { site: site.clone(), colors: colors.clone() })
     if icons.len() > ICONS_KEPT { let _ = icons.remove(0) ?? { return true } }
     true
+}
+
+/// The icon of `site`, or "" if none is kept.
+pub fn colors_of(icons: Vec<SiteIcon>, site: str) -> str {
+    for icon in icons {
+        if icon.site == site { return icon.colors.clone() }
+    }
+    ""
 }
 
 /// One per line: the site, then its colors.

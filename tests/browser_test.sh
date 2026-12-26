@@ -342,6 +342,24 @@ report"
     same "bookmarks" "$(rows bookmarks 1)" "*start, two"
     same "one removed" "$(rows bookmarks 2)" "*start"
     same "saved" "$(cat "$work/data-bookmarks/bookmarks.tsv")" "$site/start	start"
+
+    # The start page shows it with the site's icon, a picture it must be able to decode. A private one does not.
+    drive bookmarks "pause 10
+key cmd+t
+pause 5
+js document.querySelectorAll('nav a').length + ' ' + document.querySelector('nav span').textContent
+js const c = document.createElement('canvas').getContext('2d') ; c.drawImage(document.querySelector('nav img'), 0, 0) ; c.getImageData(16, 16, 1, 1).data.join()
+js document.querySelector('nav a').click() ; 1
+pause 5
+wait
+report
+key cmd+shift+n
+pause 5
+js document.querySelectorAll('nav').length"
+    same "a favorite" "$(line bookmarks 1 'js: ')" "1 start"
+    same "with the colors of its icon" "$(line bookmarks 2 'js: ')" "0,170,0,255"
+    same "opens the page" "$(line bookmarks 1 'url: ')" "$site/start"
+    same "no favorites in a private window" "$(line bookmarks 4 'js: ')" 0
 }
 
 check_private() {

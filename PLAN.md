@@ -35,6 +35,7 @@ blocking on by default.
 - [x] Print, and save as a web archive or PDF
 - [x] Camera, microphone and location, asked per site
 - [x] Lock, loading line, crimson accent, light and dark mode
+- [x] Settings with a toolbar; lists with search, icons and dates; a start page with favorites
 - [ ] Password managers: see [the options](docs/passwords.md)
 
 ## Phase 3: AI sidebar

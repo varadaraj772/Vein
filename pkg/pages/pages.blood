@@ -76,11 +76,18 @@ ${look.style}</style></head><body><main>${body}</main></body></html>
 }
 
 priv const START_STYLE: str = """
-main { max-width: 560px; padding: 22vh 24px 48px; text-align: center; }
-h1 { font-size: 34px; font-weight: 600; letter-spacing: -0.5px; margin: 0 0 24px; color: light-dark(#dc1f3a, #ff5c73); }
-p { color: light-dark(#5a5456, #b0b0b0); }
-input { box-sizing: border-box; width: 100%; padding: 12px 18px; font: inherit; font-size: 16px; color: inherit; border: 1px solid light-dark(#ddd7d9, #3a3235); border-radius: 12px; background: light-dark(#ffffff, #1a1617); }
-input:focus { outline: 2px solid light-dark(#dc1f3a, #ff5c73); outline-offset: -1px; }
+main { box-sizing: border-box; min-height: 100vh; max-width: 560px; padding: 24px 24px 12vh; display: flex; flex-direction: column; justify-content: center; }
+input { box-sizing: border-box; width: 100%; padding: 10px 16px; font: inherit; color: inherit; border: 1px solid light-dark(#d6d1d3, #3a3235); border-radius: 10px; background: light-dark(#ffffff, #1a1617); }
+input:focus { outline: 2px solid light-dark(#dc1f3a, #ff4d66); outline-offset: -1px; }
+p { margin: 20px 0 0; text-align: center; font-size: 13px; color: light-dark(#5a5456, #b0b0b0); }
+nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 32px; }
+nav a { width: 84px; border-radius: 10px; text-align: center; font-size: 12px; color: inherit; text-decoration: none; }
+nav a:focus-visible { outline: 2px solid light-dark(#dc1f3a, #ff4d66); outline-offset: 4px; }
+nav i { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 6px; border-radius: 12px; background: light-dark(#f3f0f1, #262022); font: 600 20px -apple-system, sans-serif; text-transform: uppercase; color: light-dark(#5a5456, #b0b0b0); }
+nav a:hover i { background: light-dark(#e9e4e6, #342c2f); }
+nav i:has(img) { background: light-dark(#f3f0f1, #ece8e9); }
+nav img { width: 28px; height: 28px; }
+nav span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 """
 
 /// The box on the start page. It only sends when Return is pressed, and only to Vein.
@@ -92,14 +99,33 @@ priv fn search_box(engine: str) -> str {
 /// WebKit holds the results Vein loads to this policy as well, as if the form had been sent on.
 priv const START_FORM: str = "vein: https: http:"
 
-/// `engine` is the name of the search engine.
-pub fn start_page(engine: str) -> str {
-    page_with("New Tab", Look { style: START_STYLE, policy: "", form: START_FORM }, "<h1>Vein</h1>${search_box(engine)}")
+/// A page to open from the start page. `colors` is its site's icon, or empty.
+pub struct Favorite { pub url: str, pub title: str, pub colors: str }
+
+/// Favorites shown; more would not be a few.
+pub const FAVORITES: u64 = 8
+
+priv fn favorite_link(favorite: Favorite) -> str {
+    let host = address.host_of(favorite.url)
+    let site = host.strip_prefix("www.") ?? host
+    let title = escape_html(if favorite.title == "" { site } else { favorite.title })
+    let picture = if is_icon(favorite.colors) { "<img alt=\"\" src=\"${icon_url(favorite.colors)}\">" } else { escape_html(site[0..site.floor_char_boundary(1)].clone()) }
+    "<a href=\"${escape_html(favorite.url)}\" title=\"${title}\"><i aria-hidden=\"true\">${picture}</i><span>${title}</span></a>"
 }
 
-/// The same in a private window, with what that does and does not hide.
+/// `engine` is the name of the search engine. Only the first `FAVORITES` are shown.
+pub fn start_page(engine: str, favorites: Vec<Favorite>) -> str {
+    let links = ""
+    for i in 0..favorites.len() {
+        if i < FAVORITES { links.push(favorite_link(favorites[i])) }
+    }
+    let shown: str = if links == "" { "" } else { "<nav aria-label=\"Favorites\">${links}</nav>" }
+    page_with("New Tab", Look { style: START_STYLE, policy: "img-src data:", form: START_FORM }, "${search_box(engine)}${shown}")
+}
+
+/// The same in a private window, with what that does and does not hide in place of the favorites.
 pub fn private_start_page(engine: str) -> str {
-    page_with("New Tab", Look { style: START_STYLE, policy: "", form: START_FORM }, "<h1>Private window</h1>${search_box(engine)}<p>Vein keeps no history, cookies or cache from this window, and forgets the rest when it closes. Bookmarks you add and files you download stay.</p><p>Websites, your employer and your internet provider can still see what you do.</p>")
+    page_with("New Tab", Look { style: START_STYLE, policy: "", form: START_FORM }, "${search_box(engine)}<p><b>Private window</b><br>Vein forgets this window when it closes. Bookmarks and downloads stay.<br>Websites and your network can still see what you do.</p>")
 }
 
 pub fn licenses_page(text: str) -> str {

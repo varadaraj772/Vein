@@ -20,3 +20,20 @@ test "the plain HTTP warning says when a certificate failed" {
     let missing = http_warning("http://a.test/", .NoHttps)
     assert !missing.contains("certificate") && missing.contains("could not reach this site over HTTPS")
 }
+
+test "the start page shows a few favorites, and nothing of theirs is markup" {
+    let favorites: Vec<Favorite> = []
+    assert !start_page("DuckDuckGo", favorites).contains("<nav")
+    for i in 0..FAVORITES + 3 {
+        favorites.push(Favorite { url: "https://www.site${i}.test/?a=\"b&c", title: "<b>Site ${i}</b>", colors: "\"><script>" })
+    }
+    let page = start_page("DuckDuckGo", favorites)
+    assert page.contains("<i aria-hidden=\"true\">s</i><span>&lt;b&gt;Site 0&lt;/b&gt;</span>")
+    assert page.contains("href=\"https://www.site7.test/?a=&quot;b&amp;c\"") && !page.contains("site8")
+    assert !page.contains("<b>") && !page.contains("<script") && !page.contains("<img")
+}
+
+test "a favorite without a title shows its site" {
+    let favorites: Vec<Favorite> = [Favorite { url: "https://www.a.test/x", title: "", colors: "" }]
+    assert start_page("DuckDuckGo", favorites).contains("<span>a.test</span>")
+}

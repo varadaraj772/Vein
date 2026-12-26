@@ -187,7 +187,20 @@ priv fn load(mut b: Browser, at: Place, url: str) needs { Host } fails { std.Mal
 priv fn show_start_page(mut b: Browser, at: Place) needs { Host } fails { std.Malformed } {
     b.windows[at.window].tabs[at.tab].url = BLANK
     let engine = address.engine_name(b.settings.search)
-    let _ = Cocoa.load_html(b.windows[at.window].tabs[at.tab].view, ns_string(if b.windows[at.window].private { pages.private_start_page(engine) } else { pages.start_page(engine) })?, .None)
+    let html = if b.windows[at.window].private { pages.private_start_page(engine) } else { pages.start_page(engine, favorites(b)) }
+    let _ = Cocoa.load_html(b.windows[at.window].tabs[at.tab].view, ns_string(html)?, .None)
+}
+
+/// The first bookmarks, for the start page.
+priv fn favorites(b: Browser) -> Vec<pages.Favorite> {
+    let out: Vec<pages.Favorite> = []
+    for bookmark in b.bookmarks {
+        let site = address.server_of(bookmark.url)
+        if site == "" { continue }
+        if out.len() == pages.FAVORITES { break }
+        out.push(pages.Favorite { url: bookmark.url.clone(), title: bookmark.title.clone(), colors: pages.colors_of(b.icons, site) })
+    }
+    out
 }
 
 /// Shows `html` as the page at `url`, so Back, Forward and Reload treat it as that page.

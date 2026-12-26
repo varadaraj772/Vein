@@ -28,3 +28,12 @@ test "no more icons are kept than the limit" {
     }
     assert icons.len() == ICONS_KEPT && icons[0].site == "https://s3.test"
 }
+
+test "an icon as a bitmap" {
+    let colors = "${"AAAA".repeat(1365)}AA=="
+    assert is_icon(colors)
+    let url = icon_url(colors)
+    let file = std.enc.base64_decode_vec(std.bytes.of_str(url["data:image/bmp;base64,".len()..url.len()]), .Standard)?
+    // The file's length and where its pixels start, as the header says.
+    assert file.len() == 4234 && file[2] == 0x8a && file[3] == 0x10 && file[10] == 138
+}
