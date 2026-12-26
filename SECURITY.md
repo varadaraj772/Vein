@@ -69,7 +69,7 @@ in these packages needs anything at all. It shows, too, that the compiler refuse
   clock and C, because it is the browser.
 - Vein does not run in the macOS App Sandbox. It has all the access your account has.
 - History, icons, bookmarks, open tabs, settings, permissions, site choices and watched pages are plain, unencrypted
-  files in `~/Library/Application Support/Vein`. Turning off "Open the tabs from last time" empties the file
+  files in `~/Library/Application Support/Vein`. Turning off "Reopen tabs from last time" empties the file
   of open tabs.
 - **Private WebKit functions.** Muting a tab, printing one frame, hearing that a page wants to print, and
   giving pages the location have no public API on macOS 26. Vein uses WebKit's own names for them, checks
